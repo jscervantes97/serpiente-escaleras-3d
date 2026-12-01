@@ -1,0 +1,76 @@
+// Efectos de sonido sintetizados con WebAudio (sin archivos externos)
+
+let ctx = null;
+let muted = false;
+
+function ac() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+function tone(freq, dur, { type = 'sine', vol = 0.15, when = 0, slideTo = null } = {}) {
+  if (muted) return;
+  const a = ac();
+  const t0 = a.currentTime + when;
+  const osc = a.createOscillator();
+  const gain = a.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain).connect(a.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.05);
+}
+
+export const sfx = {
+  roll() {
+    for (let i = 0; i < 9; i++) tone(180 + Math.random() * 380, 0.045, { type: 'square', vol: 0.04, when: i * 0.075 });
+  },
+  land() { tone(140, 0.12, { type: 'triangle', vol: 0.2 }); },
+  hop() { tone(480 + Math.random() * 60, 0.08, { type: 'triangle', vol: 0.1 }); },
+  ladder() {
+    [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.16, { type: 'triangle', vol: 0.12, when: i * 0.08 }));
+  },
+  snake() {
+    tone(760, 0.9, { type: 'sawtooth', vol: 0.06, slideTo: 90 });
+    tone(380, 0.9, { type: 'sine', vol: 0.08, slideTo: 60, when: 0.05 });
+  },
+  turn() { tone(880, 0.1, { type: 'sine', vol: 0.08 }); tone(1175, 0.12, { type: 'sine', vol: 0.08, when: 0.08 }); },
+  bounce() { tone(300, 0.2, { type: 'square', vol: 0.06, slideTo: 150 }); },
+  win() {
+    const notes = [523, 659, 784, 1047, 784, 1047, 1319];
+    notes.forEach((f, i) => tone(f, 0.22, { type: 'triangle', vol: 0.14, when: i * 0.13 }));
+  },
+  unlock() { ac(); },
+  toggle() { muted = !muted; return muted; },
+  get muted() { return muted; },
+};
+
+// Sonidos extra: tuberías y duelos
+Object.assign(sfx, {
+  pipe() {
+    [784, 587, 392, 294, 196].forEach((f, i) => tone(f, 0.09, { type: 'square', vol: 0.06, when: i * 0.07 }));
+  },
+  pipeOut() {
+    [196, 294, 392, 587, 784].forEach((f, i) => tone(f, 0.08, { type: 'square', vol: 0.06, when: i * 0.06 }));
+  },
+  duel() {
+    tone(220, 0.25, { type: 'sawtooth', vol: 0.07 });
+    tone(330, 0.25, { type: 'sawtooth', vol: 0.07, when: 0.18 });
+    tone(440, 0.45, { type: 'sawtooth', vol: 0.07, when: 0.36 });
+  },
+  clash() { tone(1400, 0.18, { type: 'square', vol: 0.05, slideTo: 250 }); },
+  fly() { tone(900, 1.0, { type: 'sine', vol: 0.08, slideTo: 120 }); },
+});
+
+Object.assign(sfx, {
+  tick() { tone(1200, 0.03, { type: 'square', vol: 0.04 }); },
+  stake() { [660, 880, 1320].forEach((f, i) => tone(f, 0.12, { type: 'triangle', vol: 0.1, when: i * 0.07 })); },
+  freeze() {
+    [2093, 1760, 2349, 1568].forEach((f, i) => tone(f, 0.25, { type: 'sine', vol: 0.06, when: i * 0.06 }));
+  },
+});

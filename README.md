@@ -1,0 +1,105 @@
+# 🐍 Serpientes y Escaleras 3D 🪜
+
+Serpientes y Escaleras en 3D con **JavaScript + Three.js**, para jugar en el mismo dispositivo
+o **en línea con amigos** (WebSockets). Responsivo: funciona en computadora, tablet y celular.
+
+## Cómo jugar
+
+| Modo | Cómo |
+|---|---|
+| **Local, sin instalar nada** | Doble clic en `jugar.html` (versión de un solo archivo; no tiene modo en línea). |
+| **Local + en línea** | `npm start` y abre <http://localhost:3000> |
+| **En internet** | Súbelo a Railway (ver abajo) y comparte la URL. |
+
+Requisitos: **Node.js 18 o superior**. El servidor **no tiene dependencias** (no hace falta `npm install`).
+Three.js y la fuente se cargan desde CDN, así que el navegador necesita internet.
+
+```bash
+npm start        # servidor en el puerto 3000 (o el de la variable PORT)
+npm run dev      # igual, pero se reinicia al guardar cambios del servidor
+npm run build:standalone   # regenera jugar.html después de modificar el código
+```
+
+## Jugar en línea
+
+1. Entra a **Jugar en línea**, escribe tu nombre y pulsa **Crear sala**.
+2. Comparte el código de 4 letras o el botón **🔗 Invitar** (el enlace abre la sala directamente).
+3. El anfitrión elige tablero, dados, reglas y cuántas CPU agregar, y pulsa **¡Iniciar partida!**
+
+- En la pantalla de inicio y en el lobby se ve cuánta gente está en línea, cuántos juegan y las salas abiertas.
+- El **servidor decide todo** (dados, tablero, tuberías, ruleta de duelos); los navegadores sólo animan. Así nadie puede hacer trampa.
+- Si alguien se desconecta, la CPU juega por él. Si un jugador no tira en 45 s, el servidor tira por él.
+- Si el anfitrión sale, otro jugador pasa a ser anfitrión.
+
+## Subir a Railway
+
+1. Sube esta carpeta a un repositorio de GitHub:
+   ```bash
+   git init
+   git add .
+   git commit -m "Serpientes y Escaleras 3D"
+   git branch -M main
+   git remote add origin https://github.com/TU_USUARIO/serpientes-escaleras-3d.git
+   git push -u origin main
+   ```
+2. En <https://railway.com> → **New Project** → **Deploy from GitHub repo** → elige el repositorio.
+   Railway detecta Node.js por el `package.json` y ejecuta `npm start`.
+3. En el servicio → **Settings** → **Networking** → **Generate Domain** para obtener tu URL pública
+   (`https://algo.up.railway.app`). Railway pone la variable `PORT` automáticamente.
+4. Listo: comparte la URL con tus amigos. Cada `git push` vuelve a desplegar.
+
+> Alternativa con la CLI: `npm i -g @railway/cli`, luego `railway login`, `railway init` y `railway up` desde esta carpeta.
+
+Revisión de salud: `GET /health` → `{ ok, online, rooms }`.
+
+## Controles
+
+| Acción | Control |
+|---|---|
+| Tirar dado | Botón **Tirar dado**, `Espacio` o `Enter` |
+| Rotar cámara | Arrastrar (un dedo en celular) |
+| Mover cámara | Clic derecho + arrastrar (dos dedos en celular) |
+| Zoom | Rueda del mouse / pellizcar |
+| Seguir ficha del turno | 🎯 o `F` |
+| Vista general | 🗺️ o `V` |
+| Velocidad de animación | `1x` / `2x` / `3x` |
+| Silenciar | 🔊 o `M` |
+
+## Reglas
+
+- Tablero de **100, 200 o 300 casillas**. Serpientes, escaleras y tuberías se generan **al azar en cada partida**.
+- 2 a 8 jugadores, cada uno humano o CPU.
+- **Dados**: 1 en el tablero de 100; hasta 2 en el de 200 y hasta 3 en el de 300. Se suman.
+- **Ranking** en vivo ordenado por cercanía a la meta.
+- **Tuberías** 🟢: al caer en una entras y sales por otra al azar — puedes avanzar o retroceder (8, 12 o 16 según el tablero).
+- **Rebote** (opcional): si te pasas de la meta, retrocedes lo que sobra; si no, necesitas el número exacto.
+- **Turno extra** (opcional): un 6, o con varios dados, que todos salgan iguales.
+- **Duelos** (opcional): si caes en la casilla de otro jugador, ambos tiran; gana el total más alto (empate = tiran otra vez). Antes se anuncia lo que está en juego:
+  - 🏠 **Regreso a casa**: el ganador se queda y el perdedor vuelve a la salida.
+  - ↕️ **Avance y retroceso**: el ganador avanza el total de sus dados y el perdedor retrocede el de los suyos.
+  - ❄️ **Congelado**: el ganador avanza la diferencia y el perdedor pierde su siguiente turno.
+  - 🎰 **Ruleta** (por defecto): elige una de las tres al azar en cada duelo.
+
+## Estructura
+
+```
+package.json          npm start → server/index.js
+server/
+  index.js            HTTP (archivos de public/) + WebSocket en /ws
+  ws.js               servidor WebSocket mínimo, sin dependencias
+  lobby.js            conteo en línea, lobby, salas y partidas (el servidor corre el motor)
+public/
+  index.html          pantallas: inicio, partida local, lobby, sala, juego, duelo, victoria
+  css/styles.css      estilos responsivos
+  js/config.js        tamaños, colores, generación aleatoria del tablero, modos de duelo
+  js/engine.js        motor de reglas puro (se usa en el navegador y en el servidor)
+  js/presenter.js     anima en 3D los eventos del motor
+  js/local.js         partida en este dispositivo
+  js/online.js        cliente en línea: lobby, sala y partida sincronizada
+  js/ui.js            ranking, avisos, panel de duelo, pantalla de victoria
+  js/main.js          escena, cámara, pantallas y controles
+  js/board.js, dice.js, pawn.js, confetti.js, audio.js, utils.js
+build-standalone.mjs  genera jugar.html (versión local de un solo archivo)
+```
+
+Para ajustar cuántas serpientes, escaleras o tuberías salen, edita `generateLayout()` en `public/js/config.js`.

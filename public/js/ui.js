@@ -1,0 +1,165 @@
+// Interfaz HTML: ranking, turno, bitácora, avisos, duelo y pantalla de victoria.
+import { $, esc, wait, randInt } from './utils.js';
+import { DUEL_MODES } from './config.js';
+import { sfx } from './audio.js';
+
+const duelSide = i => document.querySelector(`#duel .side[data-side="${i}"]`);
+
+export function createUI({ onTurnColor }) {
+  let toastTimer = null;
+
+  const ui = {
+    onAct: () => {},   // lo asigna main.js: el usuario quiere tirar
+
+    renderPlayers(players, current, total) {
+      const ranked = [...players].sort((a, b) => b.pos - a.pos || a.index - b.index);
+      $('#rank-list').innerHTML = ranked.map(p => {
+        const rank = 1 + players.filter(o => o.pos > p.pos).length;
+        const medal = ['🥇', '🥈', '🥉'][rank - 1] || `${rank}°`;
+        const pct = Math.max(0, Math.min(100, (p.pos / total) * 100));
+        return `
+        <div class="pl ${p.index === current ? 'current' : ''}">
+          <span class="medal">${medal}</span>
+          <span class="dot" style="background:${p.color.css}"></span>
+          <div class="info">
+            <div class="top">
+              <span class="name">${esc(p.name)}</span>
+              ${p.frozen ? '<span title="Congelado">❄️</span>' : ''}
+              ${p.cpu ? '<span class="cpu">CPU</span>' : ''}
+              <span class="pos">${p.pos === 0 ? 'Salida' : `${p.pos}/${total}`}</span>
+            </div>
+            <div class="bar"><i style="width:${pct}%;background:${p.color.css}"></i></div>
+          </div>
+        </div>`;
+      }).join('');
+    },
+
+    setTurn(p, canRoll) {
+      $('#turn-label').innerHTML = canRoll
+        ? `¡Te toca, <span style="color:${p.color.css}">${esc(p.name)}</span>!`
+        : `Turno de <span style="color:${p.color.css}">${esc(p.name)}</span>`;
+      $('#btn-roll').disabled = !canRoll;
+      $('#roll-area').classList.toggle('mine', canRoll);
+      onTurnColor(p.color.hex);
+    },
+
+    log(html) {
+      const el = $('#log');
+      const d = document.createElement('div');
+      d.innerHTML = html;
+      el.appendChild(d);
+      while (el.children.length > 6) el.removeChild(el.firstChild);
+    },
+    clearLog() { $('#log').innerHTML = ''; },
+
+    toast(text, sub = '') {
+      const t = $('#toast');
+      t.innerHTML = `${text}${sub ? `<small>${sub}</small>` : ''}`;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 1500);
+    },
+
+    showWin(p, sub, players, total) {
+      $('#win-title').innerHTML = `¡<span style="color:${p.color.css}">${esc(p.name)}</span> gana!`;
+      $('#win-sub').textContent = sub;
+      const ranked = [...players].sort((a, b) => b.pos - a.pos || a.index - b.index);
+      $('#win-rank').innerHTML = ranked.map((pl, i) => `
+        <div class="wr">
+          <span class="m">${['🥇', '🥈', '🥉'][i] || `${i + 1}°`}</span>
+          <span class="dot" style="background:${pl.color.css}"></span>
+          <span class="n">${esc(pl.name)}</span>
+          <span class="p">${pl.pos === 0 ? 'Salida' : `${pl.pos}/${total}`}</span>
+        </div>`).join('');
+      $('#win').classList.remove('hidden');
+    },
+
+    duel: {
+      show(a, b) {
+        [a, b].forEach((pl, i) => {
+          const s = duelSide(i);
+          s.querySelector('.dname').innerHTML = `<span style="color:${pl.color.css}">●</span> ${esc(pl.name)}`;
+          s.classList.remove('win', 'lose');
+        });
+        ui.duel.reset();
+        const stake = $('#duel .stake');
+        stake.classList.remove('locked', 'spinning');
+        stake.querySelector('.stake-icon').textContent = '🎰';
+        stake.querySelector('.stake-title').textContent = '…';
+        stake.querySelector('.stake-desc').textContent = '';
+        $('#duel').classList.remove('hidden');
+      },
+      /** Animación tipo ruleta que revela la consecuencia del duelo. */
+      async spinStake(finalKey, spin) {
+        const keys = Object.keys(DUEL_MODES);
+        const stake = $('#duel .stake');
+        const show = k => {
+          const m = DUEL_MODES[k];
+          stake.querySelector('.stake-icon').textContent = m.icon;
+          stake.querySelector('.stake-title').textContent = m.title;
+          stake.querySelector('.stake-desc').textContent = m.desc;
+        };
+        if (spin) {
+          stake.classList.add('spinning');
+          let idx = randInt(0, keys.length - 1);
+          const f = keys.indexOf(finalKey);
+          const n = 15 + (((f - idx - 15) % keys.length) + keys.length) % keys.length;
+          for (let i = 0; i < n; i++) {
+            idx = (idx + 1) % keys.length;
+            show(keys[idx]);
+            sfx.tick();
+            await wait(0.05 + i * i * 0.0012);
+          }
+          stake.classList.remove('spinning');
+        }
+        show(finalKey);
+        stake.classList.add('locked');
+        sfx.stake();
+        await wait(spin ? 1.6 : 1.3);
+      },
+      prompt(side, canAct, isCpu) {
+        const s = duelSide(side);
+        s.querySelector('.dbtn').classList.toggle('show', canAct);
+        s.querySelector('.dwait').textContent = canAct ? '¡Tu tiro!' : isCpu ? 'CPU tirando…' : 'Esperando su tiro…';
+      },
+      rolling(side) {
+        const s = duelSide(side);
+        s.querySelector('.dbtn').classList.remove('show');
+        s.querySelector('.dwait').textContent = '';
+        const v = s.querySelector('.dval');
+        v.textContent = '🎲';
+        v.classList.add('rolling');
+      },
+      setValue(side, value, values = []) {
+        const s = duelSide(side);
+        const v = s.querySelector('.dval');
+        v.classList.remove('rolling');
+        v.textContent = value;
+        s.querySelector('.dsub').textContent = values.length > 1 ? values.join(' + ') : '';
+      },
+      tie() { $('#duel .duel-status').textContent = '¡Empate! Tiren otra vez'; },
+      reset() {
+        [0, 1].forEach(i => {
+          const s = duelSide(i);
+          s.querySelector('.dval').textContent = '–';
+          s.querySelector('.dval').classList.remove('rolling');
+          s.querySelector('.dsub').textContent = '';
+          s.querySelector('.dbtn').classList.remove('show');
+          s.querySelector('.dwait').textContent = '';
+        });
+        $('#duel .duel-status').textContent = 'Ambos tiran: gana el total más alto';
+      },
+      result(winSide, outcomeHtml) {
+        duelSide(winSide).classList.add('win');
+        duelSide(1 - winSide).classList.add('lose');
+        $('#duel .duel-status').innerHTML = outcomeHtml;
+      },
+      hide() { $('#duel').classList.add('hidden'); },
+    },
+  };
+
+  document.querySelectorAll('#duel .dbtn').forEach(b =>
+    b.addEventListener('click', () => { sfx.unlock(); ui.onAct(); }));
+
+  return ui;
+}

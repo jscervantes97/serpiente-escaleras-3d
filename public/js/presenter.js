@@ -1,0 +1,288 @@
+// Presenter: anima en 3D los eventos que produce el motor (local o servidor).
+import * as THREE from 'three';
+import { slotOffset, startSlot } from './board.js';
+import { Pawn } from './pawn.js';
+import { sfx } from './audio.js';
+import { wait, esc } from './utils.js';
+import { DUEL_MODES, PLAYER_COLORS } from './config.js';
+
+const sumOf = a => a.reduce((x, y) => x + y, 0);
+const diceText = v => (v.length > 1 ? `${v.join(' + ')} = ${sumOf(v)}` : String(v[0]));
+
+export class Presenter {
+  constructor({ scene, dice, confetti, ui }) {
+    this.scene = scene;
+    this.dice = dice;
+    this.confetti = confetti;
+    this.ui = ui;
+    this.board = null;
+    this.players = [];
+    this.focus = null;
+    this.queue = Promise.resolve();
+    this.pending = 0;
+    this.token = 0;
+    this.canAct = () => false;   // ¿el usuario de este dispositivo puede tirar por el jugador i?
+    this.onWin = null;
+  }
+
+  get busy() { return this.pending > 0; }
+  get total() { return this.board.total; }
+
+  clear() {
+    this.token++;
+    this.players.forEach(p => this.scene.remove(p.pawn.group));
+    this.players = [];
+    this.confetti.clear();
+    this.ui.duel.hide();
+    this.focus = null;
+  }
+
+  /** players: [{ name, color (índice), cpu, id? }] */
+  begin(board, players, options, canAct) {
+    this.clear();
+    this.board = board;
+    this.options = options;
+    this.canAct = canAct;
+    this.dice.setCount(options.dice || 1);
+    this.players = players.map((p, i) => ({
+      ...p, index: i, color: PLAYER_COLORS[p.color], pos: 0, frozen: 0,
+      pawn: new Pawn(this.scene, PLAYER_COLORS[p.color].hex),
+    }));
+    this.layoutCell(0, true);
+    this.ui.clearLog();
+    const d = options.dice || 1;
+    this.ui.log(`¡Comienza la partida! Llega primero a la casilla <b>${this.total}</b> · ${d} dado${d > 1 ? 's' : ''}.`);
+    this.refresh();
+  }
+
+  refresh(current = this.current) { this.ui.renderPlayers(this.players, current, this.total); }
+
+  /** Encola eventos; la promesa se resuelve cuando terminan de animarse. */
+  play(events) {
+    this.pending++;
+    const token = this.token;
+    const run = this.queue.then(async () => {
+      for (let i = 0; i < events.length; i++) {
+        if (token !== this.token) return;
+        await this.handle(events[i], events[i + 1]);
+      }
+    }).catch(err => console.error(err)).finally(() => { this.pending--; });
+    this.queue = run;
+    return run;
+  }
+
+  layoutCell(cell, instant = false, exclude = null) {
+    const list = this.players.filter(p => p.pos === cell && p !== exclude);
+    const base = this.board.cellPosition(cell);
+    return Promise.all(list.map((p, i) => {
+      const target = base.clone().add(cell === 0 ? startSlot(p.index) : slotOffset(i, list.length));
+      if (instant) { p.pawn.position.copy(target); return Promise.resolve(); }
+      return p.pawn.slideTo(target);
+    }));
+  }
+
+  name(i) { return esc(this.players[i].name); }
+  dot(i) { return `<span style="color:${this.players[i].color.css}">●</span>`; }
+
+  async handle(e, next) {
+    const p = e.p != null ? this.players[e.p] : null;
+    switch (e.t) {
+      case 'turn': {
+        this.current = e.p;
+        this.focus = p.pawn.group;
+        this.refresh();
+        this.dice.moveToZ(p.pawn.position.z);
+        this.ui.setTurn(p, this.canAct(e.p));
+        sfx.turn();
+        break;
+      }
+      case 'dice': {
+        if (e.ctx === 'duel') {
+          this.focus = p.pawn.group;
+          this.ui.duel.rolling(e.side);
+          sfx.roll();
+          await this.dice.roll(e.values);
+          this.ui.duel.setValue(e.side, sumOf(e.values), e.values);
+        } else {
+          this.ui.setTurn(p, false);
+          sfx.roll();
+          await this.dice.roll(e.values);
+          const txt = diceText(e.values);
+          this.ui.log(`${this.dot(e.p)} <b>${this.name(e.p)}</b> sacó <b>${txt}</b>`);
+          this.ui.toast(`🎲 ${txt}`);
+          await wait(0.3);
+        }
+        break;
+      }
+      case 'stuck':
+        this.ui.log(`⛔ ${this.name(e.p)} necesita exactamente ${e.need} para ganar`);
+        this.ui.toast('¡Te pasaste!', `Necesitas ${e.need}`);
+        sfx.bounce();
+        await wait(0.6);
+        break;
+      case 'move': {
+        await this.walk(p, e);
+        const special = next && next.p === e.p && ['ladder', 'snake', 'pipe'].includes(next.t);
+        if (!special) await this.layoutCell(p.pos);
+        break;
+      }
+      case 'ladder': {
+        const ladder = this.board.ladders[e.from];
+        this.ui.toast('🪜 ¡Escalera!', `${e.from} → ${e.to}`);
+        this.ui.log(`🪜 ${this.name(e.p)} sube de ${e.from} a <b>${e.to}</b>`);
+        sfx.ladder();
+        await p.pawn.hopTo(ladder.curve.getPointAt(0).add(new THREE.Vector3(0, 0.04, 0)), 0.18, 0.25);
+        await p.pawn.followCurve(ladder.curve, 0.5 + ladder.length * 0.13, { lift: 0.04 });
+        await p.pawn.hopTo(this.board.cellPosition(e.to), 0.18, 0.2);
+        p.pos = e.to;
+        this.board.flashTile(e.to, 0x9cff9c);
+        this.refresh();
+        await this.layoutCell(p.pos);
+        break;
+      }
+      case 'snake': {
+        const snake = this.board.snakes[e.from];
+        this.ui.toast('🐍 ¡Serpiente!', `${e.from} → ${e.to}`);
+        this.ui.log(`🐍 ${this.name(e.p)} baja de ${e.from} a <b>${e.to}</b>`);
+        sfx.snake();
+        await p.pawn.hopTo(snake.curve.getPointAt(0).add(new THREE.Vector3(0, 0.12, 0)), 0.2, 0.3);
+        await p.pawn.followCurve(snake.curve, 0.7 + snake.length * 0.14, { lift: 0.12, wobble: 0.25 });
+        await p.pawn.hopTo(this.board.cellPosition(e.to), 0.18, 0.2);
+        p.pos = e.to;
+        this.board.flashTile(e.to, 0xff8080);
+        this.refresh();
+        await this.layoutCell(p.pos);
+        break;
+      }
+      case 'pipe': {
+        const fwd = e.to > e.from;
+        this.ui.toast('🟢 ¡Tubería!', `${e.from} → ${e.to} · ${fwd ? '¡Avanzas!' : '¡Retrocedes!'}`);
+        this.ui.log(`🟢 ${this.name(e.p)} entra a la tubería ${e.from} y sale en <b>${e.to}</b> ${fwd ? '⬆️' : '⬇️'}`);
+        sfx.pipe();
+        this.focus = p.pawn.group;
+        await p.pawn.sinkInto();
+        const out = this.board.cellPosition(e.to);
+        p.pawn.position.set(out.x, out.y - 0.85, out.z);
+        await wait(0.7);
+        sfx.pipeOut();
+        await p.pawn.popOut(out);
+        p.pos = e.to;
+        this.board.flashTile(e.to, fwd ? 0x9cff9c : 0xff8080);
+        this.refresh();
+        await this.layoutCell(p.pos);
+        break;
+      }
+      case 'duelStart': {
+        const a = this.players[e.a], b = this.players[e.b];
+        this.ui.log(`⚔️ ¡Duelo en la casilla ${e.cell}! ${this.name(e.a)} vs ${this.name(e.b)}`);
+        sfx.duel();
+        this.ui.duel.show(a, b);
+        await this.ui.duel.spinStake(e.mode, e.spin);
+        await wait(0.5);
+        break;
+      }
+      case 'await':
+        this.focus = p.pawn.group;
+        this.ui.duel.prompt(e.side, this.canAct(e.p), p.cpu);
+        break;
+      case 'duelTie':
+        this.ui.duel.tie();
+        sfx.bounce();
+        await wait(1.1);
+        this.ui.duel.reset();
+        break;
+      case 'duelResult': {
+        const W = this.name(e.winner), L = this.name(e.loser);
+        const outcome = {
+          home: `🏆 <b>${W}</b> se queda · 🏠 <b>${L}</b> vuelve a la salida`,
+          swing: `🏆 <b>${W}</b> avanza ${e.wSum} · ⬇️ <b>${L}</b> retrocede ${e.lSum}`,
+          freeze: `🏆 <b>${W}</b> avanza ${e.wSum - e.lSum} · ❄️ <b>${L}</b> queda congelado`,
+        }[e.mode];
+        this.ui.duel.result(e.winSide, outcome);
+        sfx.clash();
+        await wait(2.2);
+        this.ui.duel.hide();
+        this.ui.log(`⚔️ ${outcome}`);
+        this.ui.toast(`${DUEL_MODES[e.mode].icon} ¡${W} gana el duelo!`, outcome.replace(/<\/?b>/g, ''));
+        break;
+      }
+      case 'toStart':
+        this.focus = p.pawn.group;
+        p.pos = 0;
+        sfx.fly();
+        this.layoutCell(e.from);
+        await p.pawn.flyTo(this.board.cellPosition(0).add(startSlot(p.index)));
+        this.refresh();
+        await wait(0.3);
+        break;
+      case 'freeze':
+        p.frozen = 1;
+        p.pawn.setFrozen(true);
+        sfx.freeze();
+        await wait(0.6);
+        break;
+      case 'frozenSkip':
+        this.focus = p.pawn.group;
+        this.ui.setTurn(p, false);
+        this.ui.log(`❄️ ${this.name(e.p)} está congelado y pierde su turno`);
+        this.ui.toast('❄️ ¡Congelado!', `${this.name(e.p)} pierde este turno`);
+        sfx.freeze();
+        await wait(1.6);
+        if (e.unfreeze) { p.frozen = 0; p.pawn.setFrozen(false); }
+        break;
+      case 'extra':
+        this.ui.log(`✨ ${this.name(e.p)} tira otra vez`);
+        this.ui.toast('¡Turno extra!', e.multi ? 'Todos los dados iguales' : 'Sacaste 6');
+        break;
+      case 'left':
+        p.cpu = true;
+        this.ui.log(`🔌 ${this.name(e.p)} se desconectó; la CPU juega por él`);
+        this.refresh();
+        break;
+      case 'win':
+        await this.win(p, e.stats);
+        break;
+    }
+  }
+
+  async walk(p, e) {
+    const total = this.total;
+    this.layoutCell(e.from, false, p);
+    this.focus = p.pawn.group;
+    for (let k = 0; k < e.path.length; k++) {
+      const cell = e.path[k];
+      if (k > 0 && e.path[k - 1] === total && e.bounced) {
+        sfx.bounce();
+        this.ui.toast('¡Rebote!');
+      }
+      sfx.hop();
+      const pos = cell === 0
+        ? this.board.cellPosition(0).add(startSlot(p.index))
+        : this.board.cellPosition(cell);
+      await p.pawn.hopTo(pos);
+      p.pos = cell;
+      this.refresh();
+    }
+    sfx.land();
+    if (p.pos > 0) this.board.flashTile(p.pos);
+    if (e.bounced) this.ui.log(`↩️ ${this.name(p.index)} rebotó hasta la casilla ${p.pos}`);
+  }
+
+  async win(p, s) {
+    this.ui.setTurn(p, false);
+    this.refresh();
+    this.ui.log(`🏆 <b>${esc(p.name)}</b> ¡ganó la partida!`);
+    this.ui.toast(`🏆 ¡${esc(p.name)} gana!`);
+    sfx.win();
+    this.focus = p.pawn.group;
+    this.confetti.burst(p.pawn.position.clone().add(new THREE.Vector3(0, 0.5, 0)));
+    await p.pawn.celebrate(3);
+    const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    const parts = [
+      pl(s.rolls, 'tiro'), pl(s.ladders, 'escalera'), pl(s.snakes, 'serpiente'),
+      pl(s.pipes, 'tubería'), `${pl(s.duelsWon, 'duelo')} ganado${s.duelsWon === 1 ? '' : 's'}`,
+    ];
+    this.ui.showWin(p, parts.join(' · '), this.players, this.total);
+    this.onWin?.(p);
+  }
+}

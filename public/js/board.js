@@ -1,0 +1,445 @@
+import * as THREE from 'three';
+import { CELL, TILE_TOP, PIPE_H, SNAKE_COLORS } from './config.js';
+import { tween } from './utils.js';
+
+/** Desplazamiento para que varias fichas quepan en una misma casilla. */
+export function slotOffset(index, count) {
+  if (count <= 1) return new THREE.Vector3();
+  if (count <= 4) {
+    const d = 0.2;
+    const slots = [[-d, -d], [d, d], [d, -d], [-d, d]];
+    const [x, z] = slots[index % 4];
+    return new THREE.Vector3(x, 0, z);
+  }
+  // 5 a 8 fichas: rejilla de 3x3 (se enciman un poquito)
+  const d = 0.27;
+  const slots = [[-d, -d], [0, -d], [d, -d], [-d, 0], [d, 0], [-d, d], [0, d], [d, d]];
+  const [x, z] = slots[index % 8];
+  return new THREE.Vector3(x, 0, z);
+}
+
+/** Lugar fijo de cada jugador en la zona de salida (círculo de 8). */
+export function startSlot(index) {
+  const a = (index / 8) * Math.PI * 2 + Math.PI / 8;
+  return new THREE.Vector3(Math.cos(a) * 0.62, 0, Math.sin(a) * 0.62);
+}
+
+/**
+ * Tablero 3D. Recibe un layout generado por generateLayout():
+ * { total, cols, rows, ladders, snakes, pipes }
+ */
+export class Board {
+  constructor(scene, layout) {
+    this.scene = scene;
+    this.layout = layout;
+    this.total = layout.total;
+    this.cols = layout.cols;
+    this.rows = layout.rows;
+    this.halfX = (this.cols - 1) / 2;
+    this.halfZ = (this.rows - 1) / 2;
+
+    this.group = new THREE.Group();
+    scene.add(this.group);
+    this.tiles = [];        // meshes de casillas (para raycast)
+    this.tileMats = {};     // n -> material superior
+    this.ladders = {};      // inicio -> { to, curve, length }
+    this.snakes = {};       // cabeza -> { to, curve, length }
+    this.pipes = {};        // casilla -> { group }
+    this.pipeSet = new Set(layout.pipes);
+    this.tongues = [];
+
+    this.buildBase();
+    this.buildTiles();
+    this.buildStartPad();
+    Object.entries(layout.ladders).forEach(([a, b]) => this.buildLadder(+a, +b));
+    Object.entries(layout.snakes).forEach(([a, b], i) => this.buildSnake(+a, +b, i));
+    layout.pipes.forEach(n => this.buildPipe(n));
+  }
+
+  /* ---------------- Coordenadas ---------------- */
+  cellToRowCol(n) {
+    const row = Math.floor((n - 1) / this.cols);
+    let col = (n - 1) % this.cols;
+    if (row % 2 === 1) col = this.cols - 1 - col;
+    return { row, col };
+  }
+
+  /** Centro de la casilla sobre la loseta (la 0 es la zona de salida). */
+  tilePosition(n) {
+    if (n <= 0) return new THREE.Vector3((-this.halfX - 2) * CELL, 0.06, this.halfZ * CELL);
+    const { row, col } = this.cellToRowCol(n);
+    return new THREE.Vector3((col - this.halfX) * CELL, TILE_TOP, (this.halfZ - row) * CELL);
+  }
+
+  /** Donde se paran las fichas (encima de la tubería si hay una). */
+  cellPosition(n) {
+    const p = this.tilePosition(n);
+    if (this.pipeSet.has(n)) p.y += PIPE_H;
+    return p;
+  }
+
+  /* ---------------- Base y mesa ---------------- */
+  buildBase() {
+    const w = this.cols * CELL + 0.8;
+    const d = this.rows * CELL + 0.8;
+    const wood = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.7 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, d), wood);
+    base.position.y = -0.25;
+    base.receiveShadow = true;
+    base.castShadow = true;
+    this.group.add(base);
+
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.4, metalness: 0.3 });
+    const t = 0.12;
+    const frame = [
+      [w, t, t, 0, d / 2], [w, t, t, 0, -d / 2],
+      [t, t, d, w / 2, 0], [t, t, d, -w / 2, 0],
+    ];
+    frame.forEach(([fw, fh, fd, x, z]) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(fw + t, fh, fd + t), trimMat);
+      m.position.set(x, 0.02, z);
+      m.castShadow = true;
+      this.group.add(m);
+    });
+
+    const table = new THREE.Mesh(
+      new THREE.CircleGeometry(Math.max(22, this.rows * 0.75 + 10), 72),
+      new THREE.MeshStandardMaterial({ color: 0x24456b, roughness: 0.95 })
+    );
+    table.rotation.x = -Math.PI / 2;
+    table.position.y = -0.5;
+    table.receiveShadow = true;
+    this.group.add(table);
+  }
+
+  /* ---------------- Casillas ---------------- */
+  makeTileTexture(n, row, col) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const hue = (row * 36 + 10) % 360;
+    const dark = (row + col) % 2 === 0;
+    g.fillStyle = dark ? `hsl(${hue}, 72%, 68%)` : `hsl(${hue}, 65%, 88%)`;
+    g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = 'rgba(0,0,0,0.12)';
+    g.lineWidth = 6;
+    g.strokeRect(3, 3, 122, 122);
+
+    g.fillStyle = `hsl(${hue}, 45%, 22%)`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    if (n === this.total) {
+      g.font = 'bold 64px Fredoka, sans-serif';
+      g.fillText('★', 64, 50);
+      g.font = 'bold 26px Fredoka, sans-serif';
+      g.fillText('META', 64, 100);
+    } else if (n === 1) {
+      g.font = 'bold 54px Fredoka, sans-serif';
+      g.fillText('1', 64, 54);
+      g.font = 'bold 22px Fredoka, sans-serif';
+      g.fillText('INICIO', 64, 102);
+    } else {
+      g.font = `bold ${n >= 100 ? 46 : 56}px Fredoka, sans-serif`;
+      g.fillText(String(n), 64, 68);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  buildTiles() {
+    const geo = new THREE.BoxGeometry(CELL * 0.96, 0.12, CELL * 0.96);
+    const sideMat = new THREE.MeshStandardMaterial({ color: 0xf4ead5, roughness: 0.8 });
+    for (let n = 1; n <= this.total; n++) {
+      const { row, col } = this.cellToRowCol(n);
+      const top = new THREE.MeshStandardMaterial({
+        map: this.makeTileTexture(n, row, col),
+        roughness: 0.6,
+        emissive: 0xffffff,
+        emissiveIntensity: 0,
+      });
+      const mesh = new THREE.Mesh(geo, [sideMat, sideMat, top, sideMat, sideMat, sideMat]);
+      const p = this.tilePosition(n);
+      mesh.position.set(p.x, 0.06, p.z);
+      mesh.receiveShadow = true;
+      mesh.userData.n = n;
+      this.group.add(mesh);
+      this.tiles.push(mesh);
+      this.tileMats[n] = top;
+    }
+  }
+
+  buildStartPad() {
+    const p = this.tilePosition(0);
+    const pad = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.98, 1.08, 0.56, 48),
+      new THREE.MeshStandardMaterial({ color: 0xfff1d6, roughness: 0.5 })
+    );
+    pad.position.set(p.x, -0.22, p.z);
+    pad.receiveShadow = true;
+    pad.castShadow = true;
+    this.group.add(pad);
+
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 40px Fredoka, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('SALIDA', 128, 34);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const label = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.4, 0.35),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true })
+    );
+    label.rotation.x = -Math.PI / 2;
+    label.position.set(p.x, -0.49, p.z + 1.4);
+    this.group.add(label);
+  }
+
+  /* ---------------- Escaleras ---------------- */
+  buildLadder(from, to) {
+    const S = this.tilePosition(from), E = this.tilePosition(to);
+    const dir = new THREE.Vector3().subVectors(E, S);
+    const len = Math.hypot(dir.x, dir.z);
+    const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+    const h = Math.min(1.5, 0.2 + len * 0.1);
+    const baseY = TILE_TOP + 0.08;
+
+    const pointAt = t => new THREE.Vector3(S.x + dir.x * t, baseY + Math.sin(Math.PI * t) * h, S.z + dir.z * t);
+    const centerPts = [], leftPts = [], rightPts = [];
+    const steps = 16;
+    for (let i = 0; i <= steps; i++) {
+      const c = pointAt(i / steps);
+      centerPts.push(c);
+      leftPts.push(c.clone().addScaledVector(perp, 0.22));
+      rightPts.push(c.clone().addScaledVector(perp, -0.22));
+    }
+    const center = new THREE.CatmullRomCurve3(centerPts);
+    const left = new THREE.CatmullRomCurve3(leftPts);
+    const right = new THREE.CatmullRomCurve3(rightPts);
+
+    const group = new THREE.Group();
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.55 });
+    const rungMat = new THREE.MeshStandardMaterial({ color: 0xdda15e, roughness: 0.5 });
+
+    [left, right].forEach(curve => {
+      const rail = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.05, 10, false), railMat);
+      rail.castShadow = true;
+      group.add(rail);
+      [0, 1].forEach(t => {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), railMat);
+        cap.position.copy(curve.getPoint(t));
+        group.add(cap);
+      });
+    });
+
+    const rungs = Math.max(2, Math.round(len / 0.38));
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let k = 0; k < rungs; k++) {
+      const t = (k + 0.5) / rungs;
+      const a = left.getPoint(t), b = right.getPoint(t);
+      const d = new THREE.Vector3().subVectors(b, a);
+      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, d.length(), 8), rungMat);
+      rung.position.copy(a).add(b).multiplyScalar(0.5);
+      rung.quaternion.setFromUnitVectors(up, d.normalize());
+      rung.castShadow = true;
+      group.add(rung);
+    }
+    this.group.add(group);
+    this.ladders[from] = { to, curve: center, length: center.getLength() };
+  }
+
+  /* ---------------- Serpientes ---------------- */
+  makeSnakeTexture([base, belly]) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = '#' + base.toString(16).padStart(6, '0');
+    g.fillRect(0, 0, 128, 64);
+    g.fillStyle = '#' + belly.toString(16).padStart(6, '0');
+    for (let i = 0; i < 2; i++) {
+      const cx = 32 + i * 64;
+      g.beginPath();
+      g.moveTo(cx, 6); g.lineTo(cx + 22, 32); g.lineTo(cx, 58); g.lineTo(cx - 22, 32);
+      g.closePath(); g.fill();
+    }
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    for (let i = 0; i < 2; i++) {
+      g.beginPath(); g.arc(32 + i * 64, 32, 6, 0, Math.PI * 2); g.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  buildSnake(head, tail, idx) {
+    const S = this.tilePosition(head), E = this.tilePosition(tail);
+    const dir = new THREE.Vector3().subVectors(E, S);
+    const len = Math.hypot(dir.x, dir.z);
+    const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+    const waves = Math.max(1, Math.round(len / 2.6));
+    const amp = Math.min(0.5, 0.18 + len * 0.045);
+    const y = TILE_TOP + 0.13;
+
+    const pts = [];
+    const N = Math.max(8, Math.round(len * 4));
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const env = Math.pow(Math.sin(Math.PI * t), 0.6);
+      const off = Math.sin(t * Math.PI * 2 * waves) * amp * env;
+      pts.push(new THREE.Vector3(S.x + dir.x * t, y, S.z + dir.z * t).addScaledVector(perp, off));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const colors = SNAKE_COLORS[idx % SNAKE_COLORS.length];
+
+    const tubular = Math.max(60, Math.round(len * 30));
+    const radial = 14;
+    const geo = new THREE.TubeGeometry(curve, tubular, 0.15, radial, false);
+    const pos = geo.attributes.position;
+    const v = new THREE.Vector3();
+    for (let i = 0; i <= tubular; i++) {
+      const u = i / tubular;
+      const P = curve.getPointAt(u);
+      const scale = u < 0.06 ? 0.7 + (u / 0.06) * 0.3 : 1 - 0.85 * Math.pow((u - 0.06) / 0.94, 1.4);
+      for (let j = 0; j <= radial; j++) {
+        const k = i * (radial + 1) + j;
+        v.fromBufferAttribute(pos, k).sub(P).multiplyScalar(scale).add(P);
+        pos.setXYZ(k, v.x, v.y, v.z);
+      }
+    }
+    geo.computeVertexNormals();
+    const tex = this.makeSnakeTexture(colors);
+    tex.repeat.set(Math.max(2, Math.round(len * 2.2)), 1);
+    const body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0.1 }));
+    body.castShadow = true;
+
+    const group = new THREE.Group();
+    group.add(body);
+
+    const tangent = curve.getTangentAt(0).negate();
+    tangent.y = 0; tangent.normalize();
+    const headGroup = new THREE.Group();
+    headGroup.position.copy(S).addScaledVector(tangent, 0.12);
+    headGroup.position.y = y + 0.03;
+    headGroup.lookAt(headGroup.position.clone().add(tangent));
+
+    const skull = new THREE.Mesh(
+      new THREE.SphereGeometry(0.2, 24, 16),
+      new THREE.MeshStandardMaterial({ color: colors[0], roughness: 0.35 })
+    );
+    skull.scale.set(1, 0.62, 1.35);
+    skull.castShadow = true;
+    headGroup.add(skull);
+
+    const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+    const pupil = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.1 });
+    [-1, 1].forEach(s => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), eyeWhite);
+      eye.position.set(s * 0.1, 0.09, 0.1);
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), pupil);
+      p.position.set(s * 0.012, 0.02, 0.04);
+      eye.add(p);
+      headGroup.add(eye);
+    });
+
+    const tongue = new THREE.Group();
+    const tongueMat = new THREE.MeshStandardMaterial({ color: 0xff3355, roughness: 0.4 });
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.012, 0.16), tongueMat);
+    stem.position.z = 0.08;
+    tongue.add(stem);
+    [-1, 1].forEach(s => {
+      const fork = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.012, 0.07), tongueMat);
+      fork.position.set(s * 0.018, 0, 0.18);
+      fork.rotation.y = s * 0.45;
+      tongue.add(fork);
+    });
+    tongue.position.set(0, -0.03, 0.22);
+    headGroup.add(tongue);
+    this.tongues.push({ mesh: tongue, phase: Math.random() * 10 });
+
+    group.add(headGroup);
+    this.group.add(group);
+    this.snakes[head] = { to: tail, curve, length: curve.getLength() };
+  }
+
+  /* ---------------- Tuberías (estilo Mario) ---------------- */
+  buildPipe(n) {
+    if (!this.pipeGeo) {
+      this.pipeGeo = {
+        body: new THREE.CylinderGeometry(0.3, 0.3, PIPE_H - 0.14, 32),
+        lip: new THREE.CylinderGeometry(0.38, 0.38, 0.14, 32),
+        hole: new THREE.CircleGeometry(0.29, 32),
+        shine: new THREE.BoxGeometry(0.05, PIPE_H - 0.18, 0.02),
+        lipShine: new THREE.BoxGeometry(0.06, 0.1, 0.02),
+      };
+      this.pipeMat = {
+        green: new THREE.MeshStandardMaterial({ color: 0x18a33a, roughness: 0.3, metalness: 0.1 }),
+        dark: new THREE.MeshBasicMaterial({ color: 0x041a08 }),
+        shine: new THREE.MeshStandardMaterial({ color: 0x8dff9e, roughness: 0.2, emissive: 0x2f8f3f, emissiveIntensity: 0.4 }),
+      };
+    }
+    const G = this.pipeGeo, M = this.pipeMat;
+    const p = this.tilePosition(n);
+    const g = new THREE.Group();
+    g.position.copy(p);
+
+    const body = new THREE.Mesh(G.body, M.green);
+    body.position.y = (PIPE_H - 0.14) / 2;
+    const lip = new THREE.Mesh(G.lip, M.green);
+    lip.position.y = PIPE_H - 0.07;
+    const hole = new THREE.Mesh(G.hole, M.dark);
+    hole.rotation.x = -Math.PI / 2;
+    hole.position.y = PIPE_H + 0.002;
+    const shine = new THREE.Mesh(G.shine, M.shine);
+    shine.position.set(-0.13, (PIPE_H - 0.14) / 2, 0.26);
+    shine.rotation.y = -0.45;
+    const lipShine = new THREE.Mesh(G.lipShine, M.shine);
+    lipShine.position.set(-0.17, PIPE_H - 0.07, 0.34);
+    lipShine.rotation.y = -0.45;
+    [body, lip].forEach(m => { m.castShadow = true; m.receiveShadow = true; });
+    g.add(body, lip, hole, shine, lipShine);
+    this.group.add(g);
+    this.pipes[n] = { group: g };
+  }
+
+  /* ---------------- Efectos ---------------- */
+  flashTile(n, color = 0xffffff) {
+    const mat = this.tileMats[n];
+    if (!mat) return;
+    mat.emissive.setHex(color);
+    return tween(0.7, t => { mat.emissiveIntensity = Math.sin(t * Math.PI) * 0.55; });
+  }
+
+  update(time) {
+    for (const t of this.tongues) {
+      const s = Math.sin(time * 3 + t.phase);
+      t.mesh.scale.set(1, 1, s > 0.85 ? 1 : 0.0001);
+    }
+    // las tuberías "respiran" un poquito
+    for (const n in this.pipes) {
+      const g = this.pipes[n].group;
+      const s = 1 + Math.sin(time * 2.5 + +n) * 0.025;
+      g.scale.set(s, 1, s);
+    }
+  }
+
+  dispose() {
+    this.scene.remove(this.group);
+    const seen = new Set();
+    this.group.traverse(o => {
+      if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); }
+      const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      mats.forEach(m => {
+        if (seen.has(m)) return;
+        seen.add(m);
+        m.map?.dispose();
+        m.dispose();
+      });
+    });
+  }
+}

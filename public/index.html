@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1023" />
+  <title>Serpientes y Escaleras 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="scene"></div>
+
+  <!-- ===== Inicio ===== -->
+  <div id="home" class="overlay screen">
+    <div class="card center">
+      <h1>🐍 Serpientes <span>&</span> Escaleras 🪜</h1>
+      <p class="subtitle">Edición 3D</p>
+      <button id="btn-local" class="btn primary big">🎮 Jugar en este dispositivo</button>
+      <button id="btn-online" class="btn big secondary">
+        🌐 Jugar en línea
+        <span id="online-badge" class="badge">● conectando…</span>
+      </button>
+      <p class="note">En línea: crea una sala, comparte el código y juega con tus amigos desde su celular o computadora.</p>
+    </div>
+  </div>
+
+  <!-- ===== Partida local ===== -->
+  <div id="setup" class="overlay screen hidden">
+    <div class="card">
+      <div class="card-head">
+        <button class="back" data-go="home" aria-label="Volver">←</button>
+        <h2>Partida local</h2>
+      </div>
+
+      <label class="section-label">Tamaño del tablero</label>
+      <div id="board-size" class="segmented">
+        <button data-t="100" class="active">100</button>
+        <button data-t="200">200</button>
+        <button data-t="300">300</button>
+      </div>
+
+      <div id="dice-block" class="hidden">
+        <label class="section-label">Número de dados</label>
+        <div id="dice-count" class="segmented">
+          <button data-d="1" class="active">1</button>
+          <button data-d="2">2</button>
+          <button data-d="3">3</button>
+        </div>
+        <p class="note" id="dice-note"></p>
+      </div>
+
+      <label class="section-label">Número de jugadores</label>
+      <div id="player-count" class="segmented">
+        <button data-n="2" class="active">2</button>
+        <button data-n="3">3</button>
+        <button data-n="4">4</button>
+        <button data-n="5">5</button>
+        <button data-n="6">6</button>
+        <button data-n="7">7</button>
+        <button data-n="8">8</button>
+      </div>
+
+      <div id="player-rows"></div>
+
+      <label class="section-label">Reglas</label>
+      <label class="check"><input type="checkbox" id="opt-bounce" checked /> Rebotar si te pasas de la meta</label>
+      <label class="check"><input type="checkbox" id="opt-six" checked /> Sacar 6 (o todos los dados iguales) da un turno extra</label>
+      <label class="check"><input type="checkbox" id="opt-duel" checked /> ⚔️ Duelos al caer en la casilla de otro jugador</label>
+      <div id="duel-mode-row" class="opt-row">
+        <span>Consecuencia</span>
+        <select id="opt-duel-mode">
+          <option value="random">🎰 Ruleta (al azar en cada duelo)</option>
+          <option value="home">🏠 Regreso a casa</option>
+          <option value="swing">↕️ Avance y retroceso</option>
+          <option value="freeze">❄️ Congelado</option>
+        </select>
+      </div>
+      <p class="note" id="duel-mode-desc"></p>
+      <p class="note">🎲 Serpientes, escaleras y tuberías se acomodan al azar en cada partida. 🟢 Las tuberías te mandan a otra tubería al azar: puedes avanzar… o retroceder.</p>
+
+      <label class="section-label">Velocidad de animación</label>
+      <div id="speed" class="segmented">
+        <button data-s="1" class="active">Normal</button>
+        <button data-s="1.8">Rápida</button>
+        <button data-s="3.5">Turbo</button>
+      </div>
+
+      <button id="btn-start" class="btn primary big">¡Jugar!</button>
+    </div>
+  </div>
+
+  <!-- ===== Lobby en línea ===== -->
+  <div id="lobby" class="overlay screen hidden">
+    <div class="card">
+      <div class="card-head">
+        <button class="back" data-go="home" aria-label="Volver">←</button>
+        <h2>Jugar en línea</h2>
+      </div>
+      <p class="lobby-online online-line">● conectando…</p>
+
+      <label class="section-label" for="lobby-name">Tu nombre</label>
+      <input id="lobby-name" class="text-input" maxlength="14" placeholder="¿Cómo te llamas?" autocomplete="nickname" />
+
+      <button id="btn-create" class="btn primary big">➕ Crear sala</button>
+
+      <label class="section-label" for="join-code">¿Tienes un código?</label>
+      <div class="join-row">
+        <input id="join-code" class="text-input code-input" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" />
+        <button id="btn-join" class="btn primary">Unirse</button>
+      </div>
+
+      <label class="section-label">Salas abiertas</label>
+      <div id="room-list"><div class="empty">Cargando salas…</div></div>
+      <p id="lobby-msg" class="msg"></p>
+    </div>
+  </div>
+
+  <!-- ===== Sala ===== -->
+  <div id="room" class="overlay screen hidden">
+    <div class="card">
+      <div class="card-head">
+        <button id="btn-room-leave" class="back" aria-label="Salir de la sala">←</button>
+        <h2>Sala <span id="room-code" class="room-code">····</span></h2>
+        <button id="btn-room-copy" class="btn small">🔗 Invitar</button>
+      </div>
+      <p class="lobby-online online-line">● en línea</p>
+
+      <label class="section-label">Jugadores · <span id="room-count"></span></label>
+      <div id="room-members"></div>
+
+      <div id="room-settings">
+        <div class="cpu-row">
+          <span>🤖 Jugadores CPU</span>
+          <div class="stepper">
+            <button id="r-cpu-minus" class="btn small">−</button>
+            <span id="r-cpus">0</span>
+            <button id="r-cpu-plus" class="btn small">+</button>
+          </div>
+        </div>
+
+        <label class="section-label">Tamaño del tablero</label>
+        <div id="r-size" class="segmented">
+          <button data-t="100">100</button>
+          <button data-t="200">200</button>
+          <button data-t="300">300</button>
+        </div>
+
+        <div id="r-dice-block" class="hidden">
+          <label class="section-label">Número de dados</label>
+          <div id="r-dice" class="segmented">
+            <button data-d="1">1</button>
+            <button data-d="2">2</button>
+            <button data-d="3">3</button>
+          </div>
+        </div>
+
+        <label class="section-label">Reglas</label>
+        <label class="check"><input type="checkbox" id="r-bounce" /> Rebotar si te pasas de la meta</label>
+        <label class="check"><input type="checkbox" id="r-six" /> Sacar 6 (o todos los dados iguales) da turno extra</label>
+        <label class="check"><input type="checkbox" id="r-duel" /> ⚔️ Duelos</label>
+        <div class="opt-row">
+          <span>Consecuencia</span>
+          <select id="r-duel-mode">
+            <option value="random">🎰 Ruleta (al azar en cada duelo)</option>
+            <option value="home">🏠 Regreso a casa</option>
+            <option value="swing">↕️ Avance y retroceso</option>
+            <option value="freeze">❄️ Congelado</option>
+          </select>
+        </div>
+        <p class="note" id="r-duel-desc"></p>
+      </div>
+
+      <button id="btn-room-start" class="btn primary big">¡Iniciar partida!</button>
+      <p id="room-wait" class="note center-text"></p>
+      <p id="room-msg" class="msg"></p>
+    </div>
+  </div>
+
+  <!-- ===== HUD ===== -->
+  <div id="hud" class="hidden">
+    <div id="players-panel" class="panel">
+      <button id="rank-toggle" class="rank-title">🏆 Ranking <span class="chev">▾</span></button>
+      <div id="rank-list"></div>
+    </div>
+
+    <div id="top-actions">
+      <button id="btn-speed" class="icon-btn" title="Velocidad de animación">1x</button>
+      <button id="btn-follow" class="icon-btn" title="Seguir ficha (F)">🎯</button>
+      <button id="btn-view" class="icon-btn" title="Vista general (V)">🗺️</button>
+      <button id="btn-sound" class="icon-btn" title="Sonido (M)">🔊</button>
+      <button id="btn-menu" class="icon-btn" title="Salir">☰</button>
+    </div>
+
+    <div id="log" class="panel"></div>
+
+    <div id="roll-area">
+      <div id="turn-label"></div>
+      <button id="btn-roll" class="btn primary big">🎲 Tirar dado</button>
+      <div class="hint">o presiona <kbd>Espacio</kbd></div>
+    </div>
+  </div>
+
+  <!-- ===== Duelo ===== -->
+  <div id="duel" class="hidden">
+    <div class="duel-title">⚔️ ¡DUELO! ⚔️</div>
+    <div class="stake">
+      <span class="stake-icon">🎰</span>
+      <div class="stake-text">
+        <div class="stake-label">Lo que está en juego</div>
+        <div class="stake-title">…</div>
+        <div class="stake-desc"></div>
+      </div>
+    </div>
+    <div class="duel-sides">
+      <div class="side" data-side="0">
+        <div class="dname"></div>
+        <div class="dval">–</div>
+        <div class="dsub"></div>
+        <button class="btn primary dbtn">🎲 Tirar</button>
+        <div class="dwait"></div>
+      </div>
+      <div class="vs">VS</div>
+      <div class="side" data-side="1">
+        <div class="dname"></div>
+        <div class="dval">–</div>
+        <div class="dsub"></div>
+        <button class="btn primary dbtn">🎲 Tirar</button>
+        <div class="dwait"></div>
+      </div>
+    </div>
+    <div class="duel-status">Ambos tiran: gana el total más alto</div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="tooltip"></div>
+
+  <!-- ===== Ganador ===== -->
+  <div id="win" class="overlay hidden">
+    <div class="card center">
+      <div class="trophy">🏆</div>
+      <h2 id="win-title">¡Ganaste!</h2>
+      <p id="win-sub"></p>
+      <div id="win-rank"></div>
+      <div class="row">
+        <button id="btn-again" class="btn primary">Jugar de nuevo</button>
+        <button id="btn-tomenu" class="btn">Menú</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="loading" class="overlay"><div class="spinner"></div><p>Cargando tablero…</p></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

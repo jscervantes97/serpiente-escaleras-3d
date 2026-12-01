@@ -1,0 +1,3162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1023" />
+  <title>Serpientes y Escaleras 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+:root {
+  --bg1: #1d2b53;
+  --bg2: #0b1023;
+  --card: rgba(255, 255, 255, 0.97);
+  --ink: #1f2340;
+  --muted: #6b7091;
+  --accent: #ff7a3d;
+  --accent2: #ffb347;
+  --panel: rgba(12, 18, 40, 0.74);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --gap: 14px;
+}
+
+* { box-sizing: border-box; min-width: 0; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Fredoka', system-ui, sans-serif;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 50% 30%, var(--bg1), var(--bg2) 75%);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+#scene { position: fixed; inset: 0; }
+#scene canvas { display: block; touch-action: none; }
+
+.hidden { display: none !important; }
+
+/* ---------- Pantallas / tarjetas ---------- */
+.overlay {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(5, 8, 20, 0.5);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 20;
+  padding: calc(12px + var(--safe-t)) calc(12px + var(--safe-r)) calc(12px + var(--safe-b)) calc(12px + var(--safe-l));
+}
+
+.card {
+  background: var(--card);
+  border-radius: 22px;
+  padding: 24px 26px;
+  width: min(480px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  animation: pop .35s ease-out;
+}
+.card.center { text-align: center; }
+.center-text { text-align: center; }
+
+@keyframes pop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+h1 { margin: 0; font-size: clamp(1.4rem, 5.5vw, 1.8rem); text-align: center; line-height: 1.15; }
+h1 span { color: var(--accent); }
+h2 { margin: 0; font-size: 1.35rem; }
+.subtitle { text-align: center; margin: 4px 0 16px; color: var(--muted); letter-spacing: 3px; text-transform: uppercase; font-size: .8rem; }
+
+.card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.card-head h2 { flex: 1; }
+.back {
+  width: 40px; height: 40px; flex: none; border: 0; border-radius: 12px; background: #eef0f8;
+  font-size: 1.2rem; cursor: pointer; color: var(--ink);
+}
+.back:hover { background: #e2e5f1; }
+
+.section-label { display: block; font-weight: 600; margin: 16px 0 8px; font-size: .9rem; color: var(--muted); }
+
+.segmented { display: flex; gap: 4px; background: #eef0f8; border-radius: 12px; padding: 4px; }
+.segmented button {
+  flex: 1; border: 0; background: transparent; padding: 9px 0; border-radius: 9px; min-height: 40px;
+  font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; transition: .15s;
+}
+.segmented button.active { background: #fff; color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+.segmented button.off { display: none; }
+.segmented button:disabled { cursor: default; }
+
+.player-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.player-row .dot { width: 22px; height: 22px; border-radius: 50%; flex: none; box-shadow: inset 0 -3px 0 rgba(0,0,0,.2); }
+.player-row input, .text-input {
+  flex: 1; width: 100%; border: 2px solid #e2e5f1; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 16px;
+  background: #fff; color: var(--ink);
+}
+.player-row input:focus, .text-input:focus { outline: none; border-color: var(--accent2); }
+.player-row select, .opt-row select {
+  border: 2px solid #e2e5f1; border-radius: 10px; padding: 8px; font: inherit; font-size: 15px; background: #fff; color: var(--ink);
+}
+#player-rows { max-height: 34vh; overflow-y: auto; padding-right: 4px; }
+
+.check { display: flex; gap: 10px; align-items: center; margin: 8px 0; font-size: .95rem; cursor: pointer; line-height: 1.25; }
+.check input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+
+.opt-row { display: flex; align-items: center; gap: 10px; margin: 6px 0 0 30px; font-size: .9rem; }
+.opt-row select { flex: 1; }
+.opt-row.disabled { opacity: .4; pointer-events: none; }
+#duel-mode-desc, #r-duel-desc { margin-left: 30px; }
+.note { font-size: .85rem; color: var(--muted); margin: 8px 0 0; line-height: 1.35; }
+
+.btn {
+  border: 0; border-radius: 14px; padding: 10px 18px; font: inherit; font-weight: 600; min-height: 44px;
+  background: #eef0f8; color: var(--ink); cursor: pointer; transition: transform .1s, filter .15s;
+}
+.btn:hover { filter: brightness(1.04); }
+.btn:active { transform: scale(.96); }
+.btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; box-shadow: 0 6px 18px rgba(255, 122, 61, .4); }
+.btn.secondary { background: linear-gradient(135deg, #3a86ff, #5ec2ff); color: #fff; box-shadow: 0 6px 18px rgba(58, 134, 255, .35); }
+.btn.big { width: 100%; padding: 14px; font-size: 1.12rem; margin-top: 14px; }
+.btn.small { min-height: 36px; padding: 6px 12px; font-size: .9rem; border-radius: 10px; }
+.btn:disabled { filter: grayscale(.8) brightness(.92); cursor: not-allowed; box-shadow: none; transform: none; }
+
+.row { display: flex; gap: 10px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
+
+.badge {
+  display: inline-block; margin-left: 6px; font-size: .78rem; font-weight: 600; padding: 2px 8px; border-radius: 20px;
+  background: rgba(255,255,255,.25); vertical-align: middle;
+}
+.badge.online { color: #eafff3; }
+.badge.offline { opacity: .75; }
+
+.msg { min-height: 0; margin: 10px 0 0; padding: 0 12px; border-radius: 10px; font-size: .9rem; background: #fff3e6; color: #a2470d; max-height: 0; overflow: hidden; transition: .25s; }
+.msg.show { max-height: 120px; padding: 10px 12px; }
+
+/* ---------- Lobby ---------- */
+.online-line { margin: 2px 0 0; font-size: .9rem; color: #1f9d5b; font-weight: 600; }
+.join-row { display: flex; gap: 8px; }
+.code-input { text-transform: uppercase; letter-spacing: 6px; font-weight: 700; text-align: center; }
+#room-list { display: flex; flex-direction: column; gap: 6px; max-height: 32vh; overflow-y: auto; }
+#room-list .empty { color: var(--muted); font-size: .9rem; padding: 14px; text-align: center; background: #f6f7fb; border-radius: 12px; }
+.room-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; border: 2px solid #e8eaf4; background: #fff; border-radius: 12px;
+  padding: 10px 12px; font: inherit; color: var(--ink); cursor: pointer; text-align: left; min-height: 52px;
+}
+.room-item:hover:not(:disabled) { border-color: var(--accent2); }
+.room-item:disabled { opacity: .55; cursor: default; }
+.room-item .code { font-weight: 700; letter-spacing: 2px; color: var(--accent); }
+.room-item .host { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-item .host small { display: block; font-weight: 400; color: var(--muted); font-size: .78rem; }
+.room-item .count { color: var(--muted); font-size: .9rem; }
+.room-item .state { font-size: .8rem; font-weight: 700; padding: 3px 8px; border-radius: 8px; background: #e9f9f0; color: #1f9d5b; }
+.room-item .state.playing, .room-item .state.finished { background: #f1f1f6; color: var(--muted); }
+
+/* ---------- Sala ---------- */
+.room-code { color: var(--accent); letter-spacing: 3px; }
+#room-members { display: flex; flex-direction: column; gap: 4px; }
+.member { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: #f6f7fb; }
+.member .dot { width: 16px; height: 16px; border-radius: 50%; flex: none; }
+.member .n { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member .n small { color: var(--muted); font-weight: 400; }
+.member .tag { font-size: .8rem; color: var(--muted); }
+.member.cpu { background: #f1f2f8; }
+.cpu-row { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font-weight: 600; }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper span { min-width: 18px; text-align: center; font-weight: 700; }
+#room-settings.readonly .segmented button:not(.active) { opacity: .5; }
+
+/* ---------- HUD ---------- */
+.panel {
+  background: var(--panel); color: #fff; border-radius: 16px; padding: 10px 12px;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 8px 24px rgba(0,0,0,.3);
+}
+
+#players-panel {
+  position: fixed; top: calc(var(--gap) + var(--safe-t)); left: calc(var(--gap) + var(--safe-l));
+  width: 260px; max-height: calc(100dvh - 220px); overflow-y: auto; z-index: 5;
+}
+.rank-title {
+  display: flex; width: 100%; align-items: center; justify-content: space-between; background: none; border: 0; color: #fff;
+  font: inherit; font-weight: 700; font-size: .95rem; padding: 0 4px 6px; cursor: pointer;
+}
+.rank-title .chev { transition: transform .2s; opacity: .7; }
+#players-panel.collapsed .chev { transform: rotate(-90deg); }
+#players-panel.collapsed .pl:not(.current) { display: none; }
+
+.pl { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 10px; transition: background .2s; }
+.pl.current { background: rgba(255, 255, 255, .14); box-shadow: inset 3px 0 0 var(--accent2); }
+.pl .medal { width: 24px; text-align: center; font-size: 1.05rem; flex: none; font-weight: 700; }
+.pl .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.pl .info { flex: 1; }
+.pl .top { display: flex; align-items: center; gap: 6px; }
+.pl .name { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl .pos { font-size: .82rem; opacity: .8; white-space: nowrap; }
+.pl .cpu { font-size: .68rem; background: rgba(255,255,255,.2); padding: 1px 6px; border-radius: 6px; }
+.pl .bar { height: 5px; background: rgba(255,255,255,.15); border-radius: 4px; margin-top: 4px; overflow: hidden; }
+.pl .bar i { display: block; height: 100%; border-radius: 4px; transition: width .3s ease; }
+
+#top-actions {
+  position: fixed; top: calc(var(--gap) + var(--safe-t)); right: calc(var(--gap) + var(--safe-r));
+  display: flex; gap: 8px; z-index: 5;
+}
+.icon-btn {
+  width: 44px; height: 44px; border-radius: 12px; border: 0; background: var(--panel); color: #fff;
+  font: inherit; font-weight: 700; font-size: 1.15rem; cursor: pointer; backdrop-filter: blur(6px); transition: .15s;
+}
+.icon-btn:hover { background: rgba(40, 50, 90, .85); }
+.icon-btn.on { background: var(--accent); }
+#btn-speed { font-size: .95rem; }
+
+#log {
+  position: fixed; left: calc(var(--gap) + var(--safe-l)); bottom: calc(var(--gap) + var(--safe-b));
+  width: 300px; font-size: .85rem; z-index: 5;
+}
+#log:empty { display: none; }
+#log div { padding: 2px 0; opacity: .55; }
+#log div:last-child { opacity: 1; }
+#log div:nth-last-child(2) { opacity: .8; }
+
+#roll-area {
+  position: fixed; bottom: calc(18px + var(--safe-b)); left: 50%; transform: translateX(-50%);
+  width: min(280px, calc(100% - 24px)); text-align: center; z-index: 5;
+}
+#roll-area .btn.big { margin-top: 6px; }
+#roll-area.mine .btn.big:not(:disabled) { animation: pulse 1.2s infinite; }
+#turn-label { color: #fff; font-weight: 600; font-size: 1.1rem; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+.hint { color: rgba(255,255,255,.6); font-size: .8rem; margin-top: 6px; }
+kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; font-family: inherit; }
+
+#toast {
+  position: fixed; top: 24%; left: 50%; transform: translate(-50%, -50%) scale(.6); width: max-content; max-width: 92vw;
+  font-size: 2.1rem; font-weight: 700; color: #fff; text-align: center; pointer-events: none;
+  text-shadow: 0 4px 16px rgba(0,0,0,.65); opacity: 0; transition: opacity .25s, transform .25s; z-index: 15;
+}
+#toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#toast small { display: block; font-size: 1.05rem; font-weight: 600; opacity: .92; }
+
+#tooltip {
+  position: fixed; pointer-events: none; background: rgba(12,18,40,.88); color: #fff; padding: 5px 10px;
+  border-radius: 8px; font-size: .85rem; opacity: 0; transition: opacity .12s; z-index: 10; white-space: nowrap;
+}
+
+/* ---------- Ganador ---------- */
+.trophy { font-size: 3.6rem; animation: bounce 1s infinite alternate ease-in-out; }
+@keyframes bounce { to { transform: translateY(-10px) rotate(-6deg); } }
+#win h2 { margin: 6px 0; font-size: 1.9rem; }
+#win p { color: var(--muted); margin: 0; }
+#win-rank { margin-top: 14px; text-align: left; max-height: 36vh; overflow-y: auto; }
+#win-rank .wr { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; }
+#win-rank .wr:nth-child(odd) { background: #f3f4fa; }
+#win-rank .wr .dot { width: 14px; height: 14px; border-radius: 50%; }
+#win-rank .wr .n { flex: 1; font-weight: 600; }
+#win-rank .wr .m { width: 28px; text-align: center; }
+#win-rank .wr .p { color: var(--muted); font-size: .9rem; }
+
+/* ---------- Duelo ---------- */
+#duel {
+  position: fixed; top: calc(74px + var(--safe-t)); left: 50%; transform: translateX(-50%);
+  width: min(440px, calc(100% - 24px)); z-index: 12;
+  background: linear-gradient(160deg, rgba(60, 14, 30, .93), rgba(20, 12, 40, .93));
+  color: #fff; border-radius: 20px; padding: 14px 16px 16px; text-align: center;
+  box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 0 2px rgba(255, 179, 71, .5);
+  animation: pop .3s ease-out;
+}
+.duel-title { font-weight: 700; font-size: 1.35rem; letter-spacing: 2px; color: var(--accent2); text-shadow: 0 0 12px rgba(255,122,61,.7); }
+.stake {
+  display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 10px 12px;
+  border-radius: 14px; background: rgba(255,255,255,.08); text-align: left; transition: .25s;
+}
+.stake-icon { font-size: 2.1rem; width: 46px; text-align: center; flex: none; }
+.stake-label { font-size: .68rem; text-transform: uppercase; letter-spacing: 1.5px; opacity: .6; }
+.stake-title { font-weight: 700; font-size: 1.08rem; }
+.stake-desc { font-size: .8rem; opacity: .85; line-height: 1.3; }
+.stake.spinning .stake-icon { animation: shake .15s infinite; }
+.stake.spinning .stake-desc { opacity: .35; }
+.stake.locked { background: rgba(255, 179, 71, .18); box-shadow: 0 0 0 2px var(--accent2), 0 0 24px rgba(255,179,71,.35); animation: pop .35s ease-out; }
+.duel-sides { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.duel-sides .side { flex: 1; padding: 8px; border-radius: 14px; background: rgba(255,255,255,.06); transition: .25s; }
+.duel-sides .vs { font-weight: 700; font-size: 1.05rem; opacity: .7; }
+.dname { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dval { font-size: 2.5rem; font-weight: 700; line-height: 1.15; }
+.dval.rolling { animation: shake .3s infinite; opacity: .7; }
+.dsub { font-size: .8rem; opacity: .75; min-height: 1em; }
+.dbtn { padding: 8px 12px; font-size: .95rem; visibility: hidden; }
+.dbtn.show { visibility: visible; animation: pulse 1s infinite; }
+.dwait { font-size: .8rem; opacity: .75; min-height: 1em; }
+.side.win { background: rgba(46, 194, 126, .3); box-shadow: 0 0 0 2px #2ec27e; }
+.side.lose { opacity: .45; }
+.side.lose .dval { text-decoration: line-through; }
+.duel-status { margin-top: 10px; font-size: .85rem; opacity: .9; }
+.duel-status b { color: var(--accent2); }
+
+@keyframes shake { 50% { transform: rotate(8deg) scale(1.1); } }
+@keyframes pulse { 50% { transform: scale(1.05); } }
+
+#loading { flex-direction: column; color: #fff; z-index: 30; }
+.spinner { width: 46px; height: 46px; border: 5px solid rgba(255,255,255,.2); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Pantallas táctiles: sin atajos de teclado ni tooltip ---------- */
+@media (hover: none) {
+  .hint, #tooltip { display: none; }
+}
+
+/* ---------- Tablet / móvil ---------- */
+@media (max-width: 760px) {
+  :root { --gap: 10px; }
+  .card { padding: 18px 16px; border-radius: 18px; }
+  #log { display: none; }
+  #players-panel { width: 200px; padding: 8px; font-size: .86rem; }
+  .pl { padding: 4px; gap: 6px; }
+  .pl .medal { width: 20px; font-size: .95rem; }
+  .pl .bar { height: 4px; }
+  #top-actions { gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 132px; }
+  .icon-btn { width: 40px; height: 40px; font-size: 1rem; }
+  #toast { font-size: 1.5rem; top: 30%; }
+  #toast small { font-size: .9rem; }
+  #duel { top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
+  .duel-title { font-size: 1.1rem; }
+  .stake { padding: 8px 10px; gap: 8px; margin-top: 6px; }
+  .stake-icon { font-size: 1.6rem; width: 34px; }
+  .stake-desc { font-size: .74rem; }
+  .dval { font-size: 1.9rem; }
+  .duel-status { font-size: .78rem; margin-top: 6px; }
+  #roll-area .btn.big { padding: 12px; }
+}
+
+/* móvil en horizontal: pantallas muy bajitas */
+@media (max-height: 500px) {
+  #players-panel { max-height: calc(100dvh - 30px); width: 190px; }
+  #roll-area { left: auto; right: calc(12px + var(--safe-r)); transform: none; width: 200px; bottom: calc(10px + var(--safe-b)); }
+  #turn-label { font-size: .9rem; }
+  #duel { top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
+  .stake-desc { display: none; }
+  #toast { top: 40%; }
+}
+</style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="scene"></div>
+
+  <!-- ===== Inicio ===== -->
+  <div id="home" class="overlay screen">
+    <div class="card center">
+      <h1>🐍 Serpientes <span>&</span> Escaleras 🪜</h1>
+      <p class="subtitle">Edición 3D</p>
+      <button id="btn-local" class="btn primary big">🎮 Jugar en este dispositivo</button>
+      <button id="btn-online" class="btn big secondary">
+        🌐 Jugar en línea
+        <span id="online-badge" class="badge">● conectando…</span>
+      </button>
+      <p class="note">En línea: crea una sala, comparte el código y juega con tus amigos desde su celular o computadora.</p>
+    </div>
+  </div>
+
+  <!-- ===== Partida local ===== -->
+  <div id="setup" class="overlay screen hidden">
+    <div class="card">
+      <div class="card-head">
+        <button class="back" data-go="home" aria-label="Volver">←</button>
+        <h2>Partida local</h2>
+      </div>
+
+      <label class="section-label">Tamaño del tablero</label>
+      <div id="board-size" class="segmented">
+        <button data-t="100" class="active">100</button>
+        <button data-t="200">200</button>
+        <button data-t="300">300</button>
+      </div>
+
+      <div id="dice-block" class="hidden">
+        <label class="section-label">Número de dados</label>
+        <div id="dice-count" class="segmented">
+          <button data-d="1" class="active">1</button>
+          <button data-d="2">2</button>
+          <button data-d="3">3</button>
+        </div>
+        <p class="note" id="dice-note"></p>
+      </div>
+
+      <label class="section-label">Número de jugadores</label>
+      <div id="player-count" class="segmented">
+        <button data-n="2" class="active">2</button>
+        <button data-n="3">3</button>
+        <button data-n="4">4</button>
+        <button data-n="5">5</button>
+        <button data-n="6">6</button>
+        <button data-n="7">7</button>
+        <button data-n="8">8</button>
+      </div>
+
+      <div id="player-rows"></div>
+
+      <label class="section-label">Reglas</label>
+      <label class="check"><input type="checkbox" id="opt-bounce" checked /> Rebotar si te pasas de la meta</label>
+      <label class="check"><input type="checkbox" id="opt-six" checked /> Sacar 6 (o todos los dados iguales) da un turno extra</label>
+      <label class="check"><input type="checkbox" id="opt-duel" checked /> ⚔️ Duelos al caer en la casilla de otro jugador</label>
+      <div id="duel-mode-row" class="opt-row">
+        <span>Consecuencia</span>
+        <select id="opt-duel-mode">
+          <option value="random">🎰 Ruleta (al azar en cada duelo)</option>
+          <option value="home">🏠 Regreso a casa</option>
+          <option value="swing">↕️ Avance y retroceso</option>
+          <option value="freeze">❄️ Congelado</option>
+        </select>
+      </div>
+      <p class="note" id="duel-mode-desc"></p>
+      <p class="note">🎲 Serpientes, escaleras y tuberías se acomodan al azar en cada partida. 🟢 Las tuberías te mandan a otra tubería al azar: puedes avanzar… o retroceder.</p>
+
+      <label class="section-label">Velocidad de animación</label>
+      <div id="speed" class="segmented">
+        <button data-s="1" class="active">Normal</button>
+        <button data-s="1.8">Rápida</button>
+        <button data-s="3.5">Turbo</button>
+      </div>
+
+      <button id="btn-start" class="btn primary big">¡Jugar!</button>
+    </div>
+  </div>
+
+  <!-- ===== Lobby en línea ===== -->
+  <div id="lobby" class="overlay screen hidden">
+    <div class="card">
+      <div class="card-head">
+        <button class="back" data-go="home" aria-label="Volver">←</button>
+        <h2>Jugar en línea</h2>
+      </div>
+      <p class="lobby-online online-line">● conectando…</p>
+
+      <label class="section-label" for="lobby-name">Tu nombre</label>
+      <input id="lobby-name" class="text-input" maxlength="14" placeholder="¿Cómo te llamas?" autocomplete="nickname" />
+
+      <button id="btn-create" class="btn primary big">➕ Crear sala</button>
+
+      <label class="section-label" for="join-code">¿Tienes un código?</label>
+      <div class="join-row">
+        <input id="join-code" class="text-input code-input" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" />
+        <button id="btn-join" class="btn primary">Unirse</button>
+      </div>
+
+      <label class="section-label">Salas abiertas</label>
+      <div id="room-list"><div class="empty">Cargando salas…</div></div>
+      <p id="lobby-msg" class="msg"></p>
+    </div>
+  </div>
+
+  <!-- ===== Sala ===== -->
+  <div id="room" class="overlay screen hidden">
+    <div class="card">
+      <div class="card-head">
+        <button id="btn-room-leave" class="back" aria-label="Salir de la sala">←</button>
+        <h2>Sala <span id="room-code" class="room-code">····</span></h2>
+        <button id="btn-room-copy" class="btn small">🔗 Invitar</button>
+      </div>
+      <p class="lobby-online online-line">● en línea</p>
+
+      <label class="section-label">Jugadores · <span id="room-count"></span></label>
+      <div id="room-members"></div>
+
+      <div id="room-settings">
+        <div class="cpu-row">
+          <span>🤖 Jugadores CPU</span>
+          <div class="stepper">
+            <button id="r-cpu-minus" class="btn small">−</button>
+            <span id="r-cpus">0</span>
+            <button id="r-cpu-plus" class="btn small">+</button>
+          </div>
+        </div>
+
+        <label class="section-label">Tamaño del tablero</label>
+        <div id="r-size" class="segmented">
+          <button data-t="100">100</button>
+          <button data-t="200">200</button>
+          <button data-t="300">300</button>
+        </div>
+
+        <div id="r-dice-block" class="hidden">
+          <label class="section-label">Número de dados</label>
+          <div id="r-dice" class="segmented">
+            <button data-d="1">1</button>
+            <button data-d="2">2</button>
+            <button data-d="3">3</button>
+          </div>
+        </div>
+
+        <label class="section-label">Reglas</label>
+        <label class="check"><input type="checkbox" id="r-bounce" /> Rebotar si te pasas de la meta</label>
+        <label class="check"><input type="checkbox" id="r-six" /> Sacar 6 (o todos los dados iguales) da turno extra</label>
+        <label class="check"><input type="checkbox" id="r-duel" /> ⚔️ Duelos</label>
+        <div class="opt-row">
+          <span>Consecuencia</span>
+          <select id="r-duel-mode">
+            <option value="random">🎰 Ruleta (al azar en cada duelo)</option>
+            <option value="home">🏠 Regreso a casa</option>
+            <option value="swing">↕️ Avance y retroceso</option>
+            <option value="freeze">❄️ Congelado</option>
+          </select>
+        </div>
+        <p class="note" id="r-duel-desc"></p>
+      </div>
+
+      <button id="btn-room-start" class="btn primary big">¡Iniciar partida!</button>
+      <p id="room-wait" class="note center-text"></p>
+      <p id="room-msg" class="msg"></p>
+    </div>
+  </div>
+
+  <!-- ===== HUD ===== -->
+  <div id="hud" class="hidden">
+    <div id="players-panel" class="panel">
+      <button id="rank-toggle" class="rank-title">🏆 Ranking <span class="chev">▾</span></button>
+      <div id="rank-list"></div>
+    </div>
+
+    <div id="top-actions">
+      <button id="btn-speed" class="icon-btn" title="Velocidad de animación">1x</button>
+      <button id="btn-follow" class="icon-btn" title="Seguir ficha (F)">🎯</button>
+      <button id="btn-view" class="icon-btn" title="Vista general (V)">🗺️</button>
+      <button id="btn-sound" class="icon-btn" title="Sonido (M)">🔊</button>
+      <button id="btn-menu" class="icon-btn" title="Salir">☰</button>
+    </div>
+
+    <div id="log" class="panel"></div>
+
+    <div id="roll-area">
+      <div id="turn-label"></div>
+      <button id="btn-roll" class="btn primary big">🎲 Tirar dado</button>
+      <div class="hint">o presiona <kbd>Espacio</kbd></div>
+    </div>
+  </div>
+
+  <!-- ===== Duelo ===== -->
+  <div id="duel" class="hidden">
+    <div class="duel-title">⚔️ ¡DUELO! ⚔️</div>
+    <div class="stake">
+      <span class="stake-icon">🎰</span>
+      <div class="stake-text">
+        <div class="stake-label">Lo que está en juego</div>
+        <div class="stake-title">…</div>
+        <div class="stake-desc"></div>
+      </div>
+    </div>
+    <div class="duel-sides">
+      <div class="side" data-side="0">
+        <div class="dname"></div>
+        <div class="dval">–</div>
+        <div class="dsub"></div>
+        <button class="btn primary dbtn">🎲 Tirar</button>
+        <div class="dwait"></div>
+      </div>
+      <div class="vs">VS</div>
+      <div class="side" data-side="1">
+        <div class="dname"></div>
+        <div class="dval">–</div>
+        <div class="dsub"></div>
+        <button class="btn primary dbtn">🎲 Tirar</button>
+        <div class="dwait"></div>
+      </div>
+    </div>
+    <div class="duel-status">Ambos tiran: gana el total más alto</div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="tooltip"></div>
+
+  <!-- ===== Ganador ===== -->
+  <div id="win" class="overlay hidden">
+    <div class="card center">
+      <div class="trophy">🏆</div>
+      <h2 id="win-title">¡Ganaste!</h2>
+      <p id="win-sub"></p>
+      <div id="win-rank"></div>
+      <div class="row">
+        <button id="btn-again" class="btn primary">Jugar de nuevo</button>
+        <button id="btn-tomenu" class="btn">Menú</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="loading" class="overlay"><div class="spinner"></div><p>Cargando tablero…</p></div>
+
+  <script type="module">
+window.__STANDALONE = true;
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ===== config.js =====
+// Configuración general del juego
+
+const COLS = 10;           // columnas del tablero (las filas dependen del tamaño)
+const CELL = 1;            // tamaño de cada casilla en unidades 3D
+const TILE_TOP = 0.12;     // altura de la cara superior de las casillas
+const PIPE_H = 0.5;        // altura de las tuberías
+const BOARD_SIZES = [100, 200, 300];
+
+const PLAYER_COLORS = [
+  { name: 'Rojo',     hex: 0xe63946, css: '#e63946' },
+  { name: 'Azul',     hex: 0x3a86ff, css: '#3a86ff' },
+  { name: 'Verde',    hex: 0x2ec27e, css: '#2ec27e' },
+  { name: 'Amarillo', hex: 0xffc300, css: '#ffc300' },
+  { name: 'Morado',   hex: 0x9b5de5, css: '#9b5de5' },
+  { name: 'Naranja',  hex: 0xff7a1a, css: '#ff7a1a' },
+  { name: 'Rosa',     hex: 0xff5fa2, css: '#ff5fa2' },
+  { name: 'Cian',     hex: 0x00c2d1, css: '#00c2d1' },
+];
+
+const MAX_PLAYERS = PLAYER_COLORS.length; // 8
+
+const SNAKE_COLORS = [
+  [0x3fa34d, 0xc9e265], // verde
+  [0xd62828, 0xf7b267], // rojo
+  [0x7b2cbf, 0xe0aaff], // morado
+  [0xf77f00, 0xfcbf49], // naranja
+  [0x1d7874, 0x9ae5e6], // turquesa
+];
+
+const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+
+/**
+ * Genera una distribución aleatoria del tablero (cambia en cada partida):
+ * serpientes, escaleras y tuberías.
+ * Tuberías: 8, 12 o 16 según el tamaño (100 / 200 / 300).
+ */
+function generateLayout(total) {
+  const rows = total / COLS;
+  const rowOf = n => Math.floor((n - 1) / COLS);
+  const used = new Set([1, total]);
+  const ladders = {};
+  const snakes = {};
+
+  const nLadders = Math.round(total * 0.08);
+  const nSnakes = Math.round(total * 0.09);
+  let tries = 0;
+  while (Object.keys(ladders).length < nLadders && tries++ < 5000) {
+    const a = rnd(2, total - COLS - 1);
+    const b = a + rnd(COLS - 2, Math.min(42, Math.round(total * 0.45)));
+    if (b >= total || used.has(a) || used.has(b) || rowOf(a) === rowOf(b)) continue;
+    ladders[a] = b;
+    used.add(a).add(b);
+  }
+  tries = 0;
+  while (Object.keys(snakes).length < nSnakes && tries++ < 5000) {
+    const h = rnd(COLS + 2, total - 1);
+    const t = h - rnd(COLS - 2, Math.min(48, Math.round(total * 0.5)));
+    if (t < 2 || used.has(h) || used.has(t) || rowOf(h) === rowOf(t)) continue;
+    snakes[h] = t;
+    used.add(h).add(t);
+  }
+
+  const pipes = [];
+  const nPipes = 4 + total / 25; // 8, 12, 16
+  tries = 0;
+  while (pipes.length < nPipes && tries++ < 8000) {
+    const c = rnd(4, total - 2);
+    if (used.has(c) || pipes.some(p => Math.abs(p - c) < 3)) continue;
+    pipes.push(c);
+    used.add(c);
+  }
+  pipes.sort((a, b) => a - b);
+
+  return { total, cols: COLS, rows, ladders, snakes, pipes };
+}
+
+// Consecuencias posibles de un duelo
+const DUEL_MODES = {
+  home: {
+    icon: '🏠', title: 'Regreso a casa',
+    desc: 'El ganador se queda en la casilla y el perdedor vuelve a la salida.',
+  },
+  swing: {
+    icon: '↕️', title: 'Avance y retroceso',
+    desc: 'El ganador avanza el total de sus dados y el perdedor retrocede el total de los suyos.',
+  },
+  freeze: {
+    icon: '❄️', title: 'Congelado',
+    desc: 'El ganador avanza la diferencia entre los dados y el perdedor queda congelado: pierde su siguiente turno.',
+  },
+};
+
+/** Máximo de dados según el tamaño del tablero: 100 → 1, 200 → 2, 300 → 3. */
+const maxDiceFor = total => Math.max(1, Math.floor(total / 100));
+
+// ===== engine.js =====
+// Motor de reglas puro (sin Three.js ni DOM): se usa igual en el navegador (modo local)
+// y en el servidor (modo en línea). Cada acción devuelve una lista de eventos que el
+// cliente anima con el Presenter.
+
+const sum = a => a.reduce((x, y) => x + y, 0);
+
+/*
+  Eventos:
+  { t:'turn', p }                              turno de p
+  { t:'dice', p, values, ctx:'move'|'duel', side? }
+  { t:'stuck', p, need }                       se pasó y no hay rebote
+  { t:'move', p, from, path:[...], bounced }   caminar casilla por casilla (path puede ir hacia atrás)
+  { t:'ladder'|'snake'|'pipe', p, from, to }
+  { t:'duelStart', a, b, mode, spin, cell }
+  { t:'await', p, ctx:'duel', side }           esperando que p tire en el duelo
+  { t:'duelTie' }
+  { t:'duelResult', winner, loser, winSide, mode, wSum, lSum }
+  { t:'toStart', p, from }                     el perdedor vuela a la salida
+  { t:'freeze', p }
+  { t:'frozenSkip', p, unfreeze }
+  { t:'extra', p, multi }
+  { t:'win', p, stats }
+*/
+
+class Engine {
+  /**
+   * @param layout   resultado de generateLayout()
+   * @param players  [{ id?, name, color (índice), cpu }]
+   * @param options  { bounce, sixExtra, duels, duelMode, dice }
+   */
+  constructor({ layout, players, options, rng = Math.random }) {
+    this.layout = layout;
+    this.total = layout.total;
+    this.pipeSet = new Set(layout.pipes);
+    this.options = { bounce: true, sixExtra: true, duels: true, duelMode: 'random', dice: 1, ...options };
+    this.rng = rng;
+    this.players = players.map((p, i) => ({
+      id: p.id ?? null, name: p.name, color: p.color, cpu: !!p.cpu,
+      index: i, pos: 0, frozen: 0,
+      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, duelsWon: 0, duelsLost: 0 },
+    }));
+    this.current = 0;
+    this.phase = 'turn';      // 'turn' | 'duel' | 'over'
+    this.duel = null;
+    this.winner = null;
+  }
+
+  rint(a, b) { return a + Math.floor(this.rng() * (b - a + 1)); }
+  rollDice() { return Array.from({ length: this.options.dice }, () => this.rint(1, 6)); }
+
+  /** Índice del jugador que debe tirar ahora (null si terminó). */
+  get actor() {
+    if (this.phase === 'turn') return this.current;
+    if (this.phase === 'duel') return this.duel.ra == null ? this.duel.a : this.duel.b;
+    return null;
+  }
+
+  start() { return [{ t: 'turn', p: this.current }]; }
+
+  /** El jugador `pi` tira. Devuelve eventos, o null si no le toca. */
+  act(pi) {
+    if (this.phase === 'over' || pi !== this.actor) return null;
+    return this.phase === 'turn' ? this.turnRoll(pi) : this.duelRoll(pi);
+  }
+
+  turnRoll(pi) {
+    const ev = [];
+    const p = this.players[pi];
+    const values = this.rollDice();
+    p.stats.rolls++;
+    ev.push({ t: 'dice', p: pi, values, ctx: 'move' });
+    const moved = this.move(p, sum(values), ev);
+    if (this.checkWin(ev)) return ev;
+
+    if (moved && this.options.duels && p.pos > 0 && p.pos < this.total) {
+      const rivals = this.players.filter(o => o !== p && o.pos === p.pos);
+      if (rivals.length) {
+        const rival = rivals[this.rint(0, rivals.length - 1)];
+        const keys = Object.keys(DUEL_MODES);
+        const fixed = this.options.duelMode in DUEL_MODES;
+        const mode = fixed ? this.options.duelMode : keys[this.rint(0, keys.length - 1)];
+        this.duel = { a: pi, b: rival.index, mode, ra: null, rb: null, values };
+        this.phase = 'duel';
+        ev.push({ t: 'duelStart', a: pi, b: rival.index, mode, spin: !fixed, cell: p.pos });
+        ev.push({ t: 'await', p: pi, ctx: 'duel', side: 0 });
+        return ev;
+      }
+    }
+    this.endTurn(values, ev);
+    return ev;
+  }
+
+  duelRoll(pi) {
+    const ev = [];
+    const d = this.duel;
+    const values = this.rollDice();
+    const s = sum(values);
+    const side = d.ra == null ? 0 : 1;
+    ev.push({ t: 'dice', p: pi, values, ctx: 'duel', side });
+
+    if (side === 0) {
+      d.ra = s;
+      ev.push({ t: 'await', p: d.b, ctx: 'duel', side: 1 });
+      return ev;
+    }
+    d.rb = s;
+    if (d.ra === d.rb) {
+      d.ra = d.rb = null;
+      ev.push({ t: 'duelTie' });
+      ev.push({ t: 'await', p: d.a, ctx: 'duel', side: 0 });
+      return ev;
+    }
+
+    const [wi, li] = d.ra > d.rb ? [d.a, d.b] : [d.b, d.a];
+    const w = this.players[wi], l = this.players[li];
+    const wSum = Math.max(d.ra, d.rb), lSum = Math.min(d.ra, d.rb);
+    w.stats.duelsWon++;
+    l.stats.duelsLost++;
+    ev.push({ t: 'duelResult', winner: wi, loser: li, winSide: wi === d.a ? 0 : 1, mode: d.mode, wSum, lSum });
+    this.phase = 'turn';
+    const turnValues = d.values;
+    this.duel = null;
+
+    if (d.mode === 'home') {
+      ev.push({ t: 'toStart', p: li, from: l.pos });
+      l.pos = 0;
+    } else if (d.mode === 'swing') {
+      this.move(w, wSum, ev);
+      if (this.checkWin(ev)) return ev;
+      this.move(l, -lSum, ev);
+    } else {
+      l.frozen = 1;
+      ev.push({ t: 'freeze', p: li });
+      this.move(w, wSum - lSum, ev);
+    }
+    if (this.checkWin(ev)) return ev;
+    this.endTurn(turnValues, ev);
+    return ev;
+  }
+
+  /** Mueve `steps` casillas (negativo = atrás) y aplica escalera/serpiente/tubería. */
+  move(p, steps, ev) {
+    const total = this.total;
+    const start = p.pos;
+    const forward = steps >= 0;
+    const target = start + steps;
+    const path = [];
+
+    if (forward) {
+      if (target > total) {
+        if (!this.options.bounce) {
+          ev.push({ t: 'stuck', p: p.index, need: total - start });
+          return false;
+        }
+        for (let i = start + 1; i <= total; i++) path.push(i);
+        for (let i = total - 1; i >= total - (target - total); i--) path.push(i);
+      } else {
+        for (let i = start + 1; i <= target; i++) path.push(i);
+      }
+    } else {
+      for (let i = start - 1; i >= Math.max(0, target); i--) path.push(i);
+    }
+    if (!path.length) return false;
+
+    ev.push({ t: 'move', p: p.index, from: start, path, bounced: forward && target > total });
+    p.pos = path[path.length - 1];
+    if (p.pos === 0) return true;
+
+    const L = this.layout;
+    const ladder = L.ladders[p.pos];
+    const snake = L.snakes[p.pos];
+    if (ladder != null) {
+      p.stats.ladders++;
+      ev.push({ t: 'ladder', p: p.index, from: p.pos, to: +ladder });
+      p.pos = +ladder;
+    } else if (snake != null) {
+      p.stats.snakes++;
+      ev.push({ t: 'snake', p: p.index, from: p.pos, to: +snake });
+      p.pos = +snake;
+    } else if (this.pipeSet.has(p.pos)) {
+      const others = L.pipes.filter(c => c !== p.pos);
+      if (others.length) {
+        const to = others[this.rint(0, others.length - 1)];
+        p.stats.pipes++;
+        ev.push({ t: 'pipe', p: p.index, from: p.pos, to });
+        p.pos = to;
+      }
+    }
+    return true;
+  }
+
+  checkWin(ev) {
+    const w = this.players.find(p => p.pos === this.total);
+    if (!w) return false;
+    this.phase = 'over';
+    this.winner = w.index;
+    ev.push({ t: 'win', p: w.index, stats: { ...w.stats } });
+    return true;
+  }
+
+  endTurn(values, ev) {
+    const n = this.players.length;
+    const p = this.players[this.current];
+    const extra = this.options.sixExtra && !p.frozen &&
+      (values.length === 1 ? values[0] === 6 : values.every(v => v === values[0]));
+    if (extra) ev.push({ t: 'extra', p: this.current, multi: values.length > 1 });
+    else this.current = (this.current + 1) % n;
+
+    // saltar a los congelados
+    let guard = 0;
+    while (this.players[this.current].frozen > 0 && guard++ < n * 2) {
+      const q = this.players[this.current];
+      q.frozen--;
+      ev.push({ t: 'frozenSkip', p: this.current, unfreeze: q.frozen === 0 });
+      this.current = (this.current + 1) % n;
+    }
+    ev.push({ t: 'turn', p: this.current });
+  }
+}
+
+// ===== utils.js =====
+// Utilidades de animación
+
+const settings = { speed: 1 };
+
+const ease = {
+  linear: t => t,
+  inOutCubic: t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+  outCubic: t => 1 - Math.pow(1 - t, 3),
+  outBack: t => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); },
+  inOutSine: t => -(Math.cos(Math.PI * t) - 1) / 2,
+};
+
+/**
+ * Anima durante `duration` segundos (afectado por settings.speed).
+ * onUpdate(tEased, tRaw) se llama en cada frame. Devuelve una promesa.
+ */
+const hasDoc = typeof document !== 'undefined';
+const isHidden = () => hasDoc && document.hidden;
+const activeTweens = new Set();
+
+function tween(duration, onUpdate, easing = ease.linear) {
+  const ms = (duration * 1000) / settings.speed;
+  return new Promise(resolve => {
+    let done = false;
+    const job = {
+      finish() {
+        if (done) return;
+        done = true;
+        activeTweens.delete(job);
+        onUpdate(easing(1), 1);
+        resolve();
+      },
+    };
+    // pestaña en segundo plano (p. ej. celular con la pantalla apagada): sin animación
+    if (isHidden()) return job.finish();
+    activeTweens.add(job);
+    const start = performance.now();
+    function step(now) {
+      if (done) return;
+      const t = Math.min(1, (now - start) / ms);
+      if (t >= 1) return job.finish();
+      onUpdate(easing(t), t);
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+// si la pestaña se oculta a media animación, terminarla al instante
+// (el navegador pausa requestAnimationFrame y la partida en línea se quedaría esperando)
+if (hasDoc) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) [...activeTweens].forEach(j => j.finish());
+  });
+}
+
+const wait = s => (isHidden()
+  ? Promise.resolve()
+  : new Promise(r => setTimeout(r, (s * 1000) / settings.speed)));
+
+const randInt = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+
+const $ = sel => document.querySelector(sel);
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ===== audio.js =====
+// Efectos de sonido sintetizados con WebAudio (sin archivos externos)
+
+let ctx = null;
+let muted = false;
+
+function ac() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+function tone(freq, dur, { type = 'sine', vol = 0.15, when = 0, slideTo = null } = {}) {
+  if (muted) return;
+  const a = ac();
+  const t0 = a.currentTime + when;
+  const osc = a.createOscillator();
+  const gain = a.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain).connect(a.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.05);
+}
+
+const sfx = {
+  roll() {
+    for (let i = 0; i < 9; i++) tone(180 + Math.random() * 380, 0.045, { type: 'square', vol: 0.04, when: i * 0.075 });
+  },
+  land() { tone(140, 0.12, { type: 'triangle', vol: 0.2 }); },
+  hop() { tone(480 + Math.random() * 60, 0.08, { type: 'triangle', vol: 0.1 }); },
+  ladder() {
+    [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.16, { type: 'triangle', vol: 0.12, when: i * 0.08 }));
+  },
+  snake() {
+    tone(760, 0.9, { type: 'sawtooth', vol: 0.06, slideTo: 90 });
+    tone(380, 0.9, { type: 'sine', vol: 0.08, slideTo: 60, when: 0.05 });
+  },
+  turn() { tone(880, 0.1, { type: 'sine', vol: 0.08 }); tone(1175, 0.12, { type: 'sine', vol: 0.08, when: 0.08 }); },
+  bounce() { tone(300, 0.2, { type: 'square', vol: 0.06, slideTo: 150 }); },
+  win() {
+    const notes = [523, 659, 784, 1047, 784, 1047, 1319];
+    notes.forEach((f, i) => tone(f, 0.22, { type: 'triangle', vol: 0.14, when: i * 0.13 }));
+  },
+  unlock() { ac(); },
+  toggle() { muted = !muted; return muted; },
+  get muted() { return muted; },
+};
+
+// Sonidos extra: tuberías y duelos
+Object.assign(sfx, {
+  pipe() {
+    [784, 587, 392, 294, 196].forEach((f, i) => tone(f, 0.09, { type: 'square', vol: 0.06, when: i * 0.07 }));
+  },
+  pipeOut() {
+    [196, 294, 392, 587, 784].forEach((f, i) => tone(f, 0.08, { type: 'square', vol: 0.06, when: i * 0.06 }));
+  },
+  duel() {
+    tone(220, 0.25, { type: 'sawtooth', vol: 0.07 });
+    tone(330, 0.25, { type: 'sawtooth', vol: 0.07, when: 0.18 });
+    tone(440, 0.45, { type: 'sawtooth', vol: 0.07, when: 0.36 });
+  },
+  clash() { tone(1400, 0.18, { type: 'square', vol: 0.05, slideTo: 250 }); },
+  fly() { tone(900, 1.0, { type: 'sine', vol: 0.08, slideTo: 120 }); },
+});
+
+Object.assign(sfx, {
+  tick() { tone(1200, 0.03, { type: 'square', vol: 0.04 }); },
+  stake() { [660, 880, 1320].forEach((f, i) => tone(f, 0.12, { type: 'triangle', vol: 0.1, when: i * 0.07 })); },
+  freeze() {
+    [2093, 1760, 2349, 1568].forEach((f, i) => tone(f, 0.25, { type: 'sine', vol: 0.06, when: i * 0.06 }));
+  },
+});
+
+// ===== board.js =====
+
+/** Desplazamiento para que varias fichas quepan en una misma casilla. */
+function slotOffset(index, count) {
+  if (count <= 1) return new THREE.Vector3();
+  if (count <= 4) {
+    const d = 0.2;
+    const slots = [[-d, -d], [d, d], [d, -d], [-d, d]];
+    const [x, z] = slots[index % 4];
+    return new THREE.Vector3(x, 0, z);
+  }
+  // 5 a 8 fichas: rejilla de 3x3 (se enciman un poquito)
+  const d = 0.27;
+  const slots = [[-d, -d], [0, -d], [d, -d], [-d, 0], [d, 0], [-d, d], [0, d], [d, d]];
+  const [x, z] = slots[index % 8];
+  return new THREE.Vector3(x, 0, z);
+}
+
+/** Lugar fijo de cada jugador en la zona de salida (círculo de 8). */
+function startSlot(index) {
+  const a = (index / 8) * Math.PI * 2 + Math.PI / 8;
+  return new THREE.Vector3(Math.cos(a) * 0.62, 0, Math.sin(a) * 0.62);
+}
+
+/**
+ * Tablero 3D. Recibe un layout generado por generateLayout():
+ * { total, cols, rows, ladders, snakes, pipes }
+ */
+class Board {
+  constructor(scene, layout) {
+    this.scene = scene;
+    this.layout = layout;
+    this.total = layout.total;
+    this.cols = layout.cols;
+    this.rows = layout.rows;
+    this.halfX = (this.cols - 1) / 2;
+    this.halfZ = (this.rows - 1) / 2;
+
+    this.group = new THREE.Group();
+    scene.add(this.group);
+    this.tiles = [];        // meshes de casillas (para raycast)
+    this.tileMats = {};     // n -> material superior
+    this.ladders = {};      // inicio -> { to, curve, length }
+    this.snakes = {};       // cabeza -> { to, curve, length }
+    this.pipes = {};        // casilla -> { group }
+    this.pipeSet = new Set(layout.pipes);
+    this.tongues = [];
+
+    this.buildBase();
+    this.buildTiles();
+    this.buildStartPad();
+    Object.entries(layout.ladders).forEach(([a, b]) => this.buildLadder(+a, +b));
+    Object.entries(layout.snakes).forEach(([a, b], i) => this.buildSnake(+a, +b, i));
+    layout.pipes.forEach(n => this.buildPipe(n));
+  }
+
+  /* ---------------- Coordenadas ---------------- */
+  cellToRowCol(n) {
+    const row = Math.floor((n - 1) / this.cols);
+    let col = (n - 1) % this.cols;
+    if (row % 2 === 1) col = this.cols - 1 - col;
+    return { row, col };
+  }
+
+  /** Centro de la casilla sobre la loseta (la 0 es la zona de salida). */
+  tilePosition(n) {
+    if (n <= 0) return new THREE.Vector3((-this.halfX - 2) * CELL, 0.06, this.halfZ * CELL);
+    const { row, col } = this.cellToRowCol(n);
+    return new THREE.Vector3((col - this.halfX) * CELL, TILE_TOP, (this.halfZ - row) * CELL);
+  }
+
+  /** Donde se paran las fichas (encima de la tubería si hay una). */
+  cellPosition(n) {
+    const p = this.tilePosition(n);
+    if (this.pipeSet.has(n)) p.y += PIPE_H;
+    return p;
+  }
+
+  /* ---------------- Base y mesa ---------------- */
+  buildBase() {
+    const w = this.cols * CELL + 0.8;
+    const d = this.rows * CELL + 0.8;
+    const wood = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.7 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, d), wood);
+    base.position.y = -0.25;
+    base.receiveShadow = true;
+    base.castShadow = true;
+    this.group.add(base);
+
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.4, metalness: 0.3 });
+    const t = 0.12;
+    const frame = [
+      [w, t, t, 0, d / 2], [w, t, t, 0, -d / 2],
+      [t, t, d, w / 2, 0], [t, t, d, -w / 2, 0],
+    ];
+    frame.forEach(([fw, fh, fd, x, z]) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(fw + t, fh, fd + t), trimMat);
+      m.position.set(x, 0.02, z);
+      m.castShadow = true;
+      this.group.add(m);
+    });
+
+    const table = new THREE.Mesh(
+      new THREE.CircleGeometry(Math.max(22, this.rows * 0.75 + 10), 72),
+      new THREE.MeshStandardMaterial({ color: 0x24456b, roughness: 0.95 })
+    );
+    table.rotation.x = -Math.PI / 2;
+    table.position.y = -0.5;
+    table.receiveShadow = true;
+    this.group.add(table);
+  }
+
+  /* ---------------- Casillas ---------------- */
+  makeTileTexture(n, row, col) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const hue = (row * 36 + 10) % 360;
+    const dark = (row + col) % 2 === 0;
+    g.fillStyle = dark ? `hsl(${hue}, 72%, 68%)` : `hsl(${hue}, 65%, 88%)`;
+    g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = 'rgba(0,0,0,0.12)';
+    g.lineWidth = 6;
+    g.strokeRect(3, 3, 122, 122);
+
+    g.fillStyle = `hsl(${hue}, 45%, 22%)`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    if (n === this.total) {
+      g.font = 'bold 64px Fredoka, sans-serif';
+      g.fillText('★', 64, 50);
+      g.font = 'bold 26px Fredoka, sans-serif';
+      g.fillText('META', 64, 100);
+    } else if (n === 1) {
+      g.font = 'bold 54px Fredoka, sans-serif';
+      g.fillText('1', 64, 54);
+      g.font = 'bold 22px Fredoka, sans-serif';
+      g.fillText('INICIO', 64, 102);
+    } else {
+      g.font = `bold ${n >= 100 ? 46 : 56}px Fredoka, sans-serif`;
+      g.fillText(String(n), 64, 68);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  buildTiles() {
+    const geo = new THREE.BoxGeometry(CELL * 0.96, 0.12, CELL * 0.96);
+    const sideMat = new THREE.MeshStandardMaterial({ color: 0xf4ead5, roughness: 0.8 });
+    for (let n = 1; n <= this.total; n++) {
+      const { row, col } = this.cellToRowCol(n);
+      const top = new THREE.MeshStandardMaterial({
+        map: this.makeTileTexture(n, row, col),
+        roughness: 0.6,
+        emissive: 0xffffff,
+        emissiveIntensity: 0,
+      });
+      const mesh = new THREE.Mesh(geo, [sideMat, sideMat, top, sideMat, sideMat, sideMat]);
+      const p = this.tilePosition(n);
+      mesh.position.set(p.x, 0.06, p.z);
+      mesh.receiveShadow = true;
+      mesh.userData.n = n;
+      this.group.add(mesh);
+      this.tiles.push(mesh);
+      this.tileMats[n] = top;
+    }
+  }
+
+  buildStartPad() {
+    const p = this.tilePosition(0);
+    const pad = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.98, 1.08, 0.56, 48),
+      new THREE.MeshStandardMaterial({ color: 0xfff1d6, roughness: 0.5 })
+    );
+    pad.position.set(p.x, -0.22, p.z);
+    pad.receiveShadow = true;
+    pad.castShadow = true;
+    this.group.add(pad);
+
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 40px Fredoka, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('SALIDA', 128, 34);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const label = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.4, 0.35),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true })
+    );
+    label.rotation.x = -Math.PI / 2;
+    label.position.set(p.x, -0.49, p.z + 1.4);
+    this.group.add(label);
+  }
+
+  /* ---------------- Escaleras ---------------- */
+  buildLadder(from, to) {
+    const S = this.tilePosition(from), E = this.tilePosition(to);
+    const dir = new THREE.Vector3().subVectors(E, S);
+    const len = Math.hypot(dir.x, dir.z);
+    const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+    const h = Math.min(1.5, 0.2 + len * 0.1);
+    const baseY = TILE_TOP + 0.08;
+
+    const pointAt = t => new THREE.Vector3(S.x + dir.x * t, baseY + Math.sin(Math.PI * t) * h, S.z + dir.z * t);
+    const centerPts = [], leftPts = [], rightPts = [];
+    const steps = 16;
+    for (let i = 0; i <= steps; i++) {
+      const c = pointAt(i / steps);
+      centerPts.push(c);
+      leftPts.push(c.clone().addScaledVector(perp, 0.22));
+      rightPts.push(c.clone().addScaledVector(perp, -0.22));
+    }
+    const center = new THREE.CatmullRomCurve3(centerPts);
+    const left = new THREE.CatmullRomCurve3(leftPts);
+    const right = new THREE.CatmullRomCurve3(rightPts);
+
+    const group = new THREE.Group();
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.55 });
+    const rungMat = new THREE.MeshStandardMaterial({ color: 0xdda15e, roughness: 0.5 });
+
+    [left, right].forEach(curve => {
+      const rail = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.05, 10, false), railMat);
+      rail.castShadow = true;
+      group.add(rail);
+      [0, 1].forEach(t => {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), railMat);
+        cap.position.copy(curve.getPoint(t));
+        group.add(cap);
+      });
+    });
+
+    const rungs = Math.max(2, Math.round(len / 0.38));
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let k = 0; k < rungs; k++) {
+      const t = (k + 0.5) / rungs;
+      const a = left.getPoint(t), b = right.getPoint(t);
+      const d = new THREE.Vector3().subVectors(b, a);
+      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, d.length(), 8), rungMat);
+      rung.position.copy(a).add(b).multiplyScalar(0.5);
+      rung.quaternion.setFromUnitVectors(up, d.normalize());
+      rung.castShadow = true;
+      group.add(rung);
+    }
+    this.group.add(group);
+    this.ladders[from] = { to, curve: center, length: center.getLength() };
+  }
+
+  /* ---------------- Serpientes ---------------- */
+  makeSnakeTexture([base, belly]) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = '#' + base.toString(16).padStart(6, '0');
+    g.fillRect(0, 0, 128, 64);
+    g.fillStyle = '#' + belly.toString(16).padStart(6, '0');
+    for (let i = 0; i < 2; i++) {
+      const cx = 32 + i * 64;
+      g.beginPath();
+      g.moveTo(cx, 6); g.lineTo(cx + 22, 32); g.lineTo(cx, 58); g.lineTo(cx - 22, 32);
+      g.closePath(); g.fill();
+    }
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    for (let i = 0; i < 2; i++) {
+      g.beginPath(); g.arc(32 + i * 64, 32, 6, 0, Math.PI * 2); g.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  buildSnake(head, tail, idx) {
+    const S = this.tilePosition(head), E = this.tilePosition(tail);
+    const dir = new THREE.Vector3().subVectors(E, S);
+    const len = Math.hypot(dir.x, dir.z);
+    const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+    const waves = Math.max(1, Math.round(len / 2.6));
+    const amp = Math.min(0.5, 0.18 + len * 0.045);
+    const y = TILE_TOP + 0.13;
+
+    const pts = [];
+    const N = Math.max(8, Math.round(len * 4));
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const env = Math.pow(Math.sin(Math.PI * t), 0.6);
+      const off = Math.sin(t * Math.PI * 2 * waves) * amp * env;
+      pts.push(new THREE.Vector3(S.x + dir.x * t, y, S.z + dir.z * t).addScaledVector(perp, off));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const colors = SNAKE_COLORS[idx % SNAKE_COLORS.length];
+
+    const tubular = Math.max(60, Math.round(len * 30));
+    const radial = 14;
+    const geo = new THREE.TubeGeometry(curve, tubular, 0.15, radial, false);
+    const pos = geo.attributes.position;
+    const v = new THREE.Vector3();
+    for (let i = 0; i <= tubular; i++) {
+      const u = i / tubular;
+      const P = curve.getPointAt(u);
+      const scale = u < 0.06 ? 0.7 + (u / 0.06) * 0.3 : 1 - 0.85 * Math.pow((u - 0.06) / 0.94, 1.4);
+      for (let j = 0; j <= radial; j++) {
+        const k = i * (radial + 1) + j;
+        v.fromBufferAttribute(pos, k).sub(P).multiplyScalar(scale).add(P);
+        pos.setXYZ(k, v.x, v.y, v.z);
+      }
+    }
+    geo.computeVertexNormals();
+    const tex = this.makeSnakeTexture(colors);
+    tex.repeat.set(Math.max(2, Math.round(len * 2.2)), 1);
+    const body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0.1 }));
+    body.castShadow = true;
+
+    const group = new THREE.Group();
+    group.add(body);
+
+    const tangent = curve.getTangentAt(0).negate();
+    tangent.y = 0; tangent.normalize();
+    const headGroup = new THREE.Group();
+    headGroup.position.copy(S).addScaledVector(tangent, 0.12);
+    headGroup.position.y = y + 0.03;
+    headGroup.lookAt(headGroup.position.clone().add(tangent));
+
+    const skull = new THREE.Mesh(
+      new THREE.SphereGeometry(0.2, 24, 16),
+      new THREE.MeshStandardMaterial({ color: colors[0], roughness: 0.35 })
+    );
+    skull.scale.set(1, 0.62, 1.35);
+    skull.castShadow = true;
+    headGroup.add(skull);
+
+    const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+    const pupil = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.1 });
+    [-1, 1].forEach(s => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), eyeWhite);
+      eye.position.set(s * 0.1, 0.09, 0.1);
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), pupil);
+      p.position.set(s * 0.012, 0.02, 0.04);
+      eye.add(p);
+      headGroup.add(eye);
+    });
+
+    const tongue = new THREE.Group();
+    const tongueMat = new THREE.MeshStandardMaterial({ color: 0xff3355, roughness: 0.4 });
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.012, 0.16), tongueMat);
+    stem.position.z = 0.08;
+    tongue.add(stem);
+    [-1, 1].forEach(s => {
+      const fork = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.012, 0.07), tongueMat);
+      fork.position.set(s * 0.018, 0, 0.18);
+      fork.rotation.y = s * 0.45;
+      tongue.add(fork);
+    });
+    tongue.position.set(0, -0.03, 0.22);
+    headGroup.add(tongue);
+    this.tongues.push({ mesh: tongue, phase: Math.random() * 10 });
+
+    group.add(headGroup);
+    this.group.add(group);
+    this.snakes[head] = { to: tail, curve, length: curve.getLength() };
+  }
+
+  /* ---------------- Tuberías (estilo Mario) ---------------- */
+  buildPipe(n) {
+    if (!this.pipeGeo) {
+      this.pipeGeo = {
+        body: new THREE.CylinderGeometry(0.3, 0.3, PIPE_H - 0.14, 32),
+        lip: new THREE.CylinderGeometry(0.38, 0.38, 0.14, 32),
+        hole: new THREE.CircleGeometry(0.29, 32),
+        shine: new THREE.BoxGeometry(0.05, PIPE_H - 0.18, 0.02),
+        lipShine: new THREE.BoxGeometry(0.06, 0.1, 0.02),
+      };
+      this.pipeMat = {
+        green: new THREE.MeshStandardMaterial({ color: 0x18a33a, roughness: 0.3, metalness: 0.1 }),
+        dark: new THREE.MeshBasicMaterial({ color: 0x041a08 }),
+        shine: new THREE.MeshStandardMaterial({ color: 0x8dff9e, roughness: 0.2, emissive: 0x2f8f3f, emissiveIntensity: 0.4 }),
+      };
+    }
+    const G = this.pipeGeo, M = this.pipeMat;
+    const p = this.tilePosition(n);
+    const g = new THREE.Group();
+    g.position.copy(p);
+
+    const body = new THREE.Mesh(G.body, M.green);
+    body.position.y = (PIPE_H - 0.14) / 2;
+    const lip = new THREE.Mesh(G.lip, M.green);
+    lip.position.y = PIPE_H - 0.07;
+    const hole = new THREE.Mesh(G.hole, M.dark);
+    hole.rotation.x = -Math.PI / 2;
+    hole.position.y = PIPE_H + 0.002;
+    const shine = new THREE.Mesh(G.shine, M.shine);
+    shine.position.set(-0.13, (PIPE_H - 0.14) / 2, 0.26);
+    shine.rotation.y = -0.45;
+    const lipShine = new THREE.Mesh(G.lipShine, M.shine);
+    lipShine.position.set(-0.17, PIPE_H - 0.07, 0.34);
+    lipShine.rotation.y = -0.45;
+    [body, lip].forEach(m => { m.castShadow = true; m.receiveShadow = true; });
+    g.add(body, lip, hole, shine, lipShine);
+    this.group.add(g);
+    this.pipes[n] = { group: g };
+  }
+
+  /* ---------------- Efectos ---------------- */
+  flashTile(n, color = 0xffffff) {
+    const mat = this.tileMats[n];
+    if (!mat) return;
+    mat.emissive.setHex(color);
+    return tween(0.7, t => { mat.emissiveIntensity = Math.sin(t * Math.PI) * 0.55; });
+  }
+
+  update(time) {
+    for (const t of this.tongues) {
+      const s = Math.sin(time * 3 + t.phase);
+      t.mesh.scale.set(1, 1, s > 0.85 ? 1 : 0.0001);
+    }
+    // las tuberías "respiran" un poquito
+    for (const n in this.pipes) {
+      const g = this.pipes[n].group;
+      const s = 1 + Math.sin(time * 2.5 + +n) * 0.025;
+      g.scale.set(s, 1, s);
+    }
+  }
+
+  dispose() {
+    this.scene.remove(this.group);
+    const seen = new Set();
+    this.group.traverse(o => {
+      if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); }
+      const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      mats.forEach(m => {
+        if (seen.has(m)) return;
+        seen.add(m);
+        m.map?.dispose();
+        m.dispose();
+      });
+    });
+  }
+}
+
+// ===== dice.js =====
+
+// Orden de caras en BoxGeometry: +x, -x, +y, -y, +z, -z
+// Caras opuestas suman 7.
+const FACE_VALUES = [3, 4, 1, 6, 2, 5];
+
+// Rotación (orden YXZ) que deja cada valor apuntando hacia arriba (+y)
+const FACE_UP = {
+  1: [0, 0],
+  6: [Math.PI, 0],
+  3: [0, Math.PI / 2],
+  4: [0, -Math.PI / 2],
+  2: [-Math.PI / 2, 0],
+  5: [Math.PI / 2, 0],
+};
+
+const PIPS = {
+  1: [[0.5, 0.5]],
+  2: [[0.27, 0.27], [0.73, 0.73]],
+  3: [[0.25, 0.25], [0.5, 0.5], [0.75, 0.75]],
+  4: [[0.27, 0.27], [0.73, 0.27], [0.27, 0.73], [0.73, 0.73]],
+  5: [[0.25, 0.25], [0.75, 0.25], [0.5, 0.5], [0.25, 0.75], [0.75, 0.75]],
+  6: [[0.27, 0.22], [0.73, 0.22], [0.27, 0.5], [0.73, 0.5], [0.27, 0.78], [0.73, 0.78]],
+};
+
+function faceTexture(value) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fffdf7';
+  g.fillRect(0, 0, 256, 256);
+  // borde suave para simular esquinas redondeadas
+  const grad = g.createRadialGradient(128, 128, 90, 128, 128, 190);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.18)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  g.fillStyle = value === 1 ? '#e63946' : '#1f2340';
+  const r = value === 1 ? 30 : 22;
+  for (const [x, y] of PIPS[value]) {
+    g.beginPath();
+    g.arc(x * 256, y * 256, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+const LAYOUTS = {
+  1: [[0, 0]],
+  2: [[-0.56, 0], [0.56, 0]],
+  3: [[-0.56, 0.38], [0.56, 0.38], [0, -0.6]],
+};
+
+class Dice {
+  constructor(scene) {
+    this.size = 0.9;
+    this.group = new THREE.Group();   // bandeja + dados (se mueve junto al tablero)
+    scene.add(this.group);
+    this.minZ = -100; this.maxZ = 100; this.mobile = false;
+
+    const tray = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.5, 1.6, 0.16, 48),
+      new THREE.MeshStandardMaterial({ color: 0x3b2a20, roughness: 0.8 })
+    );
+    tray.position.y = -0.08;
+    tray.receiveShadow = true;
+    tray.castShadow = true;
+    const felt = new THREE.Mesh(
+      new THREE.CircleGeometry(1.35, 48),
+      new THREE.MeshStandardMaterial({ color: 0x1b7a4a, roughness: 1 })
+    );
+    felt.rotation.x = -Math.PI / 2;
+    felt.position.y = 0.002;
+    felt.receiveShadow = true;
+    this.group.add(tray, felt);
+
+    const mats = FACE_VALUES.map(v => new THREE.MeshStandardMaterial({ map: faceTexture(v), roughness: 0.35 }));
+    const geo = new THREE.BoxGeometry(this.size, this.size, this.size);
+    this.meshes = [];
+    this.rests = [];
+    for (let i = 0; i < 3; i++) {
+      const m = new THREE.Mesh(geo, mats);
+      m.rotation.order = 'YXZ';
+      m.castShadow = true;
+      this.group.add(m);
+      this.meshes.push(m);
+      this.rests.push(new THREE.Vector3());
+    }
+    this.rolling = false;
+    this.setCount(1);
+  }
+
+  get mesh() { return this.meshes[0]; }
+
+  /** Cuántos dados se usan (1 a 3). */
+  setCount(n) {
+    this.count = Math.min(3, Math.max(1, n));
+    this.meshes.forEach((m, i) => {
+      m.visible = i < this.count;
+      if (!m.visible) return;
+      const [x, z] = LAYOUTS[this.count][i];
+      this.rests[i].set(x, this.size / 2, z);
+      m.position.copy(this.rests[i]);
+      this.setFace(m, randInt(1, 6), Math.random() - 0.5);
+    });
+  }
+
+  /** Coloca la bandeja a la derecha del tablero, cerca de la salida. */
+  placeFor(board) {
+    this.minZ = -board.halfZ + 1;
+    this.maxZ = board.halfZ - 1.9;
+    this.mobile = board.rows > 10;   // en tableros largos los dados acompañan a la ficha
+    this.group.position.set(board.halfX + 3.1, -0.42, this.maxZ);
+  }
+
+  moveToZ(z) {
+    if (!this.mobile) return Promise.resolve();
+    const tz = THREE.MathUtils.clamp(z, this.minZ, this.maxZ);
+    const from = this.group.position.z;
+    if (Math.abs(tz - from) < 0.05) return Promise.resolve();
+    return tween(0.5, e => { this.group.position.z = from + (tz - from) * e; }, ease.inOutCubic);
+  }
+
+  setFace(mesh, value, yaw = 0) {
+    const [x, z] = FACE_UP[value];
+    mesh.rotation.set(x, yaw, z);
+  }
+
+  /**
+   * Lanza los dados activos y los hace caer en `values` (los decide el motor/servidor).
+   * Si no se pasan valores, se eligen al azar. Devuelve los valores.
+   */
+  async roll(values) {
+    if (values && values.length !== this.count) this.setCount(values.length);
+    const vals = values || Array.from({ length: this.count }, () => randInt(1, 6));
+    this.rolling = true;
+    const active = this.meshes.slice(0, this.count);
+    await Promise.all(active.map((m, i) => this.rollOne(m, this.rests[i], i, vals[i])));
+    this.rolling = false;
+    return vals;
+  }
+
+  async rollOne(mesh, rest, i, value) {
+    const [fx, fz] = FACE_UP[value];
+    const yaw = (Math.random() - 0.5) * 1.2;
+    const target = new THREE.Vector3(fx, yaw, fz);
+    const extra = new THREE.Vector3(
+      Math.PI * 2 * randInt(2, 3) * (Math.random() < 0.5 ? -1 : 1),
+      Math.PI * 2 * randInt(1, 2),
+      Math.PI * 2 * randInt(2, 3) * (Math.random() < 0.5 ? -1 : 1)
+    );
+    const spread = this.count === 1 ? 0.8 : 0.25;
+    const drift = new THREE.Vector3((Math.random() - 0.5) * spread, 0, (Math.random() - 0.5) * spread);
+    const height = 2.2 - i * 0.25;
+
+    await tween(1.05 + i * 0.12, (e, t) => {
+      const k = 1 - e;
+      mesh.rotation.set(target.x + extra.x * k, target.y + extra.y * k, target.z + extra.z * k);
+      const bounce = Math.abs(Math.sin(t * Math.PI * 3)) * Math.pow(1 - t, 1.4) * height;
+      mesh.position.set(
+        rest.x + drift.x * Math.sin(t * Math.PI),
+        rest.y + bounce,
+        rest.z + drift.z * Math.sin(t * Math.PI)
+      );
+    }, ease.outCubic);
+
+    mesh.rotation.set(target.x, target.y, target.z);
+    mesh.position.copy(rest);
+    return value;
+  }
+}
+
+// ===== pawn.js =====
+
+const PROFILE = [
+  [0, 0], [0.24, 0], [0.25, 0.035], [0.22, 0.07], [0.14, 0.11], [0.1, 0.16],
+  [0.085, 0.3], [0.13, 0.33], [0.13, 0.36], [0.07, 0.38], [0, 0.38],
+].map(([x, y]) => new THREE.Vector2(x, y));
+
+const pawnGeo = new THREE.LatheGeometry(PROFILE, 32);
+const headGeo = new THREE.SphereGeometry(0.115, 24, 16);
+
+class Pawn {
+  constructor(scene, color) {
+    this.group = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.15 });
+    const body = new THREE.Mesh(pawnGeo, mat);
+    const head = new THREE.Mesh(headGeo, mat);
+    head.position.y = 0.47;
+    body.castShadow = head.castShadow = true;
+    this.inner = new THREE.Group();   // para squash & stretch
+    this.inner.add(body, head);
+    this.group.add(this.inner);
+    this.group.scale.setScalar(0.95);
+    scene.add(this.group);
+  }
+
+  get position() { return this.group.position; }
+
+  /** Salto parabólico hacia un punto. */
+  async hopTo(target, duration = 0.26, height = 0.5) {
+    const from = this.group.position.clone();
+    await tween(duration, (e, t) => {
+      this.group.position.lerpVectors(from, target, e);
+      this.group.position.y = THREE.MathUtils.lerp(from.y, target.y, e) + Math.sin(Math.PI * t) * height;
+      const s = 1 + Math.sin(Math.PI * t) * 0.12;
+      this.inner.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
+    }, ease.inOutSine);
+    this.group.position.copy(target);
+    await this.squash();
+  }
+
+  squash() {
+    return tween(0.12, (e, t) => {
+      const s = 1 - Math.sin(Math.PI * t) * 0.18;
+      this.inner.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
+    }).then(() => this.inner.scale.set(1, 1, 1));
+  }
+
+  /** Desliza a un punto (para reacomodar fichas). */
+  slideTo(target, duration = 0.2) {
+    const from = this.group.position.clone();
+    return tween(duration, e => this.group.position.lerpVectors(from, target, e), ease.outCubic);
+  }
+
+  /** Recorre una curva 3D (escalera o serpiente). */
+  async followCurve(curve, duration, { reverse = false, lift = 0, wobble = 0 } = {}) {
+    await tween(duration, (e, t) => {
+      const u = reverse ? 1 - e : e;
+      const p = curve.getPointAt(Math.min(1, Math.max(0, u)));
+      this.group.position.set(p.x, p.y + lift, p.z);
+      if (wobble) this.group.rotation.z = Math.sin(t * Math.PI * 10) * wobble * (1 - t);
+    }, ease.inOutCubic);
+    this.group.rotation.z = 0;
+  }
+
+  async celebrate(times = 3) {
+    for (let i = 0; i < times; i++) {
+      const base = this.group.position.clone();
+      await tween(0.45, (e, t) => {
+        this.group.position.y = base.y + Math.sin(Math.PI * t) * 0.9;
+        this.group.rotation.y = e * Math.PI * 2;
+      }, ease.linear);
+      this.group.position.copy(base);
+    }
+    this.group.rotation.y = 0;
+  }
+
+  /** Se mete girando dentro de la tubería. */
+  async sinkInto() {
+    const from = this.group.position.clone();
+    await tween(0.6, e => {
+      this.group.position.y = from.y - e * 0.85;
+      this.group.scale.setScalar(0.95 * (1 - 0.5 * e));
+      this.group.rotation.y = e * Math.PI * 4;
+    }, ease.inOutCubic);
+    this.group.visible = false;
+    this.group.rotation.y = 0;
+  }
+
+  /** Sale disparada de otra tubería. */
+  async popOut(top) {
+    this.group.visible = true;
+    this.group.position.set(top.x, top.y - 0.85, top.z);
+    await tween(0.35, e => {
+      this.group.position.y = top.y - 0.85 + e * 2.0;
+      this.group.scale.setScalar(0.95 * (0.5 + 0.5 * e));
+    }, ease.outCubic);
+    await tween(0.3, e => { this.group.position.y = top.y + 1.15 * (1 - e); }, t => t * t);
+    this.group.position.copy(top);
+    this.group.scale.setScalar(0.95);
+    await this.squash();
+  }
+
+  /** Sale volando de regreso a la salida (perdió un duelo). */
+  async flyTo(target) {
+    const from = this.group.position.clone();
+    const dist = from.distanceTo(target);
+    await tween(0.9 + dist * 0.03, (e, t) => {
+      this.group.position.lerpVectors(from, target, e);
+      this.group.position.y = THREE.MathUtils.lerp(from.y, target.y, e) + Math.sin(Math.PI * t) * (2 + dist * 0.15);
+      this.group.rotation.x = e * Math.PI * 4;
+    }, ease.inOutSine);
+    this.group.rotation.x = 0;
+    this.group.position.copy(target);
+    await this.squash();
+  }
+
+  /** Bloque de hielo alrededor de la ficha (congelada). */
+  setFrozen(on) {
+    if (on && !this.ice) {
+      this.ice = new THREE.Mesh(
+        new THREE.BoxGeometry(0.62, 0.72, 0.62),
+        new THREE.MeshStandardMaterial({
+          color: 0xaee9ff, transparent: true, opacity: 0.45, roughness: 0.05, metalness: 0.1,
+          emissive: 0x3aa6d8, emissiveIntensity: 0.25,
+        })
+      );
+      this.ice.position.y = 0.36;
+      this.group.add(this.ice);
+    }
+    if (this.ice) this.ice.visible = on;
+  }
+}
+
+// ===== confetti.js =====
+
+const COLORS = [0xe63946, 0x3a86ff, 0x2ec27e, 0xffc300, 0xff7a3d, 0xc77dff, 0xffffff];
+
+class Confetti {
+  constructor(scene) {
+    this.scene = scene;
+    this.pieces = [];
+    this.geo = new THREE.PlaneGeometry(0.12, 0.2);
+  }
+
+  burst(origin, count = 260) {
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: COLORS[i % COLORS.length], side: THREE.DoubleSide, roughness: 0.5,
+      });
+      const m = new THREE.Mesh(this.geo, mat);
+      m.position.copy(origin);
+      const a = Math.random() * Math.PI * 2;
+      const sp = 1.5 + Math.random() * 4;
+      m.userData = {
+        v: new THREE.Vector3(Math.cos(a) * sp, 6 + Math.random() * 7, Math.sin(a) * sp),
+        r: new THREE.Vector3(Math.random() * 10, Math.random() * 10, Math.random() * 10),
+        life: 5 + Math.random() * 2,
+      };
+      this.scene.add(m);
+      this.pieces.push(m);
+    }
+  }
+
+  update(dt) {
+    for (let i = this.pieces.length - 1; i >= 0; i--) {
+      const p = this.pieces[i];
+      const d = p.userData;
+      d.v.y -= 9.8 * dt * 0.6;
+      d.v.multiplyScalar(0.985);
+      p.position.addScaledVector(d.v, dt);
+      p.rotation.x += d.r.x * dt;
+      p.rotation.y += d.r.y * dt;
+      p.rotation.z += d.r.z * dt;
+      if (p.position.y < -0.45) { p.position.y = -0.45; d.v.set(0, 0, 0); d.r.set(0, 0, 0); }
+      d.life -= dt;
+      if (d.life <= 0) {
+        this.scene.remove(p);
+        p.material.dispose();
+        this.pieces.splice(i, 1);
+      }
+    }
+  }
+
+  clear() {
+    this.pieces.forEach(p => { this.scene.remove(p); p.material.dispose(); });
+    this.pieces = [];
+  }
+}
+
+// ===== ui.js =====
+// Interfaz HTML: ranking, turno, bitácora, avisos, duelo y pantalla de victoria.
+
+const duelSide = i => document.querySelector(`#duel .side[data-side="${i}"]`);
+
+function createUI({ onTurnColor }) {
+  let toastTimer = null;
+
+  const ui = {
+    onAct: () => {},   // lo asigna main.js: el usuario quiere tirar
+
+    renderPlayers(players, current, total) {
+      const ranked = [...players].sort((a, b) => b.pos - a.pos || a.index - b.index);
+      $('#rank-list').innerHTML = ranked.map(p => {
+        const rank = 1 + players.filter(o => o.pos > p.pos).length;
+        const medal = ['🥇', '🥈', '🥉'][rank - 1] || `${rank}°`;
+        const pct = Math.max(0, Math.min(100, (p.pos / total) * 100));
+        return `
+        <div class="pl ${p.index === current ? 'current' : ''}">
+          <span class="medal">${medal}</span>
+          <span class="dot" style="background:${p.color.css}"></span>
+          <div class="info">
+            <div class="top">
+              <span class="name">${esc(p.name)}</span>
+              ${p.frozen ? '<span title="Congelado">❄️</span>' : ''}
+              ${p.cpu ? '<span class="cpu">CPU</span>' : ''}
+              <span class="pos">${p.pos === 0 ? 'Salida' : `${p.pos}/${total}`}</span>
+            </div>
+            <div class="bar"><i style="width:${pct}%;background:${p.color.css}"></i></div>
+          </div>
+        </div>`;
+      }).join('');
+    },
+
+    setTurn(p, canRoll) {
+      $('#turn-label').innerHTML = canRoll
+        ? `¡Te toca, <span style="color:${p.color.css}">${esc(p.name)}</span>!`
+        : `Turno de <span style="color:${p.color.css}">${esc(p.name)}</span>`;
+      $('#btn-roll').disabled = !canRoll;
+      $('#roll-area').classList.toggle('mine', canRoll);
+      onTurnColor(p.color.hex);
+    },
+
+    log(html) {
+      const el = $('#log');
+      const d = document.createElement('div');
+      d.innerHTML = html;
+      el.appendChild(d);
+      while (el.children.length > 6) el.removeChild(el.firstChild);
+    },
+    clearLog() { $('#log').innerHTML = ''; },
+
+    toast(text, sub = '') {
+      const t = $('#toast');
+      t.innerHTML = `${text}${sub ? `<small>${sub}</small>` : ''}`;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 1500);
+    },
+
+    showWin(p, sub, players, total) {
+      $('#win-title').innerHTML = `¡<span style="color:${p.color.css}">${esc(p.name)}</span> gana!`;
+      $('#win-sub').textContent = sub;
+      const ranked = [...players].sort((a, b) => b.pos - a.pos || a.index - b.index);
+      $('#win-rank').innerHTML = ranked.map((pl, i) => `
+        <div class="wr">
+          <span class="m">${['🥇', '🥈', '🥉'][i] || `${i + 1}°`}</span>
+          <span class="dot" style="background:${pl.color.css}"></span>
+          <span class="n">${esc(pl.name)}</span>
+          <span class="p">${pl.pos === 0 ? 'Salida' : `${pl.pos}/${total}`}</span>
+        </div>`).join('');
+      $('#win').classList.remove('hidden');
+    },
+
+    duel: {
+      show(a, b) {
+        [a, b].forEach((pl, i) => {
+          const s = duelSide(i);
+          s.querySelector('.dname').innerHTML = `<span style="color:${pl.color.css}">●</span> ${esc(pl.name)}`;
+          s.classList.remove('win', 'lose');
+        });
+        ui.duel.reset();
+        const stake = $('#duel .stake');
+        stake.classList.remove('locked', 'spinning');
+        stake.querySelector('.stake-icon').textContent = '🎰';
+        stake.querySelector('.stake-title').textContent = '…';
+        stake.querySelector('.stake-desc').textContent = '';
+        $('#duel').classList.remove('hidden');
+      },
+      /** Animación tipo ruleta que revela la consecuencia del duelo. */
+      async spinStake(finalKey, spin) {
+        const keys = Object.keys(DUEL_MODES);
+        const stake = $('#duel .stake');
+        const show = k => {
+          const m = DUEL_MODES[k];
+          stake.querySelector('.stake-icon').textContent = m.icon;
+          stake.querySelector('.stake-title').textContent = m.title;
+          stake.querySelector('.stake-desc').textContent = m.desc;
+        };
+        if (spin) {
+          stake.classList.add('spinning');
+          let idx = randInt(0, keys.length - 1);
+          const f = keys.indexOf(finalKey);
+          const n = 15 + (((f - idx - 15) % keys.length) + keys.length) % keys.length;
+          for (let i = 0; i < n; i++) {
+            idx = (idx + 1) % keys.length;
+            show(keys[idx]);
+            sfx.tick();
+            await wait(0.05 + i * i * 0.0012);
+          }
+          stake.classList.remove('spinning');
+        }
+        show(finalKey);
+        stake.classList.add('locked');
+        sfx.stake();
+        await wait(spin ? 1.6 : 1.3);
+      },
+      prompt(side, canAct, isCpu) {
+        const s = duelSide(side);
+        s.querySelector('.dbtn').classList.toggle('show', canAct);
+        s.querySelector('.dwait').textContent = canAct ? '¡Tu tiro!' : isCpu ? 'CPU tirando…' : 'Esperando su tiro…';
+      },
+      rolling(side) {
+        const s = duelSide(side);
+        s.querySelector('.dbtn').classList.remove('show');
+        s.querySelector('.dwait').textContent = '';
+        const v = s.querySelector('.dval');
+        v.textContent = '🎲';
+        v.classList.add('rolling');
+      },
+      setValue(side, value, values = []) {
+        const s = duelSide(side);
+        const v = s.querySelector('.dval');
+        v.classList.remove('rolling');
+        v.textContent = value;
+        s.querySelector('.dsub').textContent = values.length > 1 ? values.join(' + ') : '';
+      },
+      tie() { $('#duel .duel-status').textContent = '¡Empate! Tiren otra vez'; },
+      reset() {
+        [0, 1].forEach(i => {
+          const s = duelSide(i);
+          s.querySelector('.dval').textContent = '–';
+          s.querySelector('.dval').classList.remove('rolling');
+          s.querySelector('.dsub').textContent = '';
+          s.querySelector('.dbtn').classList.remove('show');
+          s.querySelector('.dwait').textContent = '';
+        });
+        $('#duel .duel-status').textContent = 'Ambos tiran: gana el total más alto';
+      },
+      result(winSide, outcomeHtml) {
+        duelSide(winSide).classList.add('win');
+        duelSide(1 - winSide).classList.add('lose');
+        $('#duel .duel-status').innerHTML = outcomeHtml;
+      },
+      hide() { $('#duel').classList.add('hidden'); },
+    },
+  };
+
+  document.querySelectorAll('#duel .dbtn').forEach(b =>
+    b.addEventListener('click', () => { sfx.unlock(); ui.onAct(); }));
+
+  return ui;
+}
+
+// ===== presenter.js =====
+// Presenter: anima en 3D los eventos que produce el motor (local o servidor).
+
+const sumOf = a => a.reduce((x, y) => x + y, 0);
+const diceText = v => (v.length > 1 ? `${v.join(' + ')} = ${sumOf(v)}` : String(v[0]));
+
+class Presenter {
+  constructor({ scene, dice, confetti, ui }) {
+    this.scene = scene;
+    this.dice = dice;
+    this.confetti = confetti;
+    this.ui = ui;
+    this.board = null;
+    this.players = [];
+    this.focus = null;
+    this.queue = Promise.resolve();
+    this.pending = 0;
+    this.token = 0;
+    this.canAct = () => false;   // ¿el usuario de este dispositivo puede tirar por el jugador i?
+    this.onWin = null;
+  }
+
+  get busy() { return this.pending > 0; }
+  get total() { return this.board.total; }
+
+  clear() {
+    this.token++;
+    this.players.forEach(p => this.scene.remove(p.pawn.group));
+    this.players = [];
+    this.confetti.clear();
+    this.ui.duel.hide();
+    this.focus = null;
+  }
+
+  /** players: [{ name, color (índice), cpu, id? }] */
+  begin(board, players, options, canAct) {
+    this.clear();
+    this.board = board;
+    this.options = options;
+    this.canAct = canAct;
+    this.dice.setCount(options.dice || 1);
+    this.players = players.map((p, i) => ({
+      ...p, index: i, color: PLAYER_COLORS[p.color], pos: 0, frozen: 0,
+      pawn: new Pawn(this.scene, PLAYER_COLORS[p.color].hex),
+    }));
+    this.layoutCell(0, true);
+    this.ui.clearLog();
+    const d = options.dice || 1;
+    this.ui.log(`¡Comienza la partida! Llega primero a la casilla <b>${this.total}</b> · ${d} dado${d > 1 ? 's' : ''}.`);
+    this.refresh();
+  }
+
+  refresh(current = this.current) { this.ui.renderPlayers(this.players, current, this.total); }
+
+  /** Encola eventos; la promesa se resuelve cuando terminan de animarse. */
+  play(events) {
+    this.pending++;
+    const token = this.token;
+    const run = this.queue.then(async () => {
+      for (let i = 0; i < events.length; i++) {
+        if (token !== this.token) return;
+        await this.handle(events[i], events[i + 1]);
+      }
+    }).catch(err => console.error(err)).finally(() => { this.pending--; });
+    this.queue = run;
+    return run;
+  }
+
+  layoutCell(cell, instant = false, exclude = null) {
+    const list = this.players.filter(p => p.pos === cell && p !== exclude);
+    const base = this.board.cellPosition(cell);
+    return Promise.all(list.map((p, i) => {
+      const target = base.clone().add(cell === 0 ? startSlot(p.index) : slotOffset(i, list.length));
+      if (instant) { p.pawn.position.copy(target); return Promise.resolve(); }
+      return p.pawn.slideTo(target);
+    }));
+  }
+
+  name(i) { return esc(this.players[i].name); }
+  dot(i) { return `<span style="color:${this.players[i].color.css}">●</span>`; }
+
+  async handle(e, next) {
+    const p = e.p != null ? this.players[e.p] : null;
+    switch (e.t) {
+      case 'turn': {
+        this.current = e.p;
+        this.focus = p.pawn.group;
+        this.refresh();
+        this.dice.moveToZ(p.pawn.position.z);
+        this.ui.setTurn(p, this.canAct(e.p));
+        sfx.turn();
+        break;
+      }
+      case 'dice': {
+        if (e.ctx === 'duel') {
+          this.focus = p.pawn.group;
+          this.ui.duel.rolling(e.side);
+          sfx.roll();
+          await this.dice.roll(e.values);
+          this.ui.duel.setValue(e.side, sumOf(e.values), e.values);
+        } else {
+          this.ui.setTurn(p, false);
+          sfx.roll();
+          await this.dice.roll(e.values);
+          const txt = diceText(e.values);
+          this.ui.log(`${this.dot(e.p)} <b>${this.name(e.p)}</b> sacó <b>${txt}</b>`);
+          this.ui.toast(`🎲 ${txt}`);
+          await wait(0.3);
+        }
+        break;
+      }
+      case 'stuck':
+        this.ui.log(`⛔ ${this.name(e.p)} necesita exactamente ${e.need} para ganar`);
+        this.ui.toast('¡Te pasaste!', `Necesitas ${e.need}`);
+        sfx.bounce();
+        await wait(0.6);
+        break;
+      case 'move': {
+        await this.walk(p, e);
+        const special = next && next.p === e.p && ['ladder', 'snake', 'pipe'].includes(next.t);
+        if (!special) await this.layoutCell(p.pos);
+        break;
+      }
+      case 'ladder': {
+        const ladder = this.board.ladders[e.from];
+        this.ui.toast('🪜 ¡Escalera!', `${e.from} → ${e.to}`);
+        this.ui.log(`🪜 ${this.name(e.p)} sube de ${e.from} a <b>${e.to}</b>`);
+        sfx.ladder();
+        await p.pawn.hopTo(ladder.curve.getPointAt(0).add(new THREE.Vector3(0, 0.04, 0)), 0.18, 0.25);
+        await p.pawn.followCurve(ladder.curve, 0.5 + ladder.length * 0.13, { lift: 0.04 });
+        await p.pawn.hopTo(this.board.cellPosition(e.to), 0.18, 0.2);
+        p.pos = e.to;
+        this.board.flashTile(e.to, 0x9cff9c);
+        this.refresh();
+        await this.layoutCell(p.pos);
+        break;
+      }
+      case 'snake': {
+        const snake = this.board.snakes[e.from];
+        this.ui.toast('🐍 ¡Serpiente!', `${e.from} → ${e.to}`);
+        this.ui.log(`🐍 ${this.name(e.p)} baja de ${e.from} a <b>${e.to}</b>`);
+        sfx.snake();
+        await p.pawn.hopTo(snake.curve.getPointAt(0).add(new THREE.Vector3(0, 0.12, 0)), 0.2, 0.3);
+        await p.pawn.followCurve(snake.curve, 0.7 + snake.length * 0.14, { lift: 0.12, wobble: 0.25 });
+        await p.pawn.hopTo(this.board.cellPosition(e.to), 0.18, 0.2);
+        p.pos = e.to;
+        this.board.flashTile(e.to, 0xff8080);
+        this.refresh();
+        await this.layoutCell(p.pos);
+        break;
+      }
+      case 'pipe': {
+        const fwd = e.to > e.from;
+        this.ui.toast('🟢 ¡Tubería!', `${e.from} → ${e.to} · ${fwd ? '¡Avanzas!' : '¡Retrocedes!'}`);
+        this.ui.log(`🟢 ${this.name(e.p)} entra a la tubería ${e.from} y sale en <b>${e.to}</b> ${fwd ? '⬆️' : '⬇️'}`);
+        sfx.pipe();
+        this.focus = p.pawn.group;
+        await p.pawn.sinkInto();
+        const out = this.board.cellPosition(e.to);
+        p.pawn.position.set(out.x, out.y - 0.85, out.z);
+        await wait(0.7);
+        sfx.pipeOut();
+        await p.pawn.popOut(out);
+        p.pos = e.to;
+        this.board.flashTile(e.to, fwd ? 0x9cff9c : 0xff8080);
+        this.refresh();
+        await this.layoutCell(p.pos);
+        break;
+      }
+      case 'duelStart': {
+        const a = this.players[e.a], b = this.players[e.b];
+        this.ui.log(`⚔️ ¡Duelo en la casilla ${e.cell}! ${this.name(e.a)} vs ${this.name(e.b)}`);
+        sfx.duel();
+        this.ui.duel.show(a, b);
+        await this.ui.duel.spinStake(e.mode, e.spin);
+        await wait(0.5);
+        break;
+      }
+      case 'await':
+        this.focus = p.pawn.group;
+        this.ui.duel.prompt(e.side, this.canAct(e.p), p.cpu);
+        break;
+      case 'duelTie':
+        this.ui.duel.tie();
+        sfx.bounce();
+        await wait(1.1);
+        this.ui.duel.reset();
+        break;
+      case 'duelResult': {
+        const W = this.name(e.winner), L = this.name(e.loser);
+        const outcome = {
+          home: `🏆 <b>${W}</b> se queda · 🏠 <b>${L}</b> vuelve a la salida`,
+          swing: `🏆 <b>${W}</b> avanza ${e.wSum} · ⬇️ <b>${L}</b> retrocede ${e.lSum}`,
+          freeze: `🏆 <b>${W}</b> avanza ${e.wSum - e.lSum} · ❄️ <b>${L}</b> queda congelado`,
+        }[e.mode];
+        this.ui.duel.result(e.winSide, outcome);
+        sfx.clash();
+        await wait(2.2);
+        this.ui.duel.hide();
+        this.ui.log(`⚔️ ${outcome}`);
+        this.ui.toast(`${DUEL_MODES[e.mode].icon} ¡${W} gana el duelo!`, outcome.replace(/<\/?b>/g, ''));
+        break;
+      }
+      case 'toStart':
+        this.focus = p.pawn.group;
+        p.pos = 0;
+        sfx.fly();
+        this.layoutCell(e.from);
+        await p.pawn.flyTo(this.board.cellPosition(0).add(startSlot(p.index)));
+        this.refresh();
+        await wait(0.3);
+        break;
+      case 'freeze':
+        p.frozen = 1;
+        p.pawn.setFrozen(true);
+        sfx.freeze();
+        await wait(0.6);
+        break;
+      case 'frozenSkip':
+        this.focus = p.pawn.group;
+        this.ui.setTurn(p, false);
+        this.ui.log(`❄️ ${this.name(e.p)} está congelado y pierde su turno`);
+        this.ui.toast('❄️ ¡Congelado!', `${this.name(e.p)} pierde este turno`);
+        sfx.freeze();
+        await wait(1.6);
+        if (e.unfreeze) { p.frozen = 0; p.pawn.setFrozen(false); }
+        break;
+      case 'extra':
+        this.ui.log(`✨ ${this.name(e.p)} tira otra vez`);
+        this.ui.toast('¡Turno extra!', e.multi ? 'Todos los dados iguales' : 'Sacaste 6');
+        break;
+      case 'left':
+        p.cpu = true;
+        this.ui.log(`🔌 ${this.name(e.p)} se desconectó; la CPU juega por él`);
+        this.refresh();
+        break;
+      case 'win':
+        await this.win(p, e.stats);
+        break;
+    }
+  }
+
+  async walk(p, e) {
+    const total = this.total;
+    this.layoutCell(e.from, false, p);
+    this.focus = p.pawn.group;
+    for (let k = 0; k < e.path.length; k++) {
+      const cell = e.path[k];
+      if (k > 0 && e.path[k - 1] === total && e.bounced) {
+        sfx.bounce();
+        this.ui.toast('¡Rebote!');
+      }
+      sfx.hop();
+      const pos = cell === 0
+        ? this.board.cellPosition(0).add(startSlot(p.index))
+        : this.board.cellPosition(cell);
+      await p.pawn.hopTo(pos);
+      p.pos = cell;
+      this.refresh();
+    }
+    sfx.land();
+    if (p.pos > 0) this.board.flashTile(p.pos);
+    if (e.bounced) this.ui.log(`↩️ ${this.name(p.index)} rebotó hasta la casilla ${p.pos}`);
+  }
+
+  async win(p, s) {
+    this.ui.setTurn(p, false);
+    this.refresh();
+    this.ui.log(`🏆 <b>${esc(p.name)}</b> ¡ganó la partida!`);
+    this.ui.toast(`🏆 ¡${esc(p.name)} gana!`);
+    sfx.win();
+    this.focus = p.pawn.group;
+    this.confetti.burst(p.pawn.position.clone().add(new THREE.Vector3(0, 0.5, 0)));
+    await p.pawn.celebrate(3);
+    const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    const parts = [
+      pl(s.rolls, 'tiro'), pl(s.ladders, 'escalera'), pl(s.snakes, 'serpiente'),
+      pl(s.pipes, 'tubería'), `${pl(s.duelsWon, 'duelo')} ganado${s.duelsWon === 1 ? '' : 's'}`,
+    ];
+    this.ui.showWin(p, parts.join(' · '), this.players, this.total);
+    this.onWin?.(p);
+  }
+}
+
+// ===== local.js =====
+// Partida en este dispositivo: el motor corre en el navegador.
+
+class LocalMatch {
+  constructor(presenter) {
+    this.presenter = presenter;
+    this.stopped = false;
+    this.acting = false;
+    this.tk = 0;
+  }
+
+  /** configs: [{ name, color (índice), cpu }] */
+  start(board, configs, options) {
+    this.engine = new Engine({ layout: board.layout, players: configs, options });
+    this.presenter.begin(board, configs, options, i => !this.engine.players[i].cpu);
+    this.run(this.engine.start());
+  }
+
+  async run(events) {
+    this.acting = true;
+    await this.presenter.play(events);
+    this.acting = false;
+    if (!this.stopped) this.next();
+  }
+
+  next() {
+    const e = this.engine;
+    if (e.phase === 'over') return;
+    const a = e.actor;
+    if (e.players[a].cpu) {
+      const tk = ++this.tk;
+      wait(0.75).then(() => { if (tk === this.tk && !this.stopped) this.doAct(a); });
+    }
+  }
+
+  doAct(a) {
+    const ev = this.engine.act(a);
+    if (ev) this.run(ev);
+  }
+
+  /** El usuario pulsó "Tirar" (botón, duelo o Espacio). */
+  requestAct() {
+    if (this.acting || this.stopped) return;
+    const e = this.engine;
+    const a = e.actor;
+    if (a == null || e.players[a].cpu) return;
+    this.doAct(a);
+  }
+
+  stop() {
+    this.stopped = true;
+    this.tk++;
+  }
+}
+
+// ===== online.js =====
+// Cliente en línea: conexión WebSocket, lobby, salas y partida sincronizada.
+
+class OnlineClient {
+  /**
+   * hooks: {
+   *   presenter, ui,
+   *   buildBoard(layout) -> board,
+   *   showScreen(name),       // 'home' | 'lobby' | 'room' | 'game'
+   *   currentScreen() -> name,
+   *   enterGame(board),
+   * }
+   */
+  constructor(hooks) {
+    this.h = hooks;
+    this.ws = null;
+    this.myId = null;
+    this.connected = false;
+    this.room = null;
+    this.players = null;
+    this.actor = null;
+    this.sentAct = false;
+    this.retry = 0;
+    this.pendingJoin = new URLSearchParams(location.search).get('sala')?.toUpperCase() || null;
+    // la versión de un solo archivo (jugar.html) no tiene servidor
+    this.available = !window.__STANDALONE && (location.protocol === 'http:' || location.protocol === 'https:');
+    this.name = (() => { try { return localStorage.getItem('sye3d-name') || ''; } catch { return ''; } })();
+    this.bindDom();
+    if (this.available) this.connect();
+    else this.setStatus('offline');
+  }
+
+  /* ---------------- conexión ---------------- */
+  connect() {
+    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+    let ws;
+    try { ws = new WebSocket(url); } catch { return this.scheduleRetry(); }
+    this.ws = ws;
+    this.setStatus('connecting');
+    ws.onopen = () => {
+      this.connected = true;
+      this.retry = 0;
+      this.setStatus('online');
+      this.send({ t: 'hello', name: this.name || 'Invitado' });
+      if (this.pendingJoin && this.name) this.joinPending();
+    };
+    ws.onmessage = e => {
+      let msg;
+      try { msg = JSON.parse(e.data); } catch { return; }
+      this.handle(msg);
+    };
+    ws.onclose = () => {
+      const wasInRoom = !!this.room;
+      this.connected = false;
+      this.ws = null;
+      this.myId = null;
+      this.setStatus('offline');
+      if (wasInRoom) {
+        this.room = null;
+        this.players = null;
+        this.h.ui.toast('🔌 Conexión perdida', 'Intentando reconectar…');
+        if (['room', 'game'].includes(this.h.currentScreen())) this.h.showScreen('lobby');
+      }
+      this.scheduleRetry();
+    };
+  }
+
+  scheduleRetry() {
+    this.retry = Math.min(this.retry + 1, 6);
+    setTimeout(() => this.connect(), 1000 * this.retry);
+  }
+
+  send(msg) {
+    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(msg));
+  }
+
+  setStatus(s) {
+    const badge = $('#online-badge');
+    const map = {
+      offline: this.available ? '● sin conexión' : '● requiere servidor',
+      connecting: '● conectando…',
+      online: badge.dataset.count ? `● ${badge.dataset.count} en línea` : '● en línea',
+    };
+    badge.textContent = map[s];
+    badge.className = `badge ${s}`;
+    $('#btn-online').disabled = !this.available;
+    document.querySelectorAll('.lobby-online').forEach(el => {
+      el.textContent = s === 'online' ? el.textContent : map[s];
+    });
+  }
+
+  /* ---------------- mensajes del servidor ---------------- */
+  handle(msg) {
+    switch (msg.t) {
+      case 'welcome':
+        this.myId = msg.id;
+        break;
+      case 'online': {
+        const badge = $('#online-badge');
+        badge.dataset.count = msg.count;
+        badge.textContent = `● ${msg.count} en línea`;
+        badge.className = 'badge online';
+        const txt = `● ${msg.count} en línea · ${msg.playing} jugando · ${msg.rooms} sala${msg.rooms === 1 ? '' : 's'}`;
+        document.querySelectorAll('.lobby-online').forEach(el => { el.textContent = txt; });
+        break;
+      }
+      case 'lobby':
+        this.renderRooms(msg.rooms);
+        break;
+      case 'room': {
+        const prev = this.room;
+        this.room = msg;
+        this.renderRoom();
+        const screen = this.h.currentScreen();
+        if (msg.status === 'waiting' && (screen === 'lobby' || screen === 'game' || !prev)) {
+          $('#win').classList.add('hidden');
+          this.h.showScreen('room');
+        }
+        if (msg.status === 'finished') this.updateWinButtons();
+        break;
+      }
+      case 'error':
+        this.flash(msg.msg);
+        break;
+      case 'start': {
+        const board = this.h.buildBoard(msg.layout);
+        this.players = msg.players;
+        this.actor = null;
+        this.sentAct = false;
+        this.h.presenter.begin(board, msg.players, msg.options,
+          i => !!this.players && this.players[i].id === this.myId);
+        this.h.enterGame(board);
+        break;
+      }
+      case 'events': {
+        if (!this.players) return;
+        this.actor = msg.actor;
+        this.sentAct = false;
+        msg.events.forEach(e => { if (e.t === 'left') this.players[e.p].cpu = true; });
+        const seq = msg.seq;
+        this.h.presenter.play(msg.events).then(() => this.send({ t: 'ack', seq }));
+        break;
+      }
+    }
+  }
+
+  /** El usuario quiere tirar (botón, duelo o Espacio). */
+  requestAct() {
+    if (!this.players || this.sentAct || this.h.presenter.busy) return;
+    const p = this.players[this.actor];
+    if (!p || p.id !== this.myId) return;
+    this.sentAct = true;
+    this.send({ t: 'act' });
+  }
+
+  isHost() { return this.room && this.room.hostId === this.myId; }
+
+  leaveRoom() {
+    this.send({ t: 'leaveRoom' });
+    this.room = null;
+    this.players = null;
+    this.h.presenter.clear();
+    this.h.showScreen('lobby');
+  }
+
+  backToRoom() { this.send({ t: 'backToRoom' }); }
+
+  updateWinButtons() {
+    const again = $('#btn-again');
+    if (this.isHost()) {
+      again.disabled = false;
+      again.textContent = 'Volver a la sala';
+    } else {
+      again.disabled = true;
+      again.textContent = 'Esperando al anfitrión…';
+    }
+    $('#btn-tomenu').textContent = 'Salir al lobby';
+  }
+
+  /* ---------------- lobby ---------------- */
+  saveName() {
+    const n = $('#lobby-name').value.trim().slice(0, 14);
+    if (!n) {
+      this.flash('Escribe tu nombre para jugar.');
+      $('#lobby-name').focus();
+      return false;
+    }
+    this.name = n;
+    try { localStorage.setItem('sye3d-name', n); } catch { /* sin almacenamiento */ }
+    this.send({ t: 'hello', name: n });
+    return true;
+  }
+
+  joinPending() {
+    const code = this.pendingJoin;
+    this.pendingJoin = null;
+    history.replaceState(null, '', location.pathname);
+    this.send({ t: 'joinRoom', code });
+  }
+
+  flash(text) {
+    const el = this.h.currentScreen() === 'room' ? $('#room-msg') : $('#lobby-msg');
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(this.flashTimer);
+    this.flashTimer = setTimeout(() => el.classList.remove('show'), 3500);
+  }
+
+  renderRooms(rooms) {
+    const list = $('#room-list');
+    const open = rooms.filter(r => r.status === 'waiting');
+    const busy = rooms.filter(r => r.status !== 'waiting');
+    if (!rooms.length) {
+      list.innerHTML = '<div class="empty">No hay salas abiertas. ¡Crea una e invita a tus amigos!</div>';
+      return;
+    }
+    list.innerHTML = [...open, ...busy].map(r => `
+      <button class="room-item" data-code="${esc(r.code)}" ${r.status !== 'waiting' || r.players >= r.max ? 'disabled' : ''}>
+        <span class="code">${esc(r.code)}</span>
+        <span class="host">Sala de ${esc(r.host)}<small>Tablero ${r.size}</small></span>
+        <span class="count">${r.players}/${r.max}</span>
+        <span class="state ${r.status}">${r.status === 'waiting' ? 'Unirse' : 'Jugando'}</span>
+      </button>`).join('');
+  }
+
+  /* ---------------- sala ---------------- */
+  renderRoom() {
+    const r = this.room;
+    if (!r) return;
+    const host = this.isHost();
+    const st = r.settings;
+    $('#room-code').textContent = r.code;
+    const total = r.members.length + st.cpus;
+    $('#room-count').textContent = `${total}/${r.max} jugadores`;
+
+    const rows = r.members.map(m => `
+      <div class="member">
+        <span class="dot" style="background:${PLAYER_COLORS[m.color].css}"></span>
+        <span class="n">${esc(m.name)}${m.id === this.myId ? ' <small>(tú)</small>' : ''}</span>
+        ${m.id === r.hostId ? '<span class="tag">👑 Anfitrión</span>' : ''}
+      </div>`);
+    for (let i = 0; i < st.cpus; i++) {
+      rows.push(`
+      <div class="member cpu">
+        <span class="dot" style="background:${PLAYER_COLORS[r.members.length + i].css}"></span>
+        <span class="n">CPU ${i + 1}</span><span class="tag">🤖</span>
+      </div>`);
+    }
+    $('#room-members').innerHTML = rows.join('');
+
+    // ajustes
+    document.querySelectorAll('#r-size button').forEach(b => {
+      b.classList.toggle('active', +b.dataset.t === st.size);
+      b.disabled = !host;
+    });
+    const maxD = maxDiceFor(st.size);
+    $('#r-dice-block').classList.toggle('hidden', maxD <= 1);
+    document.querySelectorAll('#r-dice button').forEach(b => {
+      b.classList.toggle('off', +b.dataset.d > maxD);
+      b.classList.toggle('active', +b.dataset.d === st.dice);
+      b.disabled = !host;
+    });
+    $('#r-cpus').textContent = st.cpus;
+    $('#r-cpu-minus').disabled = !host || st.cpus <= 0;
+    $('#r-cpu-plus').disabled = !host || total >= r.max;
+    $('#r-bounce').checked = st.bounce;
+    $('#r-six').checked = st.sixExtra;
+    $('#r-duel').checked = st.duels;
+    $('#r-duel-mode').value = st.duelMode;
+    ['#r-bounce', '#r-six', '#r-duel', '#r-duel-mode'].forEach(s => { $(s).disabled = !host; });
+    $('#r-duel-mode').disabled = !host || !st.duels;
+    $('#r-duel-desc').textContent = !st.duels ? '' : st.duelMode === 'random'
+      ? 'En cada duelo gira una ruleta: 🏠 regreso a casa, ↕️ avance y retroceso o ❄️ congelado.'
+      : DUEL_MODES[st.duelMode].desc;
+
+    $('#btn-room-start').classList.toggle('hidden', !host);
+    $('#btn-room-start').disabled = total < 2;
+    $('#room-wait').classList.toggle('hidden', host);
+    $('#room-wait').textContent = r.status === 'playing'
+      ? 'La partida está en curso…'
+      : `Esperando a que ${esc(r.members.find(m => m.id === r.hostId)?.name || 'el anfitrión')} inicie la partida…`;
+    $('#room-settings').classList.toggle('readonly', !host);
+  }
+
+  sendSettings(partial) {
+    if (!this.isHost()) return;
+    this.send({ t: 'settings', settings: partial });
+  }
+
+  bindDom() {
+    $('#lobby-name').value = this.name;
+    $('#lobby-name').addEventListener('keydown', e => { if (e.key === 'Enter') this.saveName(); });
+    $('#lobby-name').addEventListener('change', () => { if ($('#lobby-name').value.trim()) this.saveName(); });
+    $('#btn-create').addEventListener('click', () => {
+      sfx.unlock();
+      if (!this.connected) return this.flash('Sin conexión con el servidor.');
+      if (this.saveName()) this.send({ t: 'createRoom' });
+    });
+    const join = code => {
+      sfx.unlock();
+      if (!this.connected) return this.flash('Sin conexión con el servidor.');
+      if (!code) return this.flash('Escribe el código de la sala.');
+      if (this.saveName()) this.send({ t: 'joinRoom', code });
+    };
+    $('#btn-join').addEventListener('click', () => join($('#join-code').value.trim().toUpperCase()));
+    $('#join-code').addEventListener('keydown', e => { if (e.key === 'Enter') join($('#join-code').value.trim().toUpperCase()); });
+    $('#room-list').addEventListener('click', e => {
+      const item = e.target.closest('.room-item');
+      if (item && !item.disabled) join(item.dataset.code);
+    });
+
+    $('#btn-room-leave').addEventListener('click', () => this.leaveRoom());
+    $('#btn-room-start').addEventListener('click', () => { sfx.unlock(); this.send({ t: 'start' }); });
+    $('#btn-room-copy').addEventListener('click', async () => {
+      const link = `${location.origin}${location.pathname}?sala=${this.room?.code}`;
+      try {
+        if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+          await navigator.share({ title: 'Serpientes y Escaleras 3D', text: `¡Únete a mi sala ${this.room?.code}!`, url: link });
+        } else {
+          await navigator.clipboard.writeText(link);
+          this.flash('🔗 Enlace copiado: compártelo con tus amigos.');
+        }
+      } catch {
+        this.flash(`Comparte este enlace: ${link}`);
+      }
+    });
+
+    $('#r-size').addEventListener('click', e => { const t = e.target.dataset.t; if (t) this.sendSettings({ size: +t }); });
+    $('#r-dice').addEventListener('click', e => { const d = e.target.dataset.d; if (d) this.sendSettings({ dice: +d }); });
+    $('#r-cpu-minus').addEventListener('click', () => this.sendSettings({ cpus: this.room.settings.cpus - 1 }));
+    $('#r-cpu-plus').addEventListener('click', () => this.sendSettings({ cpus: this.room.settings.cpus + 1 }));
+    $('#r-bounce').addEventListener('change', e => this.sendSettings({ bounce: e.target.checked }));
+    $('#r-six').addEventListener('change', e => this.sendSettings({ sixExtra: e.target.checked }));
+    $('#r-duel').addEventListener('change', e => this.sendSettings({ duels: e.target.checked }));
+    $('#r-duel-mode').addEventListener('change', e => this.sendSettings({ duelMode: e.target.value }));
+  }
+}
+
+// ===== main.js =====
+
+/* =========================================================
+   Escena, cámara, luces
+   ========================================================= */
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+$('#scene').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 400);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 4;
+controls.maxDistance = 32;
+controls.maxPolarAngle = Math.PI * 0.46;
+
+scene.add(new THREE.HemisphereLight(0xdfe9ff, 0x2a2230, 1.1));
+const sun = new THREE.DirectionalLight(0xfff2dd, 2.4);
+sun.castShadow = true;
+sun.shadow.bias = -0.0005;
+sun.shadow.normalBias = 0.02;
+scene.add(sun, sun.target);
+const rim = new THREE.DirectionalLight(0x8fb8ff, 0.6);
+rim.position.set(8, 6, -10);
+scene.add(rim);
+
+const dice = new Dice(scene);
+const confetti = new Confetti(scene);
+
+const ring = new THREE.Mesh(
+  new THREE.TorusGeometry(0.33, 0.035, 12, 48),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })
+);
+ring.rotation.x = -Math.PI / 2;
+ring.visible = false;
+scene.add(ring);
+
+const ui = createUI({ onTurnColor: hex => ring.material.color.set(hex) });
+const presenter = new Presenter({ scene, dice, confetti, ui });
+
+/* =========================================================
+   Tablero
+   ========================================================= */
+let board = null;
+const HOME_OFFSET = new THREE.Vector3(0, 12, 10.5);
+const isPhone = () => Math.min(window.innerWidth, window.innerHeight) < 600;
+
+function homeTarget() { return new THREE.Vector3(0.8, 0, board && board.rows > 10 ? 0 : 0.6); }
+function homeCameraPosition() {
+  const aspect = window.innerWidth / window.innerHeight;
+  let k = aspect < 1 ? 1.3 / aspect : aspect < 1.4 ? 1.15 : 1;
+  if (board) k *= Math.pow(board.rows / 10, 0.8);
+  return homeTarget().add(HOME_OFFSET.clone().multiplyScalar(k));
+}
+
+function fitShadows() {
+  const h = Math.max(board.cols, board.rows) / 2 + 4;
+  const cam = sun.shadow.camera;
+  Object.assign(cam, { left: -h, right: h, top: h, bottom: -h, near: 1, far: h * 4 + 30 });
+  cam.updateProjectionMatrix();
+  const size = board.rows > 10 && !isPhone() ? 4096 : 2048;
+  if (sun.shadow.mapSize.x !== size) {
+    sun.shadow.mapSize.set(size, size);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  }
+  sun.position.set(-6, 14, 8).normalize().multiplyScalar(h + 16);
+  sun.target.position.set(0, 0, 0);
+}
+
+/** Construye el tablero desde un layout (local: aleatorio; en línea: el del servidor). */
+function buildBoard(layout) {
+  stopLocal();
+  presenter.clear();
+  ring.visible = false;
+  if (board) board.dispose();
+  board = new Board(scene, layout);
+  dice.placeFor(board);
+  fitShadows();
+  controls.maxDistance = Math.max(32, homeCameraPosition().distanceTo(homeTarget()) * 1.4);
+  camera.position.copy(homeCameraPosition());
+  controls.target.copy(homeTarget());
+  controls.update();
+  return board;
+}
+
+/* =========================================================
+   Pantallas
+   ========================================================= */
+let screen = 'home';
+let mode = 'local';            // 'local' | 'online'
+const SCREENS = ['home', 'setup', 'lobby', 'room'];
+
+function showScreen(name) {
+  screen = name;
+  SCREENS.forEach(s => $('#' + s).classList.toggle('hidden', s !== name));
+  $('#hud').classList.toggle('hidden', name !== 'game');
+  if (name !== 'game') {
+    $('#win').classList.add('hidden');
+    ui.duel.hide();
+    ring.visible = false;
+  }
+  if (name === 'lobby' && online.pendingJoin) $('#join-code').value = online.pendingJoin;
+}
+
+document.querySelectorAll('[data-go]').forEach(b =>
+  b.addEventListener('click', () => {
+    if (b.dataset.go === 'home' && screen === 'lobby' && online.room) online.leaveRoom();
+    showScreen(b.dataset.go);
+  }));
+
+$('#btn-local').addEventListener('click', () => { sfx.unlock(); showScreen('setup'); });
+$('#btn-online').addEventListener('click', () => { sfx.unlock(); showScreen(online.room ? 'room' : 'lobby'); });
+
+function enterGame(b) {
+  showScreen('game');
+  ring.visible = true;
+  $('#players-panel').classList.toggle('collapsed', isPhone() && presenter.players.length > 3);
+  if (b.rows > 10 || isPhone()) {
+    setFollow(true);
+    flyCamera(b.cellPosition(0).setY(0), new THREE.Vector3(0, isPhone() ? 10 : 8.5, isPhone() ? 9.5 : 8));
+  } else {
+    resetView();
+  }
+}
+
+/* =========================================================
+   Modo local
+   ========================================================= */
+let local = null;
+function stopLocal() { if (local) { local.stop(); local = null; } }
+
+const saved = (() => { try { return JSON.parse(localStorage.getItem('sye3d') || 'null'); } catch { return null; } })();
+let playerCount = Math.min(saved?.count || 2, PLAYER_COLORS.length);
+let boardSize = BOARD_SIZES.includes(saved?.size) ? saved.size : 100;
+let diceCount = Math.min(saved?.dice || 1, maxDiceFor(boardSize));
+const playerDraft = PLAYER_COLORS.map((c, i) => ({
+  name: saved?.players?.[i]?.name || `Jugador ${i + 1}`,
+  cpu: saved?.players?.[i]?.cpu ?? i > 0,
+}));
+if (saved) {
+  $('#opt-bounce').checked = saved.bounce ?? true;
+  $('#opt-six').checked = saved.six ?? true;
+  $('#opt-duel').checked = saved.duel ?? true;
+  if (saved.duelMode) $('#opt-duel-mode').value = saved.duelMode;
+}
+
+function renderSetupRows() {
+  document.querySelectorAll('#player-count button').forEach(b =>
+    b.classList.toggle('active', +b.dataset.n === playerCount));
+  document.querySelectorAll('#board-size button').forEach(b =>
+    b.classList.toggle('active', +b.dataset.t === boardSize));
+  $('#player-rows').innerHTML = playerDraft.slice(0, playerCount).map((p, i) => `
+    <div class="player-row">
+      <span class="dot" style="background:${PLAYER_COLORS[i].css}"></span>
+      <input data-i="${i}" maxlength="14" value="${esc(p.name)}" aria-label="Nombre del jugador ${i + 1}" />
+      <select data-i="${i}" aria-label="Tipo de jugador ${i + 1}">
+        <option value="human" ${!p.cpu ? 'selected' : ''}>Humano</option>
+        <option value="cpu" ${p.cpu ? 'selected' : ''}>CPU</option>
+      </select>
+    </div>`).join('');
+  $('#player-rows').querySelectorAll('input').forEach(inp =>
+    inp.addEventListener('input', e => { playerDraft[+e.target.dataset.i].name = e.target.value; }));
+  $('#player-rows').querySelectorAll('select').forEach(sel =>
+    sel.addEventListener('change', e => { playerDraft[+e.target.dataset.i].cpu = e.target.value === 'cpu'; }));
+}
+
+function renderDuelMode() {
+  const v = $('#opt-duel-mode').value;
+  const on = $('#opt-duel').checked;
+  $('#duel-mode-row').classList.toggle('disabled', !on);
+  $('#duel-mode-desc').textContent = !on ? '' : v === 'random'
+    ? 'En cada duelo gira una ruleta: 🏠 regreso a casa, ↕️ avance y retroceso o ❄️ congelado.'
+    : DUEL_MODES[v].desc;
+}
+
+function renderDice() {
+  const max = maxDiceFor(boardSize);
+  diceCount = Math.min(diceCount, max);
+  $('#dice-block').classList.toggle('hidden', max <= 1);
+  document.querySelectorAll('#dice-count button').forEach(b => {
+    b.classList.toggle('off', +b.dataset.d > max);
+    b.classList.toggle('active', +b.dataset.d === diceCount);
+  });
+  $('#dice-note').textContent = `Tablero de ${boardSize}: máximo ${max} dados. Se suman para avanzar.`;
+  dice.setCount(diceCount);
+}
+
+$('#opt-duel').addEventListener('change', renderDuelMode);
+$('#opt-duel-mode').addEventListener('change', renderDuelMode);
+$('#dice-count').addEventListener('click', e => {
+  const d = e.target.dataset.d;
+  if (!d) return;
+  diceCount = +d;
+  renderDice();
+});
+$('#player-count').addEventListener('click', e => {
+  const n = e.target.dataset.n;
+  if (!n) return;
+  playerCount = +n;
+  renderSetupRows();
+});
+$('#board-size').addEventListener('click', e => {
+  const t = e.target.dataset.t;
+  if (!t || +t === boardSize) return;
+  boardSize = +t;
+  renderSetupRows();
+  buildBoard(generateLayout(boardSize));   // vista previa detrás del menú
+  renderDice();
+});
+
+const SPEEDS = [1, 1.8, 3.5];
+function setSpeed(s) {
+  settings.speed = s;
+  document.querySelectorAll('#speed button').forEach(b => b.classList.toggle('active', +b.dataset.s === s));
+  $('#btn-speed').textContent = `${SPEEDS.indexOf(s) + 1}x`;
+}
+$('#speed').addEventListener('click', e => { const s = e.target.dataset.s; if (s) setSpeed(+s); });
+$('#btn-speed').addEventListener('click', () => setSpeed(SPEEDS[(SPEEDS.indexOf(settings.speed) + 1) % SPEEDS.length]));
+
+let lastLocal = null;
+function startLocal() {
+  sfx.unlock();
+  const configs = playerDraft.slice(0, playerCount).map((p, i) => ({
+    name: p.name.trim() || `Jugador ${i + 1}`, cpu: p.cpu, color: i,
+  }));
+  const options = {
+    bounce: $('#opt-bounce').checked,
+    sixExtra: $('#opt-six').checked,
+    duels: $('#opt-duel').checked,
+    duelMode: $('#opt-duel-mode').value,
+    dice: diceCount,
+  };
+  try {
+    localStorage.setItem('sye3d', JSON.stringify({
+      count: playerCount, size: boardSize, players: playerDraft, dice: diceCount,
+      bounce: options.bounce, six: options.sixExtra, duel: options.duels, duelMode: options.duelMode,
+    }));
+  } catch { /* sin almacenamiento */ }
+  lastLocal = { configs, options };
+  launchLocal();
+}
+
+function launchLocal() {
+  mode = 'local';
+  buildBoard(generateLayout(boardSize));   // reparto nuevo al azar en cada partida
+  local = new LocalMatch(presenter);
+  local.start(board, lastLocal.configs, lastLocal.options);
+  $('#btn-again').disabled = false;
+  $('#btn-again').textContent = 'Jugar de nuevo';
+  $('#btn-tomenu').textContent = 'Menú';
+  enterGame(board);
+}
+
+$('#btn-start').addEventListener('click', startLocal);
+
+/* =========================================================
+   Modo en línea
+   ========================================================= */
+const online = new OnlineClient({
+  presenter, ui,
+  buildBoard: layout => buildBoard(layout),
+  showScreen,
+  currentScreen: () => screen,
+  enterGame: b => {
+    mode = 'online';
+    online.updateWinButtons();
+    enterGame(b);
+  },
+});
+
+/* =========================================================
+   Botones del juego
+   ========================================================= */
+function requestAct() {
+  sfx.unlock();
+  if (screen !== 'game') return;
+  if (mode === 'local') local?.requestAct();
+  else online.requestAct();
+}
+ui.onAct = requestAct;
+$('#btn-roll').addEventListener('click', requestAct);
+
+$('#btn-again').addEventListener('click', () => {
+  if (mode === 'local') launchLocal();
+  else online.backToRoom();
+});
+$('#btn-tomenu').addEventListener('click', () => {
+  if (mode === 'local') { stopLocal(); presenter.clear(); showScreen('setup'); resetView(); }
+  else online.leaveRoom();
+});
+
+let exitArmed = 0;
+$('#btn-menu').addEventListener('click', () => {
+  if (mode === 'online') {
+    // evitar salir por accidente de una partida en línea
+    if (Date.now() - exitArmed > 2500) {
+      exitArmed = Date.now();
+      ui.toast('¿Salir de la partida?', 'Pulsa ☰ otra vez para salir');
+      return;
+    }
+    online.leaveRoom();
+  } else {
+    stopLocal();
+    presenter.clear();
+    showScreen('setup');
+    renderSetupRows();
+  }
+  resetView();
+});
+
+$('#rank-toggle').addEventListener('click', () => $('#players-panel').classList.toggle('collapsed'));
+
+/* ---------- Cámara ---------- */
+let follow = false;
+function setFollow(v) {
+  follow = v;
+  $('#btn-follow').classList.toggle('on', follow);
+}
+$('#btn-follow').addEventListener('click', () => setFollow(!follow));
+
+function flyCamera(target, offset) {
+  const fromPos = camera.position.clone(), fromTarget = controls.target.clone();
+  const toPos = target.clone().add(offset);
+  return tween(0.8, e => {
+    camera.position.lerpVectors(fromPos, toPos, e);
+    controls.target.lerpVectors(fromTarget, target, e);
+  }, ease.inOutCubic);
+}
+
+function resetView() {
+  setFollow(false);
+  const t = homeTarget();
+  flyCamera(t, homeCameraPosition().sub(t));
+}
+$('#btn-view').addEventListener('click', resetView);
+
+$('#btn-sound').addEventListener('click', e => {
+  const muted = sfx.toggle();
+  e.currentTarget.textContent = muted ? '🔇' : '🔊';
+});
+
+window.addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+  if (screen === 'setup' && e.code === 'Enter') return startLocal();
+  if (screen !== 'game') return;
+  if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); requestAct(); }
+  if (e.code === 'KeyF') setFollow(!follow);
+  if (e.code === 'KeyV') resetView();
+  if (e.code === 'KeyM') $('#btn-sound').click();
+});
+
+/* ---------- Tooltip (sólo con mouse) ---------- */
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+const tooltip = $('#tooltip');
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!board || e.pointerType !== 'mouse') return;
+  mouse.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(mouse, camera);
+  const hit = raycaster.intersectObjects(board.tiles, false)[0];
+  if (!hit) { tooltip.style.opacity = 0; return; }
+  const n = hit.object.userData.n;
+  let txt = `Casilla ${n}`;
+  if (board.ladders[n]) txt += ` · 🪜 sube a ${board.ladders[n].to}`;
+  if (board.snakes[n]) txt += ` · 🐍 baja a ${board.snakes[n].to}`;
+  if (board.pipeSet.has(n)) txt += ' · 🟢 tubería sorpresa';
+  const here = presenter.players.filter(p => p.pos === n).map(p => p.name);
+  if (here.length) txt += ` · ${here.join(', ')}`;
+  tooltip.textContent = txt;
+  tooltip.style.left = Math.min(e.clientX + 14, window.innerWidth - tooltip.offsetWidth - 8) + 'px';
+  tooltip.style.top = e.clientY + 14 + 'px';
+  tooltip.style.opacity = 1;
+});
+renderer.domElement.addEventListener('pointerleave', () => { tooltip.style.opacity = 0; });
+
+/* =========================================================
+   Bucle principal
+   ========================================================= */
+const clock = new THREE.Clock();
+const tmp = new THREE.Vector3();
+
+function animate() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const time = clock.elapsedTime;
+
+  board?.update(time);
+  confetti.update(dt);
+
+  const focus = presenter.focus;
+  if (screen === 'game' && focus) {
+    ring.visible = focus.visible;
+    const p = focus.position;
+    ring.position.set(p.x, p.y + 0.02, p.z);
+    const s = 1 + Math.sin(time * 5) * 0.08;
+    ring.scale.set(s, s, s);
+    ring.material.opacity = 0.6 + Math.sin(time * 5) * 0.3;
+    if (follow) {
+      tmp.copy(p).setY(0);
+      const delta = tmp.sub(controls.target).multiplyScalar(0.06);
+      controls.target.add(delta);
+      camera.position.add(delta);
+    }
+  }
+
+  if (screen !== 'game' && !dice.rolling) {
+    dice.meshes.forEach(m => { if (m.visible) m.rotation.y += dt * 0.6; });
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+
+function onResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
+
+/* =========================================================
+   Arranque
+   ========================================================= */
+await Promise.race([
+  document.fonts?.load('bold 56px Fredoka').catch(() => {}),
+  new Promise(r => setTimeout(r, 2000)),
+]);
+buildBoard(generateLayout(boardSize));
+renderSetupRows();
+renderDice();
+renderDuelMode();
+setSpeed(1);
+showScreen(online.pendingJoin ? 'lobby' : 'home');
+animate();
+$('#loading').classList.add('hidden');
+
+</script>
+</body>
+</html>
