@@ -90,8 +90,8 @@ Variables de entorno opcionales: `DATA_DIR` (carpeta de perfiles), `AFK_MS` (ina
 
 ## Reglas
 
-- Tablero de **100, 200 o 300 casillas**. Serpientes, escaleras y tuberías se generan **al azar en cada partida**: por cada 100 casillas hay 10 escaleras, 10 serpientes, 5 tuberías, 5 casillas misteriosas, 5 de ranita y 5 de cuchara, más las 3 extra de la zona final (en 100: 11 escaleras, 11 serpientes y 6 tuberías).
-- 2 a 8 jugadores, cada uno humano o CPU.
+- Tablero de **100, 200 o 300 casillas**. Serpientes, escaleras y tuberías se generan **al azar en cada partida**: por cada 100 casillas hay 10 escaleras, 10 serpientes, 10 tuberías, 5 casillas misteriosas, 5 de ranita y 5 de cuchara, más las 3 extra de la zona final (en 100: 11 escaleras, 11 serpientes y 11 tuberías). Tuberías, ranitas y casillas misteriosas se reparten parejo por bloques de 50 casillas (en el de 100: mitad y mitad).
+- 2 a 8 jugadores, cada uno humano o CPU. Cada quien elige **color** (12 colores, sin repetir) y **ficha**: la clásica o una pieza de ajedrez (torre, caballo, alfil, reina o rey). En línea, tu elección se guarda en tu perfil.
 - **Sorteo inicial**: antes de empezar, todos tiran un dado y el más alto empieza; los demás siguen en orden de su tiro. Si hay empate, sólo los empatados vuelven a tirar.
 - **Dados**: 1 en el tablero de 100; hasta 2 en el de 200 y hasta 3 en el de 300. Se suman.
 - **Ranking** en vivo ordenado por cercanía a la meta.

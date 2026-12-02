@@ -15,9 +15,46 @@ export const PLAYER_COLORS = [
   { name: 'Naranja',  hex: 0xff7a1a, css: '#ff7a1a' },
   { name: 'Rosa',     hex: 0xff5fa2, css: '#ff5fa2' },
   { name: 'Cian',     hex: 0x00c2d1, css: '#00c2d1' },
+  { name: 'Blanco',   hex: 0xf2efe6, css: '#f2efe6' },
+  { name: 'Negro',    hex: 0x2b2b35, css: '#2b2b35' },
+  { name: 'Café',     hex: 0x8d5a3b, css: '#8d5a3b' },
+  { name: 'Lima',     hex: 0xa7d129, css: '#a7d129' },
 ];
 
-export const MAX_PLAYERS = PLAYER_COLORS.length; // 8
+export const MAX_PLAYERS = 8;
+
+// Tipos de ficha que puede elegir cada jugador (las figuras 3D están en pawn.js)
+export const PIECES = {
+  pawn:   { name: 'Ficha',   glyph: '♟' },
+  rook:   { name: 'Torre',   glyph: '♜' },
+  knight: { name: 'Caballo', glyph: '♞' },
+  bishop: { name: 'Alfil',   glyph: '♝' },
+  queen:  { name: 'Reina',   glyph: '♛' },
+  king:   { name: 'Rey',     glyph: '♚' },
+};
+export const PIECE_KEYS = Object.keys(PIECES);
+export const validPiece = k => (PIECE_KEYS.includes(k) ? k : 'pawn');
+export const validColor = c => (Number.isInteger(c) && c >= 0 && c < PLAYER_COLORS.length ? c : null);
+
+const luminance = hex => 0.2126 * ((hex >> 16) & 255) / 255 + 0.7152 * ((hex >> 8) & 255) / 255 + 0.0722 * (hex & 255) / 255;
+
+/**
+ * Insignia HTML: la figura de la ficha sobre un círculo del color del jugador.
+ * color: índice de PLAYER_COLORS o el objeto de color.
+ */
+export function pieceBadge(color, piece, cls = '') {
+  const c = typeof color === 'number' ? (PLAYER_COLORS[color] || PLAYER_COLORS[0]) : color;
+  const fg = luminance(c.hex) > 0.62 ? '#1f2340' : '#ffffff';
+  const p = PIECES[validPiece(piece)];
+  return `<span class="pbadge ${cls}" style="background:${c.css};color:${fg}" title="${c.name} · ${p.name}">${p.glyph}</span>`;
+}
+
+/** Primer color libre (que no esté en `taken`), empezando por `preferred` si se puede. */
+export function freeColor(taken, preferred = null) {
+  if (preferred != null && !taken.has(preferred)) return preferred;
+  for (let i = 0; i < PLAYER_COLORS.length; i++) if (!taken.has(i)) return i;
+  return 0;
+}
 
 export const SNAKE_COLORS = [
   [0x3fa34d, 0xc9e265], // verde
@@ -97,39 +134,44 @@ export function generateLayout(total) {
     used.add(h).add(t);
   }
 
-  // ---- tuberías ----
-  const nPipes = 5 * per100 + 1;     // 6, 11, 16 (+1 = la de la zona final)
-  tries = 0;
-  while (pipes.length < nPipes && tries++ < 8000) {
-    const c = rnd(4, total - 5);
-    if (used.has(c) || pipes.some(p => Math.abs(p - c) < 3)) continue;
-    pipes.push(c);
-    used.add(c);
-  }
-  pipes.sort((a, b) => a - b);
+  /**
+   * Reparte `count` casillas de un tipo en bloques de 50 (mitad y mitad en el de 100),
+   * para que no se amontonen en una sola parte del tablero.
+   */
+  const spread = (list, count, lo, hi) => {
+    const blocks = [];
+    for (let start = 1; start <= total; start += 50) {
+      const a = Math.max(lo, start), b = Math.min(hi, start + 49);
+      if (a <= b) blocks.push([a, b]);
+    }
+    const quota = blocks.map(() => Math.floor(count / blocks.length));
+    shuffle(blocks.map((_, i) => i)).slice(0, count % blocks.length).forEach(i => quota[i]++);
+    const place = (a, b, n) => {
+      let placed = 0, tries = 0;
+      while (placed < n && tries++ < 3000) {
+        const c = rnd(a, b);
+        if (used.has(c) || list.some(x => Math.abs(x - c) < 3)) continue;
+        list.push(c);
+        used.add(c);
+        placed++;
+      }
+      return n - placed;   // las que no cupieron
+    };
+    let missing = 0;
+    blocks.forEach(([a, b], i) => { missing += place(a, b, quota[i]); });
+    if (missing) place(lo, hi, missing);   // si un bloque se llenó, van a donde quepan
+    list.sort((x, y) => x - y);
+  };
 
-  // ---- casillas misteriosas ----
-  const nMystery = 5 * per100;
-  tries = 0;
-  while (mystery.length < nMystery && tries++ < 8000) {
-    const c = rnd(5, total - 6);
-    if (used.has(c) || mystery.some(m => Math.abs(m - c) < 3)) continue;
-    mystery.push(c);
-    used.add(c);
-  }
-  mystery.sort((a, b) => a - b);
+  // ---- tuberías: 10 por cada 100 (+1 de la zona final) ----
+  spread(pipes, 10 * per100, 4, total - 5);
+
+  // ---- casillas misteriosas ❓ ----
+  spread(mystery, 5 * per100, 5, total - 6);
 
   // ---- casillas de ranita 🐸 ----
   const frogs = [];
-  const nFrogs = 5 * per100;
-  tries = 0;
-  while (frogs.length < nFrogs && tries++ < 8000) {
-    const c = rnd(5, total - 6);
-    if (used.has(c) || frogs.some(f => Math.abs(f - c) < 3)) continue;
-    frogs.push(c);
-    used.add(c);
-  }
-  frogs.sort((a, b) => a - b);
+  spread(frogs, 5 * per100, 5, total - 6);
 
   // ---- casillas de cuchara 🥄 (catapulta) ----
   const spoons = [];

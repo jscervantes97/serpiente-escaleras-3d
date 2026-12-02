@@ -1,6 +1,6 @@
 // Interfaz HTML: ranking, turno, bitácora, avisos, duelo y pantalla de victoria.
 import { $, esc, wait, randInt } from './utils.js';
-import { DUEL_MODES, MYSTERY_EVENTS, FROG_DIRS, FROG_MAX_JUMPS } from './config.js';
+import { DUEL_MODES, MYSTERY_EVENTS, FROG_DIRS, FROG_MAX_JUMPS, pieceBadge } from './config.js';
 import { sfx } from './audio.js';
 
 const duelSide = i => document.querySelector(`#duel .side[data-side="${i}"]`);
@@ -40,7 +40,7 @@ export function createUI({ onTurnColor }) {
         return `
         <div class="pl ${p.index === current ? 'current' : ''}">
           <span class="medal">${medal}</span>
-          <span class="dot" style="background:${p.color.css}"></span>
+          ${pieceBadge(p.color, p.piece)}
           <div class="info">
             <div class="top">
               <span class="name">${esc(p.name)}</span>
@@ -88,7 +88,7 @@ export function createUI({ onTurnColor }) {
       $('#win-rank').innerHTML = ranked.map((pl, i) => `
         <div class="wr">
           <span class="m">${['🥇', '🥈', '🥉'][i] || `${i + 1}°`}</span>
-          <span class="dot" style="background:${pl.color.css}"></span>
+          ${pieceBadge(pl.color, pl.piece)}
           <span class="n">${esc(pl.name)}</span>
           <span class="p">${pl.pos === 0 ? 'Salida' : `${pl.pos}/${total}`}</span>
         </div>`).join('');
@@ -238,7 +238,7 @@ export function createUI({ onTurnColor }) {
         list.innerHTML = players.map(p => `
           <div class="draw-row" data-p="${p.index}">
             <span class="ord"></span>
-            <span class="dot" style="background:${p.color.css}"></span>
+            ${pieceBadge(p.color, p.piece)}
             <span class="n">${esc(p.name)}</span>
             <span class="h" title="Tiros anteriores"></span>
             <span class="v">–</span>

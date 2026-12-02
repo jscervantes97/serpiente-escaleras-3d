@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { validColor, validPiece } from '../public/js/config.js';
 
 export const COOKIE = 'sye3d_session';
 const START_POINTS = 100;
@@ -91,6 +92,14 @@ export class ProfileStore {
     return { profile, token };
   }
 
+  /** Guarda el color y la ficha favoritos del jugador. */
+  setPrefs(profile, { color, piece }) {
+    const c = validColor(color);
+    if (c != null) profile.color = c;
+    if (piece) profile.piece = validPiece(piece);
+    this.save();
+  }
+
   touch(profile) {
     profile.lastSeen = Date.now();
     this.save();
@@ -126,7 +135,7 @@ export class ProfileStore {
 
 /** Lo que se le puede mostrar a cualquiera (sin token). */
 export function publicProfile(p) {
-  return { name: p.name, gamesPlayed: p.gamesPlayed, wins: p.wins, points: p.points };
+  return { name: p.name, gamesPlayed: p.gamesPlayed, wins: p.wins, points: p.points, color: p.color ?? null, piece: p.piece ?? 'pawn' };
 }
 
 export function parseCookies(header = '') {

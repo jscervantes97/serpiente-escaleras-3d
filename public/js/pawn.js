@@ -1,24 +1,116 @@
 import * as THREE from 'three';
 import { tween, ease } from './utils.js';
 
-const PROFILE = [
-  [0, 0], [0.24, 0], [0.25, 0.035], [0.22, 0.07], [0.14, 0.11], [0.1, 0.16],
-  [0.085, 0.3], [0.13, 0.33], [0.13, 0.36], [0.07, 0.38], [0, 0.38],
-].map(([x, y]) => new THREE.Vector2(x, y));
+/* =========================================================
+   Figuras: ficha clásica y piezas de ajedrez.
+   Todas tienen la misma base (radio 0.24) para caber en casillas y tuberías.
+   ========================================================= */
+const lathe = pts => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 32);
+const BASE = [[0, 0], [0.24, 0], [0.25, 0.035], [0.22, 0.07]];
 
-const pawnGeo = new THREE.LatheGeometry(PROFILE, 32);
-const headGeo = new THREE.SphereGeometry(0.115, 24, 16);
+const geoCache = new Map();
+const cached = (key, make) => {
+  if (!geoCache.has(key)) geoCache.set(key, make());
+  return geoCache.get(key);
+};
+
+/** Silueta de cabeza de caballo (mirando a la derecha), se extruye para darle volumen. */
+function horseHeadGeometry() {
+  const s = new THREE.Shape();
+  const pts = [
+    [-0.13, 0.14], [0.13, 0.14], [0.1, 0.26], [0.19, 0.35], [0.22, 0.43], [0.16, 0.48],
+    [0.06, 0.55], [0.03, 0.63], [-0.02, 0.58], [-0.06, 0.64], [-0.1, 0.55], [-0.15, 0.42], [-0.16, 0.28],
+  ];
+  s.moveTo(...pts[0]);
+  pts.slice(1).forEach(p => s.lineTo(...p));
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, {
+    depth: 0.13, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 2, curveSegments: 4,
+  });
+  g.translate(0, 0, -0.065);
+  g.rotateY(-Math.PI / 2);   // que mire hacia la cámara (+z)
+  return g;
+}
+
+/** Devuelve { meshes, height } para el tipo de ficha. */
+function buildPiece(kind, mat) {
+  const parts = [];
+  const add = (geo, x = 0, y = 0, z = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    parts.push(m);
+    return m;
+  };
+  let height;
+  switch (kind) {
+    case 'rook': {
+      add(cached('rook', () => lathe([...BASE, [0.16, 0.1], [0.13, 0.14], [0.12, 0.36], [0.15, 0.4], [0.17, 0.42], [0.17, 0.52], [0, 0.52]])));
+      const merlon = cached('merlon', () => new THREE.BoxGeometry(0.075, 0.07, 0.075));
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        add(merlon, Math.cos(a) * 0.125, 0.555, Math.sin(a) * 0.125);
+      }
+      height = 0.6;
+      break;
+    }
+    case 'knight': {
+      add(cached('knightBase', () => lathe([...BASE, [0.18, 0.1], [0.16, 0.15], [0, 0.15]])));
+      add(cached('horse', horseHeadGeometry));
+      const eye = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2 });
+      const eyeGeo = cached('eye', () => new THREE.SphereGeometry(0.022, 10, 8));
+      [-1, 1].forEach(s => {
+        const e = new THREE.Mesh(eyeGeo, eye);
+        e.position.set(s * 0.085, 0.49, 0.08);
+        parts.push(e);
+      });
+      height = 0.66;
+      break;
+    }
+    case 'bishop':
+      add(cached('bishop', () => lathe([...BASE, [0.15, 0.1], [0.1, 0.16], [0.075, 0.34], [0.12, 0.37], [0.12, 0.39],
+        [0.07, 0.4], [0.1, 0.46], [0.11, 0.52], [0.09, 0.58], [0.05, 0.62], [0, 0.64]])));
+      add(cached('ball35', () => new THREE.SphereGeometry(0.035, 12, 10)), 0, 0.67, 0);
+      height = 0.71;
+      break;
+    case 'queen': {
+      add(cached('queen', () => lathe([...BASE, [0.15, 0.1], [0.1, 0.16], [0.075, 0.38], [0.13, 0.42], [0.13, 0.44],
+        [0.08, 0.46], [0.11, 0.56], [0.14, 0.6], [0.06, 0.6], [0, 0.62]])));
+      const bead = cached('bead', () => new THREE.SphereGeometry(0.03, 10, 8));
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        add(bead, Math.cos(a) * 0.125, 0.625, Math.sin(a) * 0.125);
+      }
+      add(cached('ball50', () => new THREE.SphereGeometry(0.05, 14, 10)), 0, 0.66, 0);
+      height = 0.71;
+      break;
+    }
+    case 'king': {
+      add(cached('king', () => lathe([...BASE, [0.15, 0.1], [0.1, 0.16], [0.08, 0.4], [0.13, 0.44], [0.13, 0.46],
+        [0.085, 0.48], [0.11, 0.58], [0.14, 0.62], [0.1, 0.65], [0, 0.67]])));
+      add(cached('crossV', () => new THREE.BoxGeometry(0.045, 0.16, 0.045)), 0, 0.75, 0);
+      add(cached('crossH', () => new THREE.BoxGeometry(0.13, 0.045, 0.045)), 0, 0.77, 0);
+      height = 0.83;
+      break;
+    }
+    default: // ficha clásica (peón)
+      add(cached('pawn', () => lathe([...BASE, [0.14, 0.11], [0.1, 0.16], [0.085, 0.3], [0.13, 0.33], [0.13, 0.36], [0.07, 0.38], [0, 0.38]])));
+      add(cached('pawnHead', () => new THREE.SphereGeometry(0.115, 24, 16)), 0, 0.47, 0);
+      height = 0.58;
+  }
+  parts.forEach(m => { m.castShadow = true; });
+  return { parts, height };
+}
 
 export class Pawn {
-  constructor(scene, color) {
+  /** piece: 'pawn' | 'rook' | 'knight' | 'bishop' | 'queen' | 'king' */
+  constructor(scene, color, piece = 'pawn') {
     this.group = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.15 });
-    const body = new THREE.Mesh(pawnGeo, mat);
-    const head = new THREE.Mesh(headGeo, mat);
-    head.position.y = 0.47;
-    body.castShadow = head.castShadow = true;
+    const { parts, height } = buildPiece(piece, mat);
+    this.piece = piece;
+    this.height = height;
     this.inner = new THREE.Group();   // para squash & stretch
-    this.inner.add(body, head);
+    this.inner.add(...parts);
     this.group.add(this.inner);
     this.group.scale.setScalar(0.95);
     scene.add(this.group);
@@ -137,13 +229,13 @@ export class Pawn {
   setFrozen(on) {
     if (on && !this.ice) {
       this.ice = new THREE.Mesh(
-        new THREE.BoxGeometry(0.62, 0.72, 0.62),
+        new THREE.BoxGeometry(0.62, this.height + 0.14, 0.62),
         new THREE.MeshStandardMaterial({
           color: 0xaee9ff, transparent: true, opacity: 0.45, roughness: 0.05, metalness: 0.1,
           emissive: 0x3aa6d8, emissiveIntensity: 0.25,
         })
       );
-      this.ice.position.y = 0.36;
+      this.ice.position.y = (this.height + 0.14) / 2;
       this.group.add(this.ice);
     }
     if (this.ice) this.ice.visible = on;

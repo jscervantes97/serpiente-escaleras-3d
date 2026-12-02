@@ -1,6 +1,6 @@
 // Cliente en línea: conexión WebSocket, lobby, salas y partida sincronizada.
 import { $, esc } from './utils.js';
-import { PLAYER_COLORS, DUEL_MODES, maxDiceFor } from './config.js';
+import { PLAYER_COLORS, DUEL_MODES, maxDiceFor, PIECES, pieceBadge } from './config.js';
 import { sfx } from './audio.js';
 
 export class OnlineClient {
@@ -432,18 +432,32 @@ export class OnlineClient {
 
     const rows = r.members.map(m => `
       <div class="member">
-        <span class="dot" style="background:${PLAYER_COLORS[m.color].css}"></span>
+        ${pieceBadge(m.color, m.piece)}
         <span class="n">${esc(m.name)}${m.id === this.myId ? ' <small>(tú)</small>' : ''}</span>
         ${m.id === r.hostId ? '<span class="tag">👑 Anfitrión</span>' : ''}
       </div>`);
     for (let i = 0; i < st.cpus; i++) {
       rows.push(`
       <div class="member cpu">
-        <span class="dot" style="background:${PLAYER_COLORS[r.members.length + i].css}"></span>
+        ${pieceBadge(r.cpuColors?.[i] ?? 0, 'pawn')}
         <span class="n">CPU ${i + 1}</span><span class="tag">🤖</span>
       </div>`);
     }
     $('#room-members').innerHTML = rows.join('');
+
+    // tu ficha: color (los de otros jugadores aparecen ocupados) y tipo de pieza
+    const me = r.members.find(m => m.id === this.myId);
+    if (me) {
+      const takenBy = new Map(r.members.filter(m => m !== me).map(m => [m.color, m.name]));
+      $('#my-colors').innerHTML = PLAYER_COLORS.map((c, i) => `
+        <button class="cswatch ${i === me.color ? 'active' : ''}" data-c="${i}" style="background:${c.css}"
+          ${takenBy.has(i) || r.status !== 'waiting' ? 'disabled' : ''}
+          title="${c.name}${takenBy.has(i) ? ` (lo tiene ${esc(takenBy.get(i))})` : ''}">${takenBy.has(i) ? '✕' : ''}</button>`).join('');
+      $('#my-piece').innerHTML = Object.entries(PIECES).map(([k, pc]) => `
+        <button data-k="${k}" class="${k === me.piece ? 'active' : ''}" title="${pc.name}" ${r.status !== 'waiting' ? 'disabled' : ''}>
+          <span class="g">${pc.glyph}</span><small>${pc.name}</small></button>`).join('');
+      $('#my-preview').innerHTML = pieceBadge(me.color, me.piece, 'big');
+    }
 
     // ajustes
     document.querySelectorAll('#r-size button').forEach(b => {
@@ -527,6 +541,14 @@ export class OnlineClient {
     $('#r-dice').addEventListener('click', e => { const d = e.target.dataset.d; if (d) this.sendSettings({ dice: +d }); });
     $('#r-cpu-minus').addEventListener('click', () => this.sendSettings({ cpus: this.room.settings.cpus - 1 }));
     $('#r-cpu-plus').addEventListener('click', () => this.sendSettings({ cpus: this.room.settings.cpus + 1 }));
+    $('#my-colors').addEventListener('click', e => {
+      const b = e.target.closest('[data-c]');
+      if (b && !b.disabled) this.send({ t: 'prefs', color: +b.dataset.c });
+    });
+    $('#my-piece').addEventListener('click', e => {
+      const b = e.target.closest('[data-k]');
+      if (b && !b.disabled) this.send({ t: 'prefs', piece: b.dataset.k });
+    });
     $('#r-bounce').addEventListener('change', e => this.sendSettings({ bounce: e.target.checked }));
     $('#r-six').addEventListener('change', e => this.sendSettings({ sixExtra: e.target.checked }));
     $('#r-duel').addEventListener('change', e => this.sendSettings({ duels: e.target.checked }));

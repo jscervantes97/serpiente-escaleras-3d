@@ -50,7 +50,7 @@ export class Presenter {
     this.dice.setCount(options.dice || 1);
     this.players = players.map((p, i) => ({
       ...p, index: i, color: PLAYER_COLORS[p.color], pos: 0, frozen: 0,
-      pawn: new Pawn(this.scene, PLAYER_COLORS[p.color].hex),
+      pawn: new Pawn(this.scene, PLAYER_COLORS[p.color].hex, p.piece),
     }));
     this.layoutCell(0, true);
     this.ui.clearLog();
@@ -127,8 +127,8 @@ export class Presenter {
     }));
   }
 
-  name(i) { return esc(this.players[i].name); }
-  dot(i) { return `<span style="color:${this.players[i].color.css}">●</span>`; }
+  name(i) { return esc(this.players[i]?.name ?? ''); }
+  dot(i) { return `<span style="color:${this.players[i]?.color.css ?? '#999'}">●</span>`; }
 
   async handle(e, next) {
     const p = e.p != null ? this.players[e.p] : null;

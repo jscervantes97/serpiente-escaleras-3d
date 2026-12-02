@@ -12,6 +12,7 @@ import { settings, tween, ease, $, esc } from './utils.js';
 import {
   PLAYER_COLORS, BOARD_SIZES, DUEL_MODES, generateLayout, maxDiceFor,
   REACTION_EMOJIS, REACTION_PHRASES, REACTION_MAX,
+  MAX_PLAYERS, PIECES, pieceBadge, validPiece, validColor, freeColor,
 } from './config.js';
 
 /* =========================================================
@@ -154,13 +155,24 @@ let local = null;
 function stopLocal() { if (local) { local.stop(); local = null; } }
 
 const saved = (() => { try { return JSON.parse(localStorage.getItem('sye3d') || 'null'); } catch { return null; } })();
-let playerCount = Math.min(saved?.count || 2, PLAYER_COLORS.length);
+let playerCount = Math.min(saved?.count || 2, MAX_PLAYERS);
 let boardSize = BOARD_SIZES.includes(saved?.size) ? saved.size : 100;
 let diceCount = Math.min(saved?.dice || 1, maxDiceFor(boardSize));
-const playerDraft = PLAYER_COLORS.map((c, i) => ({
+const playerDraft = Array.from({ length: MAX_PLAYERS }, (_, i) => ({
   name: saved?.players?.[i]?.name || `Jugador ${i + 1}`,
   cpu: saved?.players?.[i]?.cpu ?? i > 0,
+  color: validColor(saved?.players?.[i]?.color) ?? i,
+  piece: validPiece(saved?.players?.[i]?.piece),
 }));
+
+/** Que los jugadores activos no repitan color. */
+function normalizeColors() {
+  const taken = new Set();
+  playerDraft.slice(0, playerCount).forEach(p => {
+    if (taken.has(p.color)) p.color = freeColor(taken);
+    taken.add(p.color);
+  });
+}
 if (saved) {
   $('#opt-bounce').checked = saved.bounce ?? true;
   $('#opt-six').checked = saved.six ?? true;
@@ -169,24 +181,64 @@ if (saved) {
 }
 
 function renderSetupRows() {
+  normalizeColors();
   document.querySelectorAll('#player-count button').forEach(b =>
     b.classList.toggle('active', +b.dataset.n === playerCount));
   document.querySelectorAll('#board-size button').forEach(b =>
     b.classList.toggle('active', +b.dataset.t === boardSize));
+  const pieceOptions = sel => Object.entries(PIECES)
+    .map(([k, pc]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${pc.glyph} ${pc.name}</option>`).join('');
   $('#player-rows').innerHTML = playerDraft.slice(0, playerCount).map((p, i) => `
     <div class="player-row">
-      <span class="dot" style="background:${PLAYER_COLORS[i].css}"></span>
+      <button type="button" class="swatch-btn" data-i="${i}" aria-label="Color del jugador ${i + 1}">${pieceBadge(p.color, p.piece, 'big')}</button>
       <input data-i="${i}" maxlength="14" value="${esc(p.name)}" aria-label="Nombre del jugador ${i + 1}" />
-      <select data-i="${i}" aria-label="Tipo de jugador ${i + 1}">
+      <select class="piece-sel" data-i="${i}" aria-label="Ficha del jugador ${i + 1}">${pieceOptions(p.piece)}</select>
+      <select class="type-sel" data-i="${i}" aria-label="Tipo de jugador ${i + 1}">
         <option value="human" ${!p.cpu ? 'selected' : ''}>Humano</option>
         <option value="cpu" ${p.cpu ? 'selected' : ''}>CPU</option>
       </select>
     </div>`).join('');
   $('#player-rows').querySelectorAll('input').forEach(inp =>
     inp.addEventListener('input', e => { playerDraft[+e.target.dataset.i].name = e.target.value; }));
-  $('#player-rows').querySelectorAll('select').forEach(sel =>
+  $('#player-rows').querySelectorAll('.type-sel').forEach(sel =>
     sel.addEventListener('change', e => { playerDraft[+e.target.dataset.i].cpu = e.target.value === 'cpu'; }));
+  $('#player-rows').querySelectorAll('.piece-sel').forEach(sel =>
+    sel.addEventListener('change', e => { playerDraft[+e.target.dataset.i].piece = e.target.value; renderSetupRows(); }));
+  $('#player-rows').querySelectorAll('.swatch-btn').forEach(b =>
+    b.addEventListener('click', e => { e.stopPropagation(); openColorPop(+b.dataset.i, b); }));
 }
+
+/* ---------- Paleta de colores (partida local) ---------- */
+const colorPop = $('#color-pop');
+function openColorPop(i, anchor) {
+  const owner = new Map(playerDraft.slice(0, playerCount).map((p, j) => [p.color, j]));
+  colorPop.innerHTML = PLAYER_COLORS.map((c, k) => {
+    const j = owner.get(k);
+    const mark = j != null && j !== i ? esc((playerDraft[j].name.trim() || `J${j + 1}`).slice(0, 1).toUpperCase()) : '';
+    return `<button type="button" class="cswatch ${k === playerDraft[i].color ? 'active' : ''}" data-c="${k}"
+      style="background:${c.css}" title="${c.name}${mark ? ` (se intercambia con ${esc(playerDraft[j].name)})` : ''}">${mark}</button>`;
+  }).join('');
+  colorPop.dataset.i = i;
+  colorPop.classList.remove('hidden');
+  const r = anchor.getBoundingClientRect();
+  const w = colorPop.offsetWidth, h = colorPop.offsetHeight;
+  colorPop.style.left = `${Math.min(Math.max(8, r.left), window.innerWidth - w - 8)}px`;
+  colorPop.style.top = `${r.bottom + h + 8 < window.innerHeight ? r.bottom + 6 : r.top - h - 6}px`;
+}
+colorPop.addEventListener('click', e => {
+  e.stopPropagation();
+  const b = e.target.closest('[data-c]');
+  if (!b) return;
+  const i = +colorPop.dataset.i, c = +b.dataset.c;
+  // si otro jugador ya tenía ese color, se intercambian
+  const other = playerDraft.slice(0, playerCount).findIndex((p, j) => j !== i && p.color === c);
+  if (other >= 0) playerDraft[other].color = playerDraft[i].color;
+  playerDraft[i].color = c;
+  colorPop.classList.add('hidden');
+  renderSetupRows();
+});
+document.addEventListener('click', () => colorPop.classList.add('hidden'));
+$('#setup .card').addEventListener('scroll', () => colorPop.classList.add('hidden'));
 
 function renderDuelMode() {
   const v = $('#opt-duel-mode').value;
@@ -245,7 +297,7 @@ let lastLocal = null;
 function startLocal() {
   sfx.unlock();
   const configs = playerDraft.slice(0, playerCount).map((p, i) => ({
-    name: p.name.trim() || `Jugador ${i + 1}`, cpu: p.cpu, color: i,
+    name: p.name.trim() || `Jugador ${i + 1}`, cpu: p.cpu, color: p.color, piece: p.piece,
   }));
   const options = {
     bounce: $('#opt-bounce').checked,
@@ -395,7 +447,7 @@ function showReaction(p, text) {
   // posición: sobre la ficha (proyectada a la pantalla) o, si no se ve, abajo al centro
   let x = window.innerWidth / 2, y = window.innerHeight * 0.62;
   if (pl) {
-    const v = pl.pawn.position.clone().add(new THREE.Vector3(0, 0.9, 0)).project(camera);
+    const v = pl.pawn.position.clone().add(new THREE.Vector3(0, pl.pawn.height + 0.35, 0)).project(camera);
     if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) {
       x = (v.x + 1) / 2 * window.innerWidth;
       y = (1 - v.y) / 2 * window.innerHeight;

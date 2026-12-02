@@ -9,11 +9,13 @@
 // también puede volver a su partida aunque cierre la pestaña. Al terminar una partida, cada
 // jugador humano suma a sus puntos el número de la casilla donde quedó.
 import crypto from 'node:crypto';
-import { generateLayout, maxDiceFor, BOARD_SIZES, PLAYER_COLORS, DUEL_MODES } from '../public/js/config.js';
+import {
+  generateLayout, maxDiceFor, BOARD_SIZES, DUEL_MODES, MAX_PLAYERS,
+  PIECE_KEYS, validPiece, validColor, freeColor,
+} from '../public/js/config.js';
 import { Engine } from '../public/js/engine.js';
 import { publicProfile } from './profiles.js';
 
-const MAX_PLAYERS = PLAYER_COLORS.length;                       // 8
 const CPU_DELAY = Number(process.env.CPU_DELAY_MS) || 700;      // ms antes de que tire la CPU
 const ACK_TIMEOUT = 20000;                                      // ms máximo esperando animaciones
 const AFK_TIMEOUT = Number(process.env.AFK_MS) || 45000;        // inactividad → modo automático
@@ -215,6 +217,10 @@ class Room {
   /* ---------- miembros ---------- */
   join(client) {
     client.room = this;
+    // color y ficha: los de su perfil si el color está libre; si no, el primer color libre
+    const taken = new Set(this.members.map(m => m.color));
+    client.color = freeColor(taken, validColor(client.profile?.color));
+    client.piece = validPiece(client.profile?.piece);
     this.members.push(client);
     this.broadcastState();
     this.lobby.broadcastOnline();
@@ -283,6 +289,8 @@ class Room {
     }
     seat.away = false;
     seat.left = false;
+    client.color = this.players[i].color;   // conserva su color y ficha de esta partida
+    client.piece = this.players[i].piece;
     client.room = this;
     this.members.push(client);
     if (!this.host || !this.members.includes(this.host)) this.host = client;
@@ -319,6 +327,9 @@ class Room {
   handle(client, msg) {
     const isHost = client === this.host;
     switch (msg.t) {
+      case 'prefs':
+        if (this.status === 'waiting') this.setPrefs(client, msg);
+        break;
       case 'settings':
         if (isHost && this.status === 'waiting') this.applySettings(msg.settings || {});
         break;
@@ -365,6 +376,30 @@ class Room {
     this.lobby.broadcastLobby();
   }
 
+  /** Un jugador elige su color y/o su ficha (en la sala, antes de empezar). */
+  setPrefs(client, msg) {
+    const color = validColor(msg.color);
+    if (color != null && color !== client.color) {
+      if (this.members.some(m => m !== client && m.color === color)) {
+        return this.lobby.send(client, { t: 'error', msg: 'Ese color ya lo tiene otro jugador.' });
+      }
+      client.color = color;
+    }
+    if (typeof msg.piece === 'string') client.piece = validPiece(msg.piece);
+    if (client.profile) this.lobby.profiles.setPrefs(client.profile, { color: client.color, piece: client.piece });
+    this.broadcastState();
+  }
+
+  /** Colores para las CPU: los primeros que no usen los jugadores. */
+  cpuColors() {
+    const taken = new Set(this.members.map(m => m.color));
+    return Array.from({ length: this.settings.cpus }, () => {
+      const c = freeColor(taken);
+      taken.add(c);
+      return c;
+    });
+  }
+
   publicState() {
     return {
       t: 'room',
@@ -372,7 +407,8 @@ class Room {
       hostId: this.host?.pub,
       status: this.status,
       settings: this.settings,
-      members: this.members.map((m, i) => ({ id: m.pub, name: m.name, color: i })),
+      members: this.members.map(m => ({ id: m.pub, name: m.name, color: m.color, piece: m.piece })),
+      cpuColors: this.cpuColors(),
       max: MAX_PLAYERS,
     };
   }
@@ -395,7 +431,13 @@ class Room {
       ...this.members.map(m => ({ pid: m.pid, pub: m.pub, profileId: m.profile?.id ?? null, name: m.name, human: true, away: false, left: false })),
       ...Array.from({ length: st.cpus }, (_, i) => ({ pid: null, pub: null, name: `CPU ${i + 1}`, human: false, away: false, left: false })),
     ];
-    this.players = this.seats.map((s, i) => ({ id: s.pub, name: s.name, color: i, cpu: !s.human }));
+    const cpuColors = this.cpuColors();
+    this.players = this.seats.map((s, i) => {
+      const m = this.members[i];
+      return s.human
+        ? { id: s.pub, name: s.name, color: m.color, piece: m.piece, cpu: false }
+        : { id: null, name: s.name, color: cpuColors[i - this.members.length], piece: PIECE_KEYS[crypto.randomInt(PIECE_KEYS.length)], cpu: true };
+    });
     this.layout = generateLayout(st.size);
     this.options = { bounce: st.bounce, sixExtra: st.sixExtra, duels: st.duels, duelMode: st.duelMode, dice: st.dice };
     this.engine = new Engine({ layout: this.layout, players: this.players, options: this.options });

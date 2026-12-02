@@ -551,6 +551,54 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
 #win-points .wp .n { flex: 1; font-weight: 600; }
 #win-points .wp .e { color: #1f9d5b; font-weight: 700; }
 #win-points .wp .t { color: var(--muted); font-size: .9rem; min-width: 70px; text-align: right; }
+
+/* ---------- Color y ficha de cada jugador ---------- */
+.pbadge {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 20px; height: 20px; border-radius: 50%; font-size: 13px; line-height: 1;
+  box-shadow: inset 0 -2px 0 rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.08);
+  font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', sans-serif;
+}
+.pbadge.big { width: 34px; height: 34px; font-size: 21px; }
+.section-label .pbadge { vertical-align: middle; margin-left: 6px; }
+
+.swatch-btn { border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; flex: none; }
+.swatch-btn:focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
+
+.player-row .piece-sel { max-width: 118px; }
+.player-row .type-sel { max-width: 100px; }
+
+.color-pop {
+  position: fixed; z-index: 40; display: grid; grid-template-columns: repeat(6, 34px); gap: 6px;
+  padding: 10px; background: #fff; border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.3);
+}
+.cswatch {
+  width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer; padding: 0;
+  font: inherit; font-weight: 700; font-size: .8rem; color: rgba(0,0,0,.55);
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.1); transition: transform .1s;
+}
+.cswatch:hover:not(:disabled) { transform: scale(1.1); }
+.cswatch.active { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--ink); }
+.cswatch:disabled { opacity: .35; cursor: not-allowed; }
+
+.color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 8px; justify-items: center; }
+.piece-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-top: 10px; background: #eef0f8; border-radius: 12px; padding: 4px; }
+.piece-grid button {
+  border: 0; background: transparent; border-radius: 9px; padding: 6px 0; cursor: pointer; color: var(--muted);
+  font: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.piece-grid button .g { font-size: 1.45rem; line-height: 1; font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', sans-serif; }
+.piece-grid button small { font-size: .7rem; font-weight: 600; }
+.piece-grid button.active { background: #fff; color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+.piece-grid button:disabled { cursor: default; opacity: .6; }
+
+@media (max-width: 480px) {
+  .player-row { flex-wrap: wrap; }
+  .player-row input { flex: 1 1 calc(100% - 50px); }
+  .player-row .piece-sel, .player-row .type-sel { flex: 1 1 0; max-width: none; margin-left: 42px; }
+  .player-row .type-sel { margin-left: 0; }
+  .piece-grid button small { display: none; }
+}
 </style>
   <script type="importmap">
     {
@@ -692,6 +740,10 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
 
       <label class="section-label">Jugadores · <span id="room-count"></span></label>
       <div id="room-members"></div>
+
+      <label class="section-label">Tu ficha <span id="my-preview"></span></label>
+      <div id="my-colors" class="color-grid"></div>
+      <div id="my-piece" class="piece-grid"></div>
 
       <div id="room-settings">
         <div class="cpu-row">
@@ -850,6 +902,8 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   <div id="net-banner" class="banner hidden"></div>
   <button id="auto-banner" class="banner auto hidden"></button>
 
+  <div id="color-pop" class="color-pop hidden"></div>
+
   <div id="toast"></div>
   <div id="tooltip"></div>
 
@@ -893,9 +947,46 @@ const PLAYER_COLORS = [
   { name: 'Naranja',  hex: 0xff7a1a, css: '#ff7a1a' },
   { name: 'Rosa',     hex: 0xff5fa2, css: '#ff5fa2' },
   { name: 'Cian',     hex: 0x00c2d1, css: '#00c2d1' },
+  { name: 'Blanco',   hex: 0xf2efe6, css: '#f2efe6' },
+  { name: 'Negro',    hex: 0x2b2b35, css: '#2b2b35' },
+  { name: 'Café',     hex: 0x8d5a3b, css: '#8d5a3b' },
+  { name: 'Lima',     hex: 0xa7d129, css: '#a7d129' },
 ];
 
-const MAX_PLAYERS = PLAYER_COLORS.length; // 8
+const MAX_PLAYERS = 8;
+
+// Tipos de ficha que puede elegir cada jugador (las figuras 3D están en pawn.js)
+const PIECES = {
+  pawn:   { name: 'Ficha',   glyph: '♟' },
+  rook:   { name: 'Torre',   glyph: '♜' },
+  knight: { name: 'Caballo', glyph: '♞' },
+  bishop: { name: 'Alfil',   glyph: '♝' },
+  queen:  { name: 'Reina',   glyph: '♛' },
+  king:   { name: 'Rey',     glyph: '♚' },
+};
+const PIECE_KEYS = Object.keys(PIECES);
+const validPiece = k => (PIECE_KEYS.includes(k) ? k : 'pawn');
+const validColor = c => (Number.isInteger(c) && c >= 0 && c < PLAYER_COLORS.length ? c : null);
+
+const luminance = hex => 0.2126 * ((hex >> 16) & 255) / 255 + 0.7152 * ((hex >> 8) & 255) / 255 + 0.0722 * (hex & 255) / 255;
+
+/**
+ * Insignia HTML: la figura de la ficha sobre un círculo del color del jugador.
+ * color: índice de PLAYER_COLORS o el objeto de color.
+ */
+function pieceBadge(color, piece, cls = '') {
+  const c = typeof color === 'number' ? (PLAYER_COLORS[color] || PLAYER_COLORS[0]) : color;
+  const fg = luminance(c.hex) > 0.62 ? '#1f2340' : '#ffffff';
+  const p = PIECES[validPiece(piece)];
+  return `<span class="pbadge ${cls}" style="background:${c.css};color:${fg}" title="${c.name} · ${p.name}">${p.glyph}</span>`;
+}
+
+/** Primer color libre (que no esté en `taken`), empezando por `preferred` si se puede. */
+function freeColor(taken, preferred = null) {
+  if (preferred != null && !taken.has(preferred)) return preferred;
+  for (let i = 0; i < PLAYER_COLORS.length; i++) if (!taken.has(i)) return i;
+  return 0;
+}
 
 const SNAKE_COLORS = [
   [0x3fa34d, 0xc9e265], // verde
@@ -975,39 +1066,44 @@ function generateLayout(total) {
     used.add(h).add(t);
   }
 
-  // ---- tuberías ----
-  const nPipes = 5 * per100 + 1;     // 6, 11, 16 (+1 = la de la zona final)
-  tries = 0;
-  while (pipes.length < nPipes && tries++ < 8000) {
-    const c = rnd(4, total - 5);
-    if (used.has(c) || pipes.some(p => Math.abs(p - c) < 3)) continue;
-    pipes.push(c);
-    used.add(c);
-  }
-  pipes.sort((a, b) => a - b);
+  /**
+   * Reparte `count` casillas de un tipo en bloques de 50 (mitad y mitad en el de 100),
+   * para que no se amontonen en una sola parte del tablero.
+   */
+  const spread = (list, count, lo, hi) => {
+    const blocks = [];
+    for (let start = 1; start <= total; start += 50) {
+      const a = Math.max(lo, start), b = Math.min(hi, start + 49);
+      if (a <= b) blocks.push([a, b]);
+    }
+    const quota = blocks.map(() => Math.floor(count / blocks.length));
+    shuffle(blocks.map((_, i) => i)).slice(0, count % blocks.length).forEach(i => quota[i]++);
+    const place = (a, b, n) => {
+      let placed = 0, tries = 0;
+      while (placed < n && tries++ < 3000) {
+        const c = rnd(a, b);
+        if (used.has(c) || list.some(x => Math.abs(x - c) < 3)) continue;
+        list.push(c);
+        used.add(c);
+        placed++;
+      }
+      return n - placed;   // las que no cupieron
+    };
+    let missing = 0;
+    blocks.forEach(([a, b], i) => { missing += place(a, b, quota[i]); });
+    if (missing) place(lo, hi, missing);   // si un bloque se llenó, van a donde quepan
+    list.sort((x, y) => x - y);
+  };
 
-  // ---- casillas misteriosas ----
-  const nMystery = 5 * per100;
-  tries = 0;
-  while (mystery.length < nMystery && tries++ < 8000) {
-    const c = rnd(5, total - 6);
-    if (used.has(c) || mystery.some(m => Math.abs(m - c) < 3)) continue;
-    mystery.push(c);
-    used.add(c);
-  }
-  mystery.sort((a, b) => a - b);
+  // ---- tuberías: 10 por cada 100 (+1 de la zona final) ----
+  spread(pipes, 10 * per100, 4, total - 5);
+
+  // ---- casillas misteriosas ❓ ----
+  spread(mystery, 5 * per100, 5, total - 6);
 
   // ---- casillas de ranita 🐸 ----
   const frogs = [];
-  const nFrogs = 5 * per100;
-  tries = 0;
-  while (frogs.length < nFrogs && tries++ < 8000) {
-    const c = rnd(5, total - 6);
-    if (used.has(c) || frogs.some(f => Math.abs(f - c) < 3)) continue;
-    frogs.push(c);
-    used.add(c);
-  }
-  frogs.sort((a, b) => a - b);
+  spread(frogs, 5 * per100, 5, total - 6);
 
   // ---- casillas de cuchara 🥄 (catapulta) ----
   const spoons = [];
@@ -2609,24 +2705,116 @@ class Dice {
 
 
 
-const PROFILE = [
-  [0, 0], [0.24, 0], [0.25, 0.035], [0.22, 0.07], [0.14, 0.11], [0.1, 0.16],
-  [0.085, 0.3], [0.13, 0.33], [0.13, 0.36], [0.07, 0.38], [0, 0.38],
-].map(([x, y]) => new THREE.Vector2(x, y));
+/* =========================================================
+   Figuras: ficha clásica y piezas de ajedrez.
+   Todas tienen la misma base (radio 0.24) para caber en casillas y tuberías.
+   ========================================================= */
+const lathe = pts => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 32);
+const BASE = [[0, 0], [0.24, 0], [0.25, 0.035], [0.22, 0.07]];
 
-const pawnGeo = new THREE.LatheGeometry(PROFILE, 32);
-const headGeo = new THREE.SphereGeometry(0.115, 24, 16);
+const geoCache = new Map();
+const cached = (key, make) => {
+  if (!geoCache.has(key)) geoCache.set(key, make());
+  return geoCache.get(key);
+};
+
+/** Silueta de cabeza de caballo (mirando a la derecha), se extruye para darle volumen. */
+function horseHeadGeometry() {
+  const s = new THREE.Shape();
+  const pts = [
+    [-0.13, 0.14], [0.13, 0.14], [0.1, 0.26], [0.19, 0.35], [0.22, 0.43], [0.16, 0.48],
+    [0.06, 0.55], [0.03, 0.63], [-0.02, 0.58], [-0.06, 0.64], [-0.1, 0.55], [-0.15, 0.42], [-0.16, 0.28],
+  ];
+  s.moveTo(...pts[0]);
+  pts.slice(1).forEach(p => s.lineTo(...p));
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, {
+    depth: 0.13, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 2, curveSegments: 4,
+  });
+  g.translate(0, 0, -0.065);
+  g.rotateY(-Math.PI / 2);   // que mire hacia la cámara (+z)
+  return g;
+}
+
+/** Devuelve { meshes, height } para el tipo de ficha. */
+function buildPiece(kind, mat) {
+  const parts = [];
+  const add = (geo, x = 0, y = 0, z = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    parts.push(m);
+    return m;
+  };
+  let height;
+  switch (kind) {
+    case 'rook': {
+      add(cached('rook', () => lathe([...BASE, [0.16, 0.1], [0.13, 0.14], [0.12, 0.36], [0.15, 0.4], [0.17, 0.42], [0.17, 0.52], [0, 0.52]])));
+      const merlon = cached('merlon', () => new THREE.BoxGeometry(0.075, 0.07, 0.075));
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        add(merlon, Math.cos(a) * 0.125, 0.555, Math.sin(a) * 0.125);
+      }
+      height = 0.6;
+      break;
+    }
+    case 'knight': {
+      add(cached('knightBase', () => lathe([...BASE, [0.18, 0.1], [0.16, 0.15], [0, 0.15]])));
+      add(cached('horse', horseHeadGeometry));
+      const eye = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.2 });
+      const eyeGeo = cached('eye', () => new THREE.SphereGeometry(0.022, 10, 8));
+      [-1, 1].forEach(s => {
+        const e = new THREE.Mesh(eyeGeo, eye);
+        e.position.set(s * 0.085, 0.49, 0.08);
+        parts.push(e);
+      });
+      height = 0.66;
+      break;
+    }
+    case 'bishop':
+      add(cached('bishop', () => lathe([...BASE, [0.15, 0.1], [0.1, 0.16], [0.075, 0.34], [0.12, 0.37], [0.12, 0.39],
+        [0.07, 0.4], [0.1, 0.46], [0.11, 0.52], [0.09, 0.58], [0.05, 0.62], [0, 0.64]])));
+      add(cached('ball35', () => new THREE.SphereGeometry(0.035, 12, 10)), 0, 0.67, 0);
+      height = 0.71;
+      break;
+    case 'queen': {
+      add(cached('queen', () => lathe([...BASE, [0.15, 0.1], [0.1, 0.16], [0.075, 0.38], [0.13, 0.42], [0.13, 0.44],
+        [0.08, 0.46], [0.11, 0.56], [0.14, 0.6], [0.06, 0.6], [0, 0.62]])));
+      const bead = cached('bead', () => new THREE.SphereGeometry(0.03, 10, 8));
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        add(bead, Math.cos(a) * 0.125, 0.625, Math.sin(a) * 0.125);
+      }
+      add(cached('ball50', () => new THREE.SphereGeometry(0.05, 14, 10)), 0, 0.66, 0);
+      height = 0.71;
+      break;
+    }
+    case 'king': {
+      add(cached('king', () => lathe([...BASE, [0.15, 0.1], [0.1, 0.16], [0.08, 0.4], [0.13, 0.44], [0.13, 0.46],
+        [0.085, 0.48], [0.11, 0.58], [0.14, 0.62], [0.1, 0.65], [0, 0.67]])));
+      add(cached('crossV', () => new THREE.BoxGeometry(0.045, 0.16, 0.045)), 0, 0.75, 0);
+      add(cached('crossH', () => new THREE.BoxGeometry(0.13, 0.045, 0.045)), 0, 0.77, 0);
+      height = 0.83;
+      break;
+    }
+    default: // ficha clásica (peón)
+      add(cached('pawn', () => lathe([...BASE, [0.14, 0.11], [0.1, 0.16], [0.085, 0.3], [0.13, 0.33], [0.13, 0.36], [0.07, 0.38], [0, 0.38]])));
+      add(cached('pawnHead', () => new THREE.SphereGeometry(0.115, 24, 16)), 0, 0.47, 0);
+      height = 0.58;
+  }
+  parts.forEach(m => { m.castShadow = true; });
+  return { parts, height };
+}
 
 class Pawn {
-  constructor(scene, color) {
+  /** piece: 'pawn' | 'rook' | 'knight' | 'bishop' | 'queen' | 'king' */
+  constructor(scene, color, piece = 'pawn') {
     this.group = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.15 });
-    const body = new THREE.Mesh(pawnGeo, mat);
-    const head = new THREE.Mesh(headGeo, mat);
-    head.position.y = 0.47;
-    body.castShadow = head.castShadow = true;
+    const { parts, height } = buildPiece(piece, mat);
+    this.piece = piece;
+    this.height = height;
     this.inner = new THREE.Group();   // para squash & stretch
-    this.inner.add(body, head);
+    this.inner.add(...parts);
     this.group.add(this.inner);
     this.group.scale.setScalar(0.95);
     scene.add(this.group);
@@ -2745,13 +2933,13 @@ class Pawn {
   setFrozen(on) {
     if (on && !this.ice) {
       this.ice = new THREE.Mesh(
-        new THREE.BoxGeometry(0.62, 0.72, 0.62),
+        new THREE.BoxGeometry(0.62, this.height + 0.14, 0.62),
         new THREE.MeshStandardMaterial({
           color: 0xaee9ff, transparent: true, opacity: 0.45, roughness: 0.05, metalness: 0.1,
           emissive: 0x3aa6d8, emissiveIntensity: 0.25,
         })
       );
-      this.ice.position.y = 0.36;
+      this.ice.position.y = (this.height + 0.14) / 2;
       this.group.add(this.ice);
     }
     if (this.ice) this.ice.visible = on;
@@ -2858,7 +3046,7 @@ function createUI({ onTurnColor }) {
         return `
         <div class="pl ${p.index === current ? 'current' : ''}">
           <span class="medal">${medal}</span>
-          <span class="dot" style="background:${p.color.css}"></span>
+          ${pieceBadge(p.color, p.piece)}
           <div class="info">
             <div class="top">
               <span class="name">${esc(p.name)}</span>
@@ -2906,7 +3094,7 @@ function createUI({ onTurnColor }) {
       $('#win-rank').innerHTML = ranked.map((pl, i) => `
         <div class="wr">
           <span class="m">${['🥇', '🥈', '🥉'][i] || `${i + 1}°`}</span>
-          <span class="dot" style="background:${pl.color.css}"></span>
+          ${pieceBadge(pl.color, pl.piece)}
           <span class="n">${esc(pl.name)}</span>
           <span class="p">${pl.pos === 0 ? 'Salida' : `${pl.pos}/${total}`}</span>
         </div>`).join('');
@@ -3056,7 +3244,7 @@ function createUI({ onTurnColor }) {
         list.innerHTML = players.map(p => `
           <div class="draw-row" data-p="${p.index}">
             <span class="ord"></span>
-            <span class="dot" style="background:${p.color.css}"></span>
+            ${pieceBadge(p.color, p.piece)}
             <span class="n">${esc(p.name)}</span>
             <span class="h" title="Tiros anteriores"></span>
             <span class="v">–</span>
@@ -3213,7 +3401,7 @@ class Presenter {
     this.dice.setCount(options.dice || 1);
     this.players = players.map((p, i) => ({
       ...p, index: i, color: PLAYER_COLORS[p.color], pos: 0, frozen: 0,
-      pawn: new Pawn(this.scene, PLAYER_COLORS[p.color].hex),
+      pawn: new Pawn(this.scene, PLAYER_COLORS[p.color].hex, p.piece),
     }));
     this.layoutCell(0, true);
     this.ui.clearLog();
@@ -3290,8 +3478,8 @@ class Presenter {
     }));
   }
 
-  name(i) { return esc(this.players[i].name); }
-  dot(i) { return `<span style="color:${this.players[i].color.css}">●</span>`; }
+  name(i) { return esc(this.players[i]?.name ?? ''); }
+  dot(i) { return `<span style="color:${this.players[i]?.color.css ?? '#999'}">●</span>`; }
 
   async handle(e, next) {
     const p = e.p != null ? this.players[e.p] : null;
@@ -4141,18 +4329,32 @@ class OnlineClient {
 
     const rows = r.members.map(m => `
       <div class="member">
-        <span class="dot" style="background:${PLAYER_COLORS[m.color].css}"></span>
+        ${pieceBadge(m.color, m.piece)}
         <span class="n">${esc(m.name)}${m.id === this.myId ? ' <small>(tú)</small>' : ''}</span>
         ${m.id === r.hostId ? '<span class="tag">👑 Anfitrión</span>' : ''}
       </div>`);
     for (let i = 0; i < st.cpus; i++) {
       rows.push(`
       <div class="member cpu">
-        <span class="dot" style="background:${PLAYER_COLORS[r.members.length + i].css}"></span>
+        ${pieceBadge(r.cpuColors?.[i] ?? 0, 'pawn')}
         <span class="n">CPU ${i + 1}</span><span class="tag">🤖</span>
       </div>`);
     }
     $('#room-members').innerHTML = rows.join('');
+
+    // tu ficha: color (los de otros jugadores aparecen ocupados) y tipo de pieza
+    const me = r.members.find(m => m.id === this.myId);
+    if (me) {
+      const takenBy = new Map(r.members.filter(m => m !== me).map(m => [m.color, m.name]));
+      $('#my-colors').innerHTML = PLAYER_COLORS.map((c, i) => `
+        <button class="cswatch ${i === me.color ? 'active' : ''}" data-c="${i}" style="background:${c.css}"
+          ${takenBy.has(i) || r.status !== 'waiting' ? 'disabled' : ''}
+          title="${c.name}${takenBy.has(i) ? ` (lo tiene ${esc(takenBy.get(i))})` : ''}">${takenBy.has(i) ? '✕' : ''}</button>`).join('');
+      $('#my-piece').innerHTML = Object.entries(PIECES).map(([k, pc]) => `
+        <button data-k="${k}" class="${k === me.piece ? 'active' : ''}" title="${pc.name}" ${r.status !== 'waiting' ? 'disabled' : ''}>
+          <span class="g">${pc.glyph}</span><small>${pc.name}</small></button>`).join('');
+      $('#my-preview').innerHTML = pieceBadge(me.color, me.piece, 'big');
+    }
 
     // ajustes
     document.querySelectorAll('#r-size button').forEach(b => {
@@ -4236,6 +4438,14 @@ class OnlineClient {
     $('#r-dice').addEventListener('click', e => { const d = e.target.dataset.d; if (d) this.sendSettings({ dice: +d }); });
     $('#r-cpu-minus').addEventListener('click', () => this.sendSettings({ cpus: this.room.settings.cpus - 1 }));
     $('#r-cpu-plus').addEventListener('click', () => this.sendSettings({ cpus: this.room.settings.cpus + 1 }));
+    $('#my-colors').addEventListener('click', e => {
+      const b = e.target.closest('[data-c]');
+      if (b && !b.disabled) this.send({ t: 'prefs', color: +b.dataset.c });
+    });
+    $('#my-piece').addEventListener('click', e => {
+      const b = e.target.closest('[data-k]');
+      if (b && !b.disabled) this.send({ t: 'prefs', piece: b.dataset.k });
+    });
     $('#r-bounce').addEventListener('change', e => this.sendSettings({ bounce: e.target.checked }));
     $('#r-six').addEventListener('change', e => this.sendSettings({ sixExtra: e.target.checked }));
     $('#r-duel').addEventListener('change', e => this.sendSettings({ duels: e.target.checked }));
@@ -4397,13 +4607,24 @@ let local = null;
 function stopLocal() { if (local) { local.stop(); local = null; } }
 
 const saved = (() => { try { return JSON.parse(localStorage.getItem('sye3d') || 'null'); } catch { return null; } })();
-let playerCount = Math.min(saved?.count || 2, PLAYER_COLORS.length);
+let playerCount = Math.min(saved?.count || 2, MAX_PLAYERS);
 let boardSize = BOARD_SIZES.includes(saved?.size) ? saved.size : 100;
 let diceCount = Math.min(saved?.dice || 1, maxDiceFor(boardSize));
-const playerDraft = PLAYER_COLORS.map((c, i) => ({
+const playerDraft = Array.from({ length: MAX_PLAYERS }, (_, i) => ({
   name: saved?.players?.[i]?.name || `Jugador ${i + 1}`,
   cpu: saved?.players?.[i]?.cpu ?? i > 0,
+  color: validColor(saved?.players?.[i]?.color) ?? i,
+  piece: validPiece(saved?.players?.[i]?.piece),
 }));
+
+/** Que los jugadores activos no repitan color. */
+function normalizeColors() {
+  const taken = new Set();
+  playerDraft.slice(0, playerCount).forEach(p => {
+    if (taken.has(p.color)) p.color = freeColor(taken);
+    taken.add(p.color);
+  });
+}
 if (saved) {
   $('#opt-bounce').checked = saved.bounce ?? true;
   $('#opt-six').checked = saved.six ?? true;
@@ -4412,24 +4633,64 @@ if (saved) {
 }
 
 function renderSetupRows() {
+  normalizeColors();
   document.querySelectorAll('#player-count button').forEach(b =>
     b.classList.toggle('active', +b.dataset.n === playerCount));
   document.querySelectorAll('#board-size button').forEach(b =>
     b.classList.toggle('active', +b.dataset.t === boardSize));
+  const pieceOptions = sel => Object.entries(PIECES)
+    .map(([k, pc]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${pc.glyph} ${pc.name}</option>`).join('');
   $('#player-rows').innerHTML = playerDraft.slice(0, playerCount).map((p, i) => `
     <div class="player-row">
-      <span class="dot" style="background:${PLAYER_COLORS[i].css}"></span>
+      <button type="button" class="swatch-btn" data-i="${i}" aria-label="Color del jugador ${i + 1}">${pieceBadge(p.color, p.piece, 'big')}</button>
       <input data-i="${i}" maxlength="14" value="${esc(p.name)}" aria-label="Nombre del jugador ${i + 1}" />
-      <select data-i="${i}" aria-label="Tipo de jugador ${i + 1}">
+      <select class="piece-sel" data-i="${i}" aria-label="Ficha del jugador ${i + 1}">${pieceOptions(p.piece)}</select>
+      <select class="type-sel" data-i="${i}" aria-label="Tipo de jugador ${i + 1}">
         <option value="human" ${!p.cpu ? 'selected' : ''}>Humano</option>
         <option value="cpu" ${p.cpu ? 'selected' : ''}>CPU</option>
       </select>
     </div>`).join('');
   $('#player-rows').querySelectorAll('input').forEach(inp =>
     inp.addEventListener('input', e => { playerDraft[+e.target.dataset.i].name = e.target.value; }));
-  $('#player-rows').querySelectorAll('select').forEach(sel =>
+  $('#player-rows').querySelectorAll('.type-sel').forEach(sel =>
     sel.addEventListener('change', e => { playerDraft[+e.target.dataset.i].cpu = e.target.value === 'cpu'; }));
+  $('#player-rows').querySelectorAll('.piece-sel').forEach(sel =>
+    sel.addEventListener('change', e => { playerDraft[+e.target.dataset.i].piece = e.target.value; renderSetupRows(); }));
+  $('#player-rows').querySelectorAll('.swatch-btn').forEach(b =>
+    b.addEventListener('click', e => { e.stopPropagation(); openColorPop(+b.dataset.i, b); }));
 }
+
+/* ---------- Paleta de colores (partida local) ---------- */
+const colorPop = $('#color-pop');
+function openColorPop(i, anchor) {
+  const owner = new Map(playerDraft.slice(0, playerCount).map((p, j) => [p.color, j]));
+  colorPop.innerHTML = PLAYER_COLORS.map((c, k) => {
+    const j = owner.get(k);
+    const mark = j != null && j !== i ? esc((playerDraft[j].name.trim() || `J${j + 1}`).slice(0, 1).toUpperCase()) : '';
+    return `<button type="button" class="cswatch ${k === playerDraft[i].color ? 'active' : ''}" data-c="${k}"
+      style="background:${c.css}" title="${c.name}${mark ? ` (se intercambia con ${esc(playerDraft[j].name)})` : ''}">${mark}</button>`;
+  }).join('');
+  colorPop.dataset.i = i;
+  colorPop.classList.remove('hidden');
+  const r = anchor.getBoundingClientRect();
+  const w = colorPop.offsetWidth, h = colorPop.offsetHeight;
+  colorPop.style.left = `${Math.min(Math.max(8, r.left), window.innerWidth - w - 8)}px`;
+  colorPop.style.top = `${r.bottom + h + 8 < window.innerHeight ? r.bottom + 6 : r.top - h - 6}px`;
+}
+colorPop.addEventListener('click', e => {
+  e.stopPropagation();
+  const b = e.target.closest('[data-c]');
+  if (!b) return;
+  const i = +colorPop.dataset.i, c = +b.dataset.c;
+  // si otro jugador ya tenía ese color, se intercambian
+  const other = playerDraft.slice(0, playerCount).findIndex((p, j) => j !== i && p.color === c);
+  if (other >= 0) playerDraft[other].color = playerDraft[i].color;
+  playerDraft[i].color = c;
+  colorPop.classList.add('hidden');
+  renderSetupRows();
+});
+document.addEventListener('click', () => colorPop.classList.add('hidden'));
+$('#setup .card').addEventListener('scroll', () => colorPop.classList.add('hidden'));
 
 function renderDuelMode() {
   const v = $('#opt-duel-mode').value;
@@ -4488,7 +4749,7 @@ let lastLocal = null;
 function startLocal() {
   sfx.unlock();
   const configs = playerDraft.slice(0, playerCount).map((p, i) => ({
-    name: p.name.trim() || `Jugador ${i + 1}`, cpu: p.cpu, color: i,
+    name: p.name.trim() || `Jugador ${i + 1}`, cpu: p.cpu, color: p.color, piece: p.piece,
   }));
   const options = {
     bounce: $('#opt-bounce').checked,
@@ -4638,7 +4899,7 @@ function showReaction(p, text) {
   // posición: sobre la ficha (proyectada a la pantalla) o, si no se ve, abajo al centro
   let x = window.innerWidth / 2, y = window.innerHeight * 0.62;
   if (pl) {
-    const v = pl.pawn.position.clone().add(new THREE.Vector3(0, 0.9, 0)).project(camera);
+    const v = pl.pawn.position.clone().add(new THREE.Vector3(0, pl.pawn.height + 0.35, 0)).project(camera);
     if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) {
       x = (v.x + 1) / 2 * window.innerWidth;
       y = (1 - v.y) / 2 * window.innerHeight;

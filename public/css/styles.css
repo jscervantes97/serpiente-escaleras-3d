@@ -541,3 +541,51 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
 #win-points .wp .n { flex: 1; font-weight: 600; }
 #win-points .wp .e { color: #1f9d5b; font-weight: 700; }
 #win-points .wp .t { color: var(--muted); font-size: .9rem; min-width: 70px; text-align: right; }
+
+/* ---------- Color y ficha de cada jugador ---------- */
+.pbadge {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 20px; height: 20px; border-radius: 50%; font-size: 13px; line-height: 1;
+  box-shadow: inset 0 -2px 0 rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.08);
+  font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', sans-serif;
+}
+.pbadge.big { width: 34px; height: 34px; font-size: 21px; }
+.section-label .pbadge { vertical-align: middle; margin-left: 6px; }
+
+.swatch-btn { border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; flex: none; }
+.swatch-btn:focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
+
+.player-row .piece-sel { max-width: 118px; }
+.player-row .type-sel { max-width: 100px; }
+
+.color-pop {
+  position: fixed; z-index: 40; display: grid; grid-template-columns: repeat(6, 34px); gap: 6px;
+  padding: 10px; background: #fff; border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.3);
+}
+.cswatch {
+  width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer; padding: 0;
+  font: inherit; font-weight: 700; font-size: .8rem; color: rgba(0,0,0,.55);
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.1); transition: transform .1s;
+}
+.cswatch:hover:not(:disabled) { transform: scale(1.1); }
+.cswatch.active { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--ink); }
+.cswatch:disabled { opacity: .35; cursor: not-allowed; }
+
+.color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 8px; justify-items: center; }
+.piece-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-top: 10px; background: #eef0f8; border-radius: 12px; padding: 4px; }
+.piece-grid button {
+  border: 0; background: transparent; border-radius: 9px; padding: 6px 0; cursor: pointer; color: var(--muted);
+  font: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.piece-grid button .g { font-size: 1.45rem; line-height: 1; font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', sans-serif; }
+.piece-grid button small { font-size: .7rem; font-weight: 600; }
+.piece-grid button.active { background: #fff; color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+.piece-grid button:disabled { cursor: default; opacity: .6; }
+
+@media (max-width: 480px) {
+  .player-row { flex-wrap: wrap; }
+  .player-row input { flex: 1 1 calc(100% - 50px); }
+  .player-row .piece-sel, .player-row .type-sel { flex: 1 1 0; max-width: none; margin-left: 42px; }
+  .player-row .type-sel { margin-left: 0; }
+  .piece-grid button small { display: none; }
+}
