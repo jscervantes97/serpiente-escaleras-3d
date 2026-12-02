@@ -35,6 +35,7 @@ export class Presenter {
     this.confetti.clear();
     this.ui.duel.hide();
     this.ui.mystery.hide();
+    this.ui.draw.hide();
     this.focus = null;
   }
 
@@ -69,6 +70,7 @@ export class Presenter {
     });
     new Set(snap.positions).forEach(c => this.layoutCell(c, true));
     this.current = snap.current;
+    if (snap.order) this.order = snap.order;
     const actor = this.players[snap.actor ?? snap.current];
     this.focus = actor.pawn.group;
     this.refresh();
@@ -129,6 +131,13 @@ export class Presenter {
   async handle(e, next) {
     const p = e.p != null ? this.players[e.p] : null;
     switch (e.t) {
+      case 'draw': {
+        this.order = e.order;
+        this.ui.log('🎲 Sorteo: todos tiran un dado para ver quién empieza');
+        await this.ui.draw.play(this.players, e.rounds, e.order);
+        this.ui.log(`🎲 Orden de turnos: ${e.order.map((i, k) => `${k + 1}° ${this.dot(i)} ${this.name(i)}`).join(' · ')}`);
+        break;
+      }
       case 'turn': {
         this.current = e.p;
         this.focus = p.pawn.group;

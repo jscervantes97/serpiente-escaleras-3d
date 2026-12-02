@@ -7,6 +7,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
 
 /*
   Eventos:
+  { t:'draw', rounds:[{players, rolls}], order } sorteo inicial del orden de turnos
   { t:'turn', p }                              turno de p
   { t:'dice', p, values, ctx:'move'|'duel', side? }
   { t:'stuck', p, need }                       se pasó y no hay rebote
@@ -42,6 +43,7 @@ export class Engine {
       index: i, pos: 0, frozen: 0,
       stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, duelsWon: 0, duelsLost: 0 },
     }));
+    this.order = this.players.map((_, i) => i);   // orden de turnos (lo decide el sorteo)
     this.current = 0;
     this.phase = 'turn';      // 'turn' | 'duel' | 'over'
     this.duel = null;
@@ -58,7 +60,24 @@ export class Engine {
     return null;
   }
 
-  start() { return [{ t: 'turn', p: this.current }]; }
+  /** Sorteo inicial: todos tiran un dado; el más alto empieza. Los empatados vuelven a tirar entre ellos. */
+  start() {
+    const rounds = [];
+    const resolve = group => {
+      if (group.length < 2) return group;
+      const rolls = group.map(() => this.rint(1, 6));
+      rounds.push({ players: group, rolls });
+      const out = [];
+      for (let v = 6; v >= 1; v--) out.push(...resolve(group.filter((_, k) => rolls[k] === v)));
+      return out;
+    };
+    this.order = resolve(this.players.map((_, i) => i));
+    this.current = this.order[0];
+    return [{ t: 'draw', rounds, order: [...this.order] }, { t: 'turn', p: this.current }];
+  }
+
+  /** Siguiente jugador según el orden del sorteo. */
+  nextOf(i) { return this.order[(this.order.indexOf(i) + 1) % this.order.length]; }
 
   /** El jugador `pi` tira. Devuelve eventos, o null si no le toca. */
   act(pi) {
@@ -265,7 +284,7 @@ export class Engine {
     const extra = this.options.sixExtra && !p.frozen &&
       (values.length === 1 ? values[0] === 6 : values.every(v => v === values[0]));
     if (extra) ev.push({ t: 'extra', p: this.current, multi: values.length > 1 });
-    else this.current = (this.current + 1) % n;
+    else this.current = this.nextOf(this.current);
 
     // saltar a los congelados
     let guard = 0;
@@ -273,7 +292,7 @@ export class Engine {
       const q = this.players[this.current];
       q.frozen--;
       ev.push({ t: 'frozenSkip', p: this.current, unfreeze: q.frozen === 0 });
-      this.current = (this.current + 1) % n;
+      this.current = this.nextOf(this.current);
     }
     ev.push({ t: 'turn', p: this.current });
   }

@@ -10,7 +10,7 @@ import { Engine } from '../public/js/engine.js';
 
 const MAX_PLAYERS = PLAYER_COLORS.length;                       // 8
 const CPU_DELAY = Number(process.env.CPU_DELAY_MS) || 700;      // ms antes de que tire la CPU
-const ACK_TIMEOUT = 12000;                                      // ms máximo esperando animaciones
+const ACK_TIMEOUT = 20000;                                      // ms máximo esperando animaciones
 const AFK_TIMEOUT = Number(process.env.AFK_MS) || 45000;        // inactividad → modo automático
 const EMPTY_TTL = Number(process.env.EMPTY_TTL_MS) || 10 * 60 * 1000; // partida sin nadie conectado
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -273,6 +273,7 @@ class Room {
       away: this.seats.map(s => s.away),
       left: this.seats.map(s => s.left),
       current: e.current,
+      order: e.order,
       phase: e.phase,
       actor: e.actor,
       duel: e.duel ? { a: e.duel.a, b: e.duel.b, mode: e.duel.mode, ra: e.duel.ra, rb: e.duel.rb } : null,

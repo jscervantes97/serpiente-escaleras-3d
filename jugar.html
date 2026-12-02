@@ -329,6 +329,32 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
 .mys-pick.locked { background: rgba(255, 179, 71, .25); box-shadow: 0 0 0 2px var(--accent2); animation: pop .3s ease-out; }
 .mys-result { margin-top: 10px; font-weight: 700; color: var(--accent2); min-height: 1.2em; }
 
+/* ---------- Sorteo del orden de turnos ---------- */
+#draw {
+  position: fixed; top: calc(74px + var(--safe-t)); left: 50%; transform: translateX(-50%);
+  width: min(400px, calc(100% - 24px)); z-index: 12;
+  background: linear-gradient(160deg, rgba(14, 50, 70, .94), rgba(10, 16, 44, .94));
+  color: #fff; border-radius: 20px; padding: 14px 16px 16px; text-align: center;
+  box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 0 2px rgba(0, 194, 209, .55);
+  animation: pop .3s ease-out;
+}
+.draw-title { color: #aef3ff; text-shadow: 0 0 14px rgba(0, 194, 209, .8); }
+.draw-status { margin-top: 4px; font-size: .88rem; opacity: .9; min-height: 1.2em; }
+.draw-status b { color: var(--accent2); }
+.draw-list { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
+.draw-row {
+  display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 12px;
+  background: rgba(255,255,255,.07); transition: background .25s, opacity .25s, box-shadow .25s;
+}
+.draw-row .ord { width: 26px; font-weight: 700; color: var(--accent2); flex: none; }
+.draw-row .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.draw-row .n { flex: 1; text-align: left; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.draw-row .v { width: 34px; font-size: 1.3rem; font-weight: 700; text-align: center; flex: none; }
+.draw-row .v.rolling { animation: shake .3s infinite; opacity: .7; }
+.draw-row.tie { box-shadow: 0 0 0 2px var(--accent2); }
+.draw-row.out { opacity: .75; }
+.draw-row.first { background: rgba(46, 194, 126, .3); box-shadow: 0 0 0 2px #2ec27e; animation: pop .35s ease-out; }
+
 @keyframes shake { 50% { transform: rotate(8deg) scale(1.1); } }
 @keyframes pulse { 50% { transform: scale(1.05); } }
 
@@ -355,7 +381,9 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   #toast { font-size: 1.5rem; top: 30%; }
   .banner { top: auto; bottom: calc(118px + var(--safe-b)); }
   #toast small { font-size: .9rem; }
-  #duel, #mystery { top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
+  #duel, #mystery, #draw { top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
+  .draw-row { padding: 3px 8px; }
+  .draw-row .v { font-size: 1.1rem; }
   .mys-pick { font-size: 1.15rem; padding: 8px; }
   .duel-title { font-size: 1.1rem; }
   .stake { padding: 8px 10px; gap: 8px; margin-top: 6px; }
@@ -371,7 +399,8 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   #players-panel { max-height: calc(100dvh - 30px); width: 190px; }
   #roll-area { left: auto; right: calc(12px + var(--safe-r)); transform: none; width: 200px; bottom: calc(10px + var(--safe-b)); }
   #turn-label { font-size: .9rem; }
-  #duel, #mystery { top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
+  #duel, #mystery, #draw { top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
+  #draw { max-height: calc(100dvh - 16px); overflow-y: auto; }
   .stake-desc { display: none; }
   #toast { top: 40%; }
 }
@@ -625,6 +654,12 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
     <div class="mys-result"></div>
   </div>
 
+  <div id="draw" class="hidden">
+    <div class="duel-title draw-title">🎲 ¿QUIÉN EMPIEZA? 🎲</div>
+    <div class="draw-status">Todos tiran un dado: el más alto empieza</div>
+    <div class="draw-list"></div>
+  </div>
+
   <div id="net-banner" class="banner hidden"></div>
   <button id="auto-banner" class="banner auto hidden"></button>
 
@@ -815,6 +850,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
 
 /*
   Eventos:
+  { t:'draw', rounds:[{players, rolls}], order } sorteo inicial del orden de turnos
   { t:'turn', p }                              turno de p
   { t:'dice', p, values, ctx:'move'|'duel', side? }
   { t:'stuck', p, need }                       se pasó y no hay rebote
@@ -850,6 +886,7 @@ class Engine {
       index: i, pos: 0, frozen: 0,
       stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, duelsWon: 0, duelsLost: 0 },
     }));
+    this.order = this.players.map((_, i) => i);   // orden de turnos (lo decide el sorteo)
     this.current = 0;
     this.phase = 'turn';      // 'turn' | 'duel' | 'over'
     this.duel = null;
@@ -866,7 +903,24 @@ class Engine {
     return null;
   }
 
-  start() { return [{ t: 'turn', p: this.current }]; }
+  /** Sorteo inicial: todos tiran un dado; el más alto empieza. Los empatados vuelven a tirar entre ellos. */
+  start() {
+    const rounds = [];
+    const resolve = group => {
+      if (group.length < 2) return group;
+      const rolls = group.map(() => this.rint(1, 6));
+      rounds.push({ players: group, rolls });
+      const out = [];
+      for (let v = 6; v >= 1; v--) out.push(...resolve(group.filter((_, k) => rolls[k] === v)));
+      return out;
+    };
+    this.order = resolve(this.players.map((_, i) => i));
+    this.current = this.order[0];
+    return [{ t: 'draw', rounds, order: [...this.order] }, { t: 'turn', p: this.current }];
+  }
+
+  /** Siguiente jugador según el orden del sorteo. */
+  nextOf(i) { return this.order[(this.order.indexOf(i) + 1) % this.order.length]; }
 
   /** El jugador `pi` tira. Devuelve eventos, o null si no le toca. */
   act(pi) {
@@ -1073,7 +1127,7 @@ class Engine {
     const extra = this.options.sixExtra && !p.frozen &&
       (values.length === 1 ? values[0] === 6 : values.every(v => v === values[0]));
     if (extra) ev.push({ t: 'extra', p: this.current, multi: values.length > 1 });
-    else this.current = (this.current + 1) % n;
+    else this.current = this.nextOf(this.current);
 
     // saltar a los congelados
     let guard = 0;
@@ -1081,7 +1135,7 @@ class Engine {
       const q = this.players[this.current];
       q.frozen--;
       ev.push({ t: 'frozenSkip', p: this.current, unfreeze: q.frozen === 0 });
-      this.current = (this.current + 1) % n;
+      this.current = this.nextOf(this.current);
     }
     ev.push({ t: 'turn', p: this.current });
   }
@@ -2317,6 +2371,71 @@ function createUI({ onTurnColor }) {
       hide() { $('#duel').classList.add('hidden'); },
     },
 
+    /** Sorteo del orden de turnos al empezar la partida. */
+    draw: {
+      async play(players, rounds, order) {
+        const box = $('#draw');
+        const list = box.querySelector('.draw-list');
+        const status = box.querySelector('.draw-status');
+        const names = ids => ids.map(i => `<b>${esc(players[i].name)}</b>`).join(', ');
+        list.innerHTML = players.map(p => `
+          <div class="draw-row" data-p="${p.index}">
+            <span class="ord"></span>
+            <span class="dot" style="background:${p.color.css}"></span>
+            <span class="n">${esc(p.name)}</span>
+            <span class="v">–</span>
+          </div>`).join('');
+        const row = i => list.querySelector(`.draw-row[data-p="${i}"]`);
+        $('#turn-label').textContent = '🎲 Sorteando el orden de turnos…';
+        $('#btn-roll').disabled = true;
+        $('#roll-area').classList.remove('mine');
+        status.textContent = 'Todos tiran un dado: el más alto empieza';
+        box.classList.remove('hidden');
+        await wait(0.6);
+
+        for (let r = 0; r < rounds.length; r++) {
+          const { players: group, rolls } = rounds[r];
+          if (r > 0) {
+            list.querySelectorAll('.draw-row').forEach(el => el.classList.remove('tie'));
+            status.innerHTML = `¡Empate! Desempatan ${names(group)}`;
+            group.forEach(i => row(i).classList.add('tie'));
+            sfx.bounce();
+            await wait(1);
+          }
+          group.forEach(i => {
+            const v = row(i).querySelector('.v');
+            v.textContent = '🎲';
+            v.classList.add('rolling');
+          });
+          sfx.roll();
+          await wait(0.5);
+          for (let k = 0; k < group.length; k++) {
+            const v = row(group[k]).querySelector('.v');
+            v.classList.remove('rolling');
+            v.textContent = rolls[k];
+            sfx.tick();
+            await wait(0.3);
+          }
+          await wait(0.4);
+        }
+
+        // orden final
+        list.querySelectorAll('.draw-row').forEach(el => el.classList.remove('tie'));
+        order.forEach((i, k) => {
+          const el = row(i);
+          el.querySelector('.ord').textContent = `${k + 1}°`;
+          el.classList.toggle('first', k === 0);
+          el.classList.toggle('out', k > 0);
+          list.appendChild(el);
+        });
+        status.innerHTML = `¡Empieza ${names([order[0]])}!`;
+        sfx.stake();
+        await wait(2);
+        box.classList.add('hidden');
+      },
+      hide() { $('#draw').classList.add('hidden'); },
+    },
+
     mystery: {
       show(p) {
         const box = $('#mystery');
@@ -2391,6 +2510,7 @@ class Presenter {
     this.confetti.clear();
     this.ui.duel.hide();
     this.ui.mystery.hide();
+    this.ui.draw.hide();
     this.focus = null;
   }
 
@@ -2425,6 +2545,7 @@ class Presenter {
     });
     new Set(snap.positions).forEach(c => this.layoutCell(c, true));
     this.current = snap.current;
+    if (snap.order) this.order = snap.order;
     const actor = this.players[snap.actor ?? snap.current];
     this.focus = actor.pawn.group;
     this.refresh();
@@ -2485,6 +2606,13 @@ class Presenter {
   async handle(e, next) {
     const p = e.p != null ? this.players[e.p] : null;
     switch (e.t) {
+      case 'draw': {
+        this.order = e.order;
+        this.ui.log('🎲 Sorteo: todos tiran un dado para ver quién empieza');
+        await this.ui.draw.play(this.players, e.rounds, e.order);
+        this.ui.log(`🎲 Orden de turnos: ${e.order.map((i, k) => `${k + 1}° ${this.dot(i)} ${this.name(i)}`).join(' · ')}`);
+        break;
+      }
       case 'turn': {
         this.current = e.p;
         this.focus = p.pawn.group;

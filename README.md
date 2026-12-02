@@ -69,6 +69,7 @@ Revisión de salud: `GET /health` → `{ ok, online, rooms }`.
 
 - Tablero de **100, 200 o 300 casillas**. Serpientes, escaleras y tuberías se generan **al azar en cada partida**: por cada 100 casillas hay 10 escaleras, 10 serpientes, 5 tuberías y 5 casillas misteriosas, más las 3 extra de la zona final (en 100: 11 escaleras, 11 serpientes y 6 tuberías).
 - 2 a 8 jugadores, cada uno humano o CPU.
+- **Sorteo inicial**: antes de empezar, todos tiran un dado y el más alto empieza; los demás siguen en orden de su tiro. Si hay empate, sólo los empatados vuelven a tirar.
 - **Dados**: 1 en el tablero de 100; hasta 2 en el de 200 y hasta 3 en el de 300. Se suman.
 - **Ranking** en vivo ordenado por cercanía a la meta.
 - **Tuberías** 🟢: al caer en una entras y sales por otra al azar — puedes avanzar o retroceder.

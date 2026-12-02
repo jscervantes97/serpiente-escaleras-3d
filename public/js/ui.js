@@ -170,6 +170,71 @@ export function createUI({ onTurnColor }) {
       hide() { $('#duel').classList.add('hidden'); },
     },
 
+    /** Sorteo del orden de turnos al empezar la partida. */
+    draw: {
+      async play(players, rounds, order) {
+        const box = $('#draw');
+        const list = box.querySelector('.draw-list');
+        const status = box.querySelector('.draw-status');
+        const names = ids => ids.map(i => `<b>${esc(players[i].name)}</b>`).join(', ');
+        list.innerHTML = players.map(p => `
+          <div class="draw-row" data-p="${p.index}">
+            <span class="ord"></span>
+            <span class="dot" style="background:${p.color.css}"></span>
+            <span class="n">${esc(p.name)}</span>
+            <span class="v">–</span>
+          </div>`).join('');
+        const row = i => list.querySelector(`.draw-row[data-p="${i}"]`);
+        $('#turn-label').textContent = '🎲 Sorteando el orden de turnos…';
+        $('#btn-roll').disabled = true;
+        $('#roll-area').classList.remove('mine');
+        status.textContent = 'Todos tiran un dado: el más alto empieza';
+        box.classList.remove('hidden');
+        await wait(0.6);
+
+        for (let r = 0; r < rounds.length; r++) {
+          const { players: group, rolls } = rounds[r];
+          if (r > 0) {
+            list.querySelectorAll('.draw-row').forEach(el => el.classList.remove('tie'));
+            status.innerHTML = `¡Empate! Desempatan ${names(group)}`;
+            group.forEach(i => row(i).classList.add('tie'));
+            sfx.bounce();
+            await wait(1);
+          }
+          group.forEach(i => {
+            const v = row(i).querySelector('.v');
+            v.textContent = '🎲';
+            v.classList.add('rolling');
+          });
+          sfx.roll();
+          await wait(0.5);
+          for (let k = 0; k < group.length; k++) {
+            const v = row(group[k]).querySelector('.v');
+            v.classList.remove('rolling');
+            v.textContent = rolls[k];
+            sfx.tick();
+            await wait(0.3);
+          }
+          await wait(0.4);
+        }
+
+        // orden final
+        list.querySelectorAll('.draw-row').forEach(el => el.classList.remove('tie'));
+        order.forEach((i, k) => {
+          const el = row(i);
+          el.querySelector('.ord').textContent = `${k + 1}°`;
+          el.classList.toggle('first', k === 0);
+          el.classList.toggle('out', k > 0);
+          list.appendChild(el);
+        });
+        status.innerHTML = `¡Empieza ${names([order[0]])}!`;
+        sfx.stake();
+        await wait(2);
+        box.classList.add('hidden');
+      },
+      hide() { $('#draw').classList.add('hidden'); },
+    },
+
     mystery: {
       show(p) {
         const box = $('#mystery');

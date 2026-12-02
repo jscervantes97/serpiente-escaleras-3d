@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { attachWebSocket } from './ws.js';
 import { Lobby } from './lobby.js';
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = Number(process.env.PORT) || 4000;
 const PUBLIC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
 
 const MIME = {
