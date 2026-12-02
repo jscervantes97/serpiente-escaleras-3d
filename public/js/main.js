@@ -471,6 +471,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (board.pipeSet.has(n)) txt += ' · 🟢 tubería sorpresa';
   if (board.mysterySet.has(n)) txt += ' · ❓ casilla misteriosa';
   if (board.frogSet.has(n)) txt += ' · 🐸 ranita';
+  if (board.spoonSet.has(n)) txt += ' · 🥄 cuchara catapulta';
   if (n === board.total - 1) txt += ' · zona final';
   const here = presenter.players.filter(p => p.pos === n).map(p => p.name);
   if (here.length) txt += ` · ${here.join(', ')}`;

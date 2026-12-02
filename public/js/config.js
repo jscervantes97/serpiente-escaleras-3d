@@ -41,7 +41,7 @@ const shuffle = arr => {
 /**
  * Genera una distribución aleatoria del tablero (cambia en cada partida).
  * - Por cada 100 casillas: 10 escaleras, 10 serpientes, 5 tuberías, 5 casillas misteriosas ❓
- *   y 5 casillas de ranita 🐸.
+ *   5 casillas de ranita 🐸 y 5 de cuchara 🥄.
  * - Zona final (extra): meta | vacía | tubería, cabeza de serpiente y final de escalera
  *   (orden al azar). Esas 3 son adicionales: en 100 hay 11 escaleras, 11 serpientes y 6 tuberías.
  */
@@ -131,7 +131,19 @@ export function generateLayout(total) {
   }
   frogs.sort((a, b) => a - b);
 
-  return { total, cols: COLS, rows, ladders, snakes, pipes, mystery, frogs };
+  // ---- casillas de cuchara 🥄 (catapulta) ----
+  const spoons = [];
+  const nSpoons = 5 * per100;
+  tries = 0;
+  while (spoons.length < nSpoons && tries++ < 8000) {
+    const c = rnd(5, total - 6);
+    if (used.has(c) || spoons.some(f => Math.abs(f - c) < 3)) continue;
+    spoons.push(c);
+    used.add(c);
+  }
+  spoons.sort((a, b) => a - b);
+
+  return { total, cols: COLS, rows, ladders, snakes, pipes, mystery, frogs, spoons };
 }
 
 // Consecuencias posibles de un duelo

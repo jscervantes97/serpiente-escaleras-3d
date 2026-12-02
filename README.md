@@ -69,7 +69,7 @@ Revisión de salud: `GET /health` → `{ ok, online, rooms }`.
 
 ## Reglas
 
-- Tablero de **100, 200 o 300 casillas**. Serpientes, escaleras y tuberías se generan **al azar en cada partida**: por cada 100 casillas hay 10 escaleras, 10 serpientes, 5 tuberías, 5 casillas misteriosas y 5 casillas de ranita, más las 3 extra de la zona final (en 100: 11 escaleras, 11 serpientes y 6 tuberías).
+- Tablero de **100, 200 o 300 casillas**. Serpientes, escaleras y tuberías se generan **al azar en cada partida**: por cada 100 casillas hay 10 escaleras, 10 serpientes, 5 tuberías, 5 casillas misteriosas, 5 de ranita y 5 de cuchara, más las 3 extra de la zona final (en 100: 11 escaleras, 11 serpientes y 6 tuberías).
 - 2 a 8 jugadores, cada uno humano o CPU.
 - **Sorteo inicial**: antes de empezar, todos tiran un dado y el más alto empieza; los demás siguen en orden de su tiro. Si hay empate, sólo los empatados vuelven a tirar.
 - **Dados**: 1 en el tablero de 100; hasta 2 en el de 200 y hasta 3 en el de 300. Se suman.
@@ -77,6 +77,7 @@ Revisión de salud: `GET /health` → `{ ok, online, rooms }`.
 - **Tuberías** 🟢: al caer en una entras y sales por otra al azar — puedes avanzar o retroceder.
 - **Zona final**: `meta | vacía | X | X | X`, donde las tres X son una tubería, una cabeza de serpiente y el **final de una escalera** (la escalera sube hasta ahí desde más abajo), en orden al azar.
 - **Ranitas** 🐸 (5 por cada 100): una ruleta elige una de las 8 direcciones (arriba, abajo, lados y diagonales) y otra cuántos brincos (1 a 6). La ficha brinca casilla por casilla; si topa con la orilla del tablero, rebota. Donde caiga se activan escaleras, serpientes y tuberías (no otra ranita ni una casilla misteriosa).
+- **Cuchara** 🥄 (5 por cada 100): aparece el letrero *¿Cuchara? 😎* y la cuchara te lanza como catapulta a una casilla al azar de todo el tablero (nunca a la meta). Donde caigas se activan escaleras, serpientes y tuberías.
 - **Casillas misteriosas** ❓ (5 por cada 100): una ruleta elige un evento. Lo que pase ahí no activa escaleras, serpientes, tuberías ni duelos.
   - 🔀 **Revolución**: todos cambian de lugar al azar.
   - 🔄 **Cambio de lugares**: dos jugadores al azar intercambian posiciones.

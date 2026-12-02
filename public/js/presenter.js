@@ -37,6 +37,7 @@ export class Presenter {
     this.ui.mystery.hide();
     this.ui.draw.hide();
     this.ui.frog.hide();
+    this.ui.spoon.hide();
     this.focus = null;
   }
 
@@ -305,6 +306,9 @@ export class Presenter {
       case 'frog':
         await this.frogJump(p, e, next);
         break;
+      case 'spoon':
+        await this.spoonLaunch(p, e, next);
+        break;
       case 'win':
         await this.win(p, e.stats);
         break;
@@ -353,6 +357,37 @@ export class Presenter {
     this.ui.log(`${M.icon} <b>${M.title}</b>: ${esc(detail)}`);
     this.ui.toast(`${M.icon} ${M.title}`, esc(detail));
     await this.applyMoves(e.moves);
+  }
+
+  /** Cuchara-catapulta: letrero, apunta, carga, lanza y la ficha vuela al destino. */
+  async spoonLaunch(p, e, next) {
+    const B = this.board;
+    this.focus = p.pawn.group;
+    this.ui.log(`🥄 ${this.name(e.p)} cayó en una cuchara…`);
+    B.flashTile(e.at, 0xffd08a);
+    await this.ui.spoon.sign();
+
+    const target = B.cellPosition(e.to);
+    this.layoutCell(e.at, false, p);
+    await B.spoonAim(e.at, target);
+    await p.pawn.hopTo(B.spoonBowlPosition(e.at), 0.3, 0.45);
+    const ride = () => p.pawn.position.copy(B.spoonBowlPosition(e.at));
+    sfx.creak();
+    await B.spoonWindUp(e.at, ride);
+    await wait(0.2);
+    sfx.launch();
+    await B.spoonFire(e.at, ride);
+    B.spoonReset(e.at);
+    await p.pawn.launchTo(target);
+    sfx.land();
+    p.pos = e.to;
+    B.flashTile(e.to, 0xffd08a);
+    this.refresh();
+    const dir = e.to > e.at ? '⬆️' : '⬇️';
+    this.ui.toast('🥄 ¡Catapultazo!', `${e.at} → ${e.to}`);
+    this.ui.log(`🥄 ${this.name(e.p)} salió volando de la ${e.at} a la <b>${e.to}</b> ${dir}`);
+    const special = next && next.p === e.p && ['ladder', 'snake', 'pipe'].includes(next.t);
+    if (!special) await this.layoutCell(p.pos);
   }
 
   /** Ranita: ruleta de dirección y número de brincos, luego brinca casilla por casilla. */

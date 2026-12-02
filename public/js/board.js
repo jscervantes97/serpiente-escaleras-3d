@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { CELL, TILE_TOP, PIPE_H, SNAKE_COLORS } from './config.js';
-import { tween } from './utils.js';
+import { tween, ease } from './utils.js';
+
+// Cuchara-catapulta: altura del fulcro y ángulos del brazo (eje X; positivo = cucharón abajo)
+const SPOON_PIVOT_Y = 0.24;
+const SPOON_REST = 0.2;
+const SPOON_LOADED = 0.3;
+const SPOON_FIRED = -1.75;
+const SPOON_BIG = 1.8;      // tamaño de la cuchara mientras lanza
 
 /** Opacidad de escaleras y serpientes cuando nadie las está usando. */
 export const IDLE_OPACITY = 0.3;
@@ -53,6 +60,8 @@ export class Board {
     this.mysterySprites = [];
     this.frogSet = new Set(layout.frogs || []);
     this.frogs = {};        // casilla -> grupo 3D de la ranita
+    this.spoonSet = new Set(layout.spoons || []);
+    this.spoons = {};       // casilla -> { group (gira para apuntar), arm (pivote), bowl }
     this.tongues = [];
 
     this.buildBase();
@@ -63,6 +72,7 @@ export class Board {
     layout.pipes.forEach(n => this.buildPipe(n));
     (layout.mystery || []).forEach(n => this.buildMystery(n));
     (layout.frogs || []).forEach(n => this.buildFrog(n));
+    (layout.spoons || []).forEach(n => this.buildSpoon(n));
   }
 
   /* ---------------- Coordenadas ---------------- */
@@ -153,6 +163,20 @@ export class Board {
       g.font = 'bold 20px Fredoka, sans-serif';
       g.textAlign = 'left';
       g.fillText(String(n), 10, 18);
+    } else if (this.spoonSet.has(n)) {
+      // casilla de cuchara: mantel a cuadros rojo y blanco
+      g.fillStyle = '#fff6ea';
+      g.fillRect(0, 0, 128, 128);
+      g.fillStyle = 'rgba(214, 40, 40, 0.55)';
+      for (let i = 0; i < 8; i++) {
+        g.fillRect(i * 16, 0, 8, 128);
+        g.fillRect(0, i * 16, 128, 8);
+      }
+      g.fillStyle = 'rgba(255,255,255,0.85)';
+      g.beginPath(); g.arc(64, 104, 18, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#7a1010';
+      g.font = 'bold 26px Fredoka, sans-serif';
+      g.fillText(String(n), 64, 106);
     } else if (this.frogSet.has(n)) {
       // casilla de ranita: agua con un nenúfar
       g.fillStyle = '#2b9fd6';
@@ -570,6 +594,96 @@ export class Board {
     frog.scale.setScalar(0.9);
     this.group.add(frog);
     this.frogs[n] = { group: frog, hop: 0, phase: n * 1.7 };
+  }
+
+  /* ---------------- Cuchara-catapulta 🥄 ---------------- */
+  buildSpoon(n) {
+    if (!this.spoonMat) {
+      this.spoonMat = {
+        metal: new THREE.MeshStandardMaterial({ color: 0xdfe3ea, roughness: 0.22, metalness: 0.9, side: THREE.DoubleSide }),
+        wood: new THREE.MeshStandardMaterial({ color: 0x9c6b3c, roughness: 0.7 }),
+      };
+    }
+    const M = this.spoonMat;
+    const p = this.tilePosition(n);
+    const group = new THREE.Group();          // gira (yaw) para apuntar al destino
+    group.position.set(p.x, TILE_TOP, p.z);
+
+    // base de madera (el fulcro)
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.14), M.wood);
+    base.position.set(0, 0.11, -0.3);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.3, 10), M.wood);
+    post.rotation.z = Math.PI / 2;
+    post.position.set(0, SPOON_PIVOT_Y, -0.3);
+
+    // brazo = cuchara; gira alrededor del eje X en el fulcro. El cucharón va hacia +z.
+    const arm = new THREE.Group();
+    arm.position.set(0, SPOON_PIVOT_Y, -0.3);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.04, 0.44, 12), M.metal);
+    handle.rotation.x = Math.PI / 2;
+    handle.position.z = 0.2;
+    const bowl = new THREE.Mesh(
+      new THREE.SphereGeometry(0.17, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M.metal);
+    bowl.scale.set(1, 0.55, 1.3);
+    bowl.position.z = 0.55;
+    arm.add(handle, bowl);
+    arm.rotation.x = SPOON_REST;
+    [base, post, handle, bowl].forEach(m => { m.castShadow = true; });
+    group.add(base, post, arm);
+
+    // en reposo el cucharón mira hacia la cámara (+z) y lanzaría hacia la meta (-z)
+    group.rotation.y = 0;
+    this.group.add(group);
+    this.spoons[n] = { group, arm, bowl };
+  }
+
+  /** Punto (en el mundo) dentro del cucharón donde va la ficha. */
+  spoonBowlPosition(n) {
+    const s = this.spoons[n];
+    s.group.updateMatrixWorld(true);
+    return s.bowl.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, -0.04, 0));
+  }
+
+  /** Gira la cuchara para que el lanzamiento (hacia atrás del cucharón) vaya hacia `target`. */
+  spoonAim(n, target) {
+    const s = this.spoons[n];
+    const d = new THREE.Vector3().subVectors(target, s.group.position);
+    const goal = Math.atan2(-d.x, -d.z);
+    const from = s.group.rotation.y;
+    let delta = ((goal - from) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+    // además crece para que se note bien la catapulta
+    return tween(0.5, e => {
+      s.group.rotation.y = from + delta * e;
+      s.group.scale.setScalar(1 + (SPOON_BIG - 1) * e);
+    }, ease.inOutCubic);
+  }
+
+  /** Carga: el cucharón baja un poco (tensión). onFrame se llama en cada cuadro. */
+  spoonWindUp(n, onFrame) {
+    const s = this.spoons[n];
+    return tween(0.55, e => {
+      s.arm.rotation.x = SPOON_REST + (SPOON_LOADED - SPOON_REST) * e;
+      onFrame?.();
+    }, ease.inOutSine);
+  }
+
+  /** ¡Lanza! El brazo da el golpe hacia arriba y atrás; onFrame(t) se llama en cada cuadro. */
+  spoonFire(n, onFrame) {
+    const s = this.spoons[n];
+    return tween(0.28, (e, t) => {
+      s.arm.rotation.x = SPOON_LOADED + (SPOON_FIRED - SPOON_LOADED) * e;
+      onFrame?.(t);
+    }, t => t * t);
+  }
+
+  /** La cuchara vuelve sola a su posición de reposo, con un rebotito. */
+  spoonReset(n) {
+    const s = this.spoons[n];
+    const from = s.arm.rotation.x;
+    return tween(0.9, (e, t) => {
+      s.arm.rotation.x = from + (SPOON_REST - from) * e + Math.sin(t * Math.PI * 3) * 0.12 * (1 - t);
+      s.group.scale.setScalar(SPOON_BIG + (1 - SPOON_BIG) * e);
+    }, ease.outCubic);
   }
 
   /** La ranita de la casilla n da un brinco (cuando alguien cae ahí). */

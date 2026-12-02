@@ -24,6 +24,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'win', p, stats }
   { t:'mystery', p, cell, key, moves:[{p, from, to}], target?, pair?, zone?, cell?, roll? }
   { t:'frog', p, at, dir, jumps, path:[...], bounces:[índices de path donde rebotó], special }
+  { t:'spoon', p, at, to }                     la cuchara-catapulta lanza a p a una casilla al azar
 */
 
 export class Engine {
@@ -38,12 +39,13 @@ export class Engine {
     this.pipeSet = new Set(layout.pipes);
     this.mysterySet = new Set(layout.mystery || []);
     this.frogSet = new Set(layout.frogs || []);
+    this.spoonSet = new Set(layout.spoons || []);
     this.options = { bounce: true, sixExtra: true, duels: true, duelMode: 'random', dice: 1, ...options };
     this.rng = rng;
     this.players = players.map((p, i) => ({
       id: p.id ?? null, name: p.name, color: p.color, cpu: !!p.cpu,
       index: i, pos: 0, frozen: 0,
-      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, duelsWon: 0, duelsLost: 0 },
+      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, spoons: 0, duelsWon: 0, duelsLost: 0 },
     }));
     this.order = this.players.map((_, i) => i);   // orden de turnos (lo decide el sorteo)
     this.current = 0;
@@ -224,9 +226,26 @@ export class Engine {
       }
     } else if (chain && this.frogSet.has(p.pos)) {
       this.frog(p, ev, true);
+    } else if (chain && this.spoonSet.has(p.pos)) {
+      this.spoon(p, ev);
     } else if (chain && this.mysterySet.has(p.pos)) {
       this.mystery(p, ev);
     }
+  }
+
+  /* ---------- Cuchara 🥄 ---------- */
+  /**
+   * La cuchara lanza a p a cualquier casilla del tablero (nunca la meta ni la misma casilla).
+   * Al caer se aplican escaleras, serpientes y tuberías (no otra cuchara, ranita ni ❓).
+   */
+  spoon(p, ev) {
+    const at = p.pos;
+    let to = this.rint(1, this.total - 2);   // 1 .. total-1 sin repetir la casilla actual
+    if (to >= at) to++;
+    p.stats.spoons++;
+    ev.push({ t: 'spoon', p: p.index, at, to });
+    p.pos = to;
+    this.land(p, ev, false);
   }
 
   /* ---------- Ranita 🐸 ---------- */

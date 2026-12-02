@@ -115,6 +115,24 @@ export class Pawn {
     await this.squash();
   }
 
+  /** Sale disparada por la cuchara-catapulta: arco alto, girando, y aterriza. */
+  async launchTo(target) {
+    const from = this.group.position.clone();
+    const dist = Math.hypot(target.x - from.x, target.z - from.z);
+    const h = 2.6 + dist * 0.32;
+    await tween(1.0 + dist * 0.05, (e, t) => {
+      this.group.position.set(
+        from.x + (target.x - from.x) * t,
+        THREE.MathUtils.lerp(from.y, target.y, t) + 4 * h * t * (1 - t),
+        from.z + (target.z - from.z) * t);
+      this.group.rotation.x = t * Math.PI * 4;
+      this.group.rotation.z = Math.sin(t * Math.PI * 2) * 0.4;
+    }, ease.linear);
+    this.group.rotation.set(0, 0, 0);
+    this.group.position.copy(target);
+    await this.squash();
+  }
+
   /** Bloque de hielo alrededor de la ficha (congelada). */
   setFrozen(on) {
     if (on && !this.ice) {

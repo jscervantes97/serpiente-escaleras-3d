@@ -123,6 +123,16 @@ Object.assign(sfx, {
     croak(0, 0.32, 1);
     croak(0.42, 0.26, 1.08);
   },
+  /** Cuchara: rechinido al cargarse y "¡boing!" al lanzar. */
+  creak() {
+    tone(140, 0.45, { type: 'sawtooth', vol: 0.05, slideTo: 260 });
+    tone(150, 0.45, { type: 'square', vol: 0.025, slideTo: 280, when: 0.03 });
+  },
+  launch() {
+    tone(180, 0.35, { type: 'sine', vol: 0.18, slideTo: 900 });
+    tone(360, 0.3, { type: 'triangle', vol: 0.06, slideTo: 1500, when: 0.02 });
+    tone(1200, 0.9, { type: 'sine', vol: 0.05, slideTo: 300, when: 0.25 });
+  },
   /** Globito de reacción. */
   pop() { tone(620, 0.07, { type: 'sine', vol: 0.1, slideTo: 980 }); },
   /** Croar cortito (cuando la ficha cae del último brinco). */

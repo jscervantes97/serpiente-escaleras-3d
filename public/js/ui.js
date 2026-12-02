@@ -170,6 +170,20 @@ export function createUI({ onTurnColor }) {
       hide() { $('#duel').classList.add('hidden'); },
     },
 
+    /** Letrero "¿Cuchara? 😎" que baja colgando antes del lanzamiento. */
+    spoon: {
+      async sign() {
+        const el = $('#spoon-sign');
+        el.classList.remove('hidden', 'out');
+        void el.offsetWidth;            // reinicia la animación de caída
+        await wait(1.7);
+        el.classList.add('out');
+        await wait(0.35);
+        el.classList.add('hidden');
+      },
+      hide() { $('#spoon-sign').classList.add('hidden'); },
+    },
+
     /** Ranita: ruleta de dirección (3x3) y de cuántos brincos. */
     frog: {
       show(p) {
@@ -226,6 +240,7 @@ export function createUI({ onTurnColor }) {
             <span class="ord"></span>
             <span class="dot" style="background:${p.color.css}"></span>
             <span class="n">${esc(p.name)}</span>
+            <span class="h" title="Tiros anteriores"></span>
             <span class="v">–</span>
           </div>`).join('');
         const row = i => list.querySelector(`.draw-row[data-p="${i}"]`);
@@ -248,6 +263,11 @@ export function createUI({ onTurnColor }) {
           }
           group.forEach(i => {
             const v = row(i).querySelector('.v');
+            // el tiro anterior pasa al historial (chiquito, a la izquierda)
+            if (/^\d$/.test(v.textContent)) {
+              const h = row(i).querySelector('.h');
+              h.textContent = h.textContent ? `${h.textContent} · ${v.textContent}` : v.textContent;
+            }
             v.textContent = '🎲';
             v.classList.add('rolling');
           });

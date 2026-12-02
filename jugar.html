@@ -349,6 +349,8 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
 .draw-row .ord { width: 26px; font-weight: 700; color: var(--accent2); flex: none; }
 .draw-row .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 .draw-row .n { flex: 1; text-align: left; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.draw-row .h { font-size: .8rem; opacity: .6; white-space: nowrap; flex: none; }
+.draw-row .h:not(:empty)::after { content: ' →'; }
 .draw-row .v { width: 34px; font-size: 1.3rem; font-weight: 700; text-align: center; flex: none; }
 .draw-row .v.rolling { animation: shake .3s infinite; opacity: .7; }
 .draw-row.tie { box-shadow: 0 0 0 2px var(--accent2); }
@@ -409,6 +411,30 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   100% { opacity: 0; transform: translate(-50%, -100%) translateY(-60px); }
 }
 
+/* ---------- Letrero de la cuchara ---------- */
+#spoon-sign {
+  position: fixed; top: calc(70px + var(--safe-t)); left: 50%; z-index: 14; pointer-events: none;
+  transform-origin: 50% 0; animation: sign-drop .9s cubic-bezier(.3, 1.4, .5, 1) both, sign-swing 2.2s ease-in-out .9s infinite;
+}
+#spoon-sign .ropes {
+  width: 150px; height: 34px; margin: 0 auto;
+  background: linear-gradient(90deg, transparent 18px, #6b4a2a 18px, #6b4a2a 22px, transparent 22px,
+    transparent 128px, #6b4a2a 128px, #6b4a2a 132px, transparent 132px);
+}
+#spoon-sign .sign-board {
+  padding: 14px 26px 16px; border-radius: 12px; white-space: nowrap;
+  font-size: 2.3rem; font-weight: 700; color: #fff6dd; letter-spacing: 1px;
+  text-shadow: 0 3px 0 #5a3416, 0 0 12px rgba(0,0,0,.35);
+  background: repeating-linear-gradient(0deg, #b9793f 0 14px, #a96b35 14px 16px), #b9793f;
+  border: 5px solid #6b4a2a; box-shadow: 0 14px 30px rgba(0,0,0,.5), inset 0 0 0 3px rgba(255,220,160,.25);
+}
+#spoon-sign .shades { display: inline-block; animation: shades-in .5s .7s ease-out both; }
+#spoon-sign.out { animation: sign-out .35s ease-in forwards; }
+@keyframes sign-drop { from { transform: translate(-50%, -160%) rotate(-6deg); } to { transform: translate(-50%, 0) rotate(0); } }
+@keyframes sign-swing { 0%, 100% { transform: translate(-50%, 0) rotate(-2deg); } 50% { transform: translate(-50%, 0) rotate(2deg); } }
+@keyframes sign-out { to { transform: translate(-50%, -160%); opacity: 0; } }
+@keyframes shades-in { from { transform: translateY(-40px) scale(1.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
 /* ---------- Ranita ---------- */
 #frog {
   position: fixed; top: calc(74px + var(--safe-t)); left: 50%; transform: translateX(-50%);
@@ -460,6 +486,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   #react-panel { top: calc(var(--gap) + var(--safe-t) + 92px); }
   .icon-btn { width: 40px; height: 40px; font-size: 1rem; }
   #toast { font-size: 1.5rem; top: 30%; }
+  #spoon-sign .sign-board { font-size: 1.6rem; padding: 10px 18px 12px; }
   .banner { top: auto; bottom: calc(118px + var(--safe-b)); }
   #toast small { font-size: .9rem; }
   #duel, #mystery, #draw, #frog { top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
@@ -569,7 +596,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
         </select>
       </div>
       <p class="note" id="duel-mode-desc"></p>
-      <p class="note">🎲 Serpientes, escaleras y tuberías se acomodan al azar en cada partida. 🟢 Las tuberías te mandan a otra tubería al azar. ❓ Las casillas misteriosas activan una ruleta de eventos. 🐸 En las casillas de ranita brincas de 1 a 6 casillas en una dirección al azar. 🏁 Justo antes de la meta hay una tubería, una cabeza de serpiente y el final de una escalera.</p>
+      <p class="note">🎲 Serpientes, escaleras y tuberías se acomodan al azar en cada partida. 🟢 Las tuberías te mandan a otra tubería al azar. ❓ Las casillas misteriosas activan una ruleta de eventos. 🐸 En las casillas de ranita brincas de 1 a 6 casillas en una dirección al azar. 🥄 La cuchara te lanza como catapulta a cualquier casilla (nunca a la meta). 🏁 Justo antes de la meta hay una tubería, una cabeza de serpiente y el final de una escalera.</p>
 
       <label class="section-label">Velocidad de animación</label>
       <div id="speed" class="segmented">
@@ -751,6 +778,11 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
     <div class="mys-result"></div>
   </div>
 
+  <div id="spoon-sign" class="hidden" aria-live="polite">
+    <div class="ropes"></div>
+    <div class="sign-board">¿Cuchara? <span class="shades">😎</span></div>
+  </div>
+
   <div id="frog" class="hidden">
     <div class="duel-title frog-title">🐸 ¡RANITA! 🐸</div>
     <div class="frog-who"></div>
@@ -841,7 +873,7 @@ const shuffle = arr => {
 /**
  * Genera una distribución aleatoria del tablero (cambia en cada partida).
  * - Por cada 100 casillas: 10 escaleras, 10 serpientes, 5 tuberías, 5 casillas misteriosas ❓
- *   y 5 casillas de ranita 🐸.
+ *   5 casillas de ranita 🐸 y 5 de cuchara 🥄.
  * - Zona final (extra): meta | vacía | tubería, cabeza de serpiente y final de escalera
  *   (orden al azar). Esas 3 son adicionales: en 100 hay 11 escaleras, 11 serpientes y 6 tuberías.
  */
@@ -931,7 +963,19 @@ function generateLayout(total) {
   }
   frogs.sort((a, b) => a - b);
 
-  return { total, cols: COLS, rows, ladders, snakes, pipes, mystery, frogs };
+  // ---- casillas de cuchara 🥄 (catapulta) ----
+  const spoons = [];
+  const nSpoons = 5 * per100;
+  tries = 0;
+  while (spoons.length < nSpoons && tries++ < 8000) {
+    const c = rnd(5, total - 6);
+    if (used.has(c) || spoons.some(f => Math.abs(f - c) < 3)) continue;
+    spoons.push(c);
+    used.add(c);
+  }
+  spoons.sort((a, b) => a - b);
+
+  return { total, cols: COLS, rows, ladders, snakes, pipes, mystery, frogs, spoons };
 }
 
 // Consecuencias posibles de un duelo
@@ -1015,6 +1059,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'win', p, stats }
   { t:'mystery', p, cell, key, moves:[{p, from, to}], target?, pair?, zone?, cell?, roll? }
   { t:'frog', p, at, dir, jumps, path:[...], bounces:[índices de path donde rebotó], special }
+  { t:'spoon', p, at, to }                     la cuchara-catapulta lanza a p a una casilla al azar
 */
 
 class Engine {
@@ -1029,12 +1074,13 @@ class Engine {
     this.pipeSet = new Set(layout.pipes);
     this.mysterySet = new Set(layout.mystery || []);
     this.frogSet = new Set(layout.frogs || []);
+    this.spoonSet = new Set(layout.spoons || []);
     this.options = { bounce: true, sixExtra: true, duels: true, duelMode: 'random', dice: 1, ...options };
     this.rng = rng;
     this.players = players.map((p, i) => ({
       id: p.id ?? null, name: p.name, color: p.color, cpu: !!p.cpu,
       index: i, pos: 0, frozen: 0,
-      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, duelsWon: 0, duelsLost: 0 },
+      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, spoons: 0, duelsWon: 0, duelsLost: 0 },
     }));
     this.order = this.players.map((_, i) => i);   // orden de turnos (lo decide el sorteo)
     this.current = 0;
@@ -1215,9 +1261,26 @@ class Engine {
       }
     } else if (chain && this.frogSet.has(p.pos)) {
       this.frog(p, ev, true);
+    } else if (chain && this.spoonSet.has(p.pos)) {
+      this.spoon(p, ev);
     } else if (chain && this.mysterySet.has(p.pos)) {
       this.mystery(p, ev);
     }
+  }
+
+  /* ---------- Cuchara 🥄 ---------- */
+  /**
+   * La cuchara lanza a p a cualquier casilla del tablero (nunca la meta ni la misma casilla).
+   * Al caer se aplican escaleras, serpientes y tuberías (no otra cuchara, ranita ni ❓).
+   */
+  spoon(p, ev) {
+    const at = p.pos;
+    let to = this.rint(1, this.total - 2);   // 1 .. total-1 sin repetir la casilla actual
+    if (to >= at) to++;
+    p.stats.spoons++;
+    ev.push({ t: 'spoon', p: p.index, at, to });
+    p.pos = to;
+    this.land(p, ev, false);
   }
 
   /* ---------- Ranita 🐸 ---------- */
@@ -1553,6 +1616,16 @@ Object.assign(sfx, {
     croak(0, 0.32, 1);
     croak(0.42, 0.26, 1.08);
   },
+  /** Cuchara: rechinido al cargarse y "¡boing!" al lanzar. */
+  creak() {
+    tone(140, 0.45, { type: 'sawtooth', vol: 0.05, slideTo: 260 });
+    tone(150, 0.45, { type: 'square', vol: 0.025, slideTo: 280, when: 0.03 });
+  },
+  launch() {
+    tone(180, 0.35, { type: 'sine', vol: 0.18, slideTo: 900 });
+    tone(360, 0.3, { type: 'triangle', vol: 0.06, slideTo: 1500, when: 0.02 });
+    tone(1200, 0.9, { type: 'sine', vol: 0.05, slideTo: 300, when: 0.25 });
+  },
   /** Globito de reacción. */
   pop() { tone(620, 0.07, { type: 'sine', vol: 0.1, slideTo: 980 }); },
   /** Croar cortito (cuando la ficha cae del último brinco). */
@@ -1563,6 +1636,13 @@ Object.assign(sfx, {
 });
 
 // ===== board.js =====
+
+// Cuchara-catapulta: altura del fulcro y ángulos del brazo (eje X; positivo = cucharón abajo)
+const SPOON_PIVOT_Y = 0.24;
+const SPOON_REST = 0.2;
+const SPOON_LOADED = 0.3;
+const SPOON_FIRED = -1.75;
+const SPOON_BIG = 1.8;      // tamaño de la cuchara mientras lanza
 
 /** Opacidad de escaleras y serpientes cuando nadie las está usando. */
 const IDLE_OPACITY = 0.3;
@@ -1615,6 +1695,8 @@ class Board {
     this.mysterySprites = [];
     this.frogSet = new Set(layout.frogs || []);
     this.frogs = {};        // casilla -> grupo 3D de la ranita
+    this.spoonSet = new Set(layout.spoons || []);
+    this.spoons = {};       // casilla -> { group (gira para apuntar), arm (pivote), bowl }
     this.tongues = [];
 
     this.buildBase();
@@ -1625,6 +1707,7 @@ class Board {
     layout.pipes.forEach(n => this.buildPipe(n));
     (layout.mystery || []).forEach(n => this.buildMystery(n));
     (layout.frogs || []).forEach(n => this.buildFrog(n));
+    (layout.spoons || []).forEach(n => this.buildSpoon(n));
   }
 
   /* ---------------- Coordenadas ---------------- */
@@ -1715,6 +1798,20 @@ class Board {
       g.font = 'bold 20px Fredoka, sans-serif';
       g.textAlign = 'left';
       g.fillText(String(n), 10, 18);
+    } else if (this.spoonSet.has(n)) {
+      // casilla de cuchara: mantel a cuadros rojo y blanco
+      g.fillStyle = '#fff6ea';
+      g.fillRect(0, 0, 128, 128);
+      g.fillStyle = 'rgba(214, 40, 40, 0.55)';
+      for (let i = 0; i < 8; i++) {
+        g.fillRect(i * 16, 0, 8, 128);
+        g.fillRect(0, i * 16, 128, 8);
+      }
+      g.fillStyle = 'rgba(255,255,255,0.85)';
+      g.beginPath(); g.arc(64, 104, 18, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#7a1010';
+      g.font = 'bold 26px Fredoka, sans-serif';
+      g.fillText(String(n), 64, 106);
     } else if (this.frogSet.has(n)) {
       // casilla de ranita: agua con un nenúfar
       g.fillStyle = '#2b9fd6';
@@ -2134,6 +2231,96 @@ class Board {
     this.frogs[n] = { group: frog, hop: 0, phase: n * 1.7 };
   }
 
+  /* ---------------- Cuchara-catapulta 🥄 ---------------- */
+  buildSpoon(n) {
+    if (!this.spoonMat) {
+      this.spoonMat = {
+        metal: new THREE.MeshStandardMaterial({ color: 0xdfe3ea, roughness: 0.22, metalness: 0.9, side: THREE.DoubleSide }),
+        wood: new THREE.MeshStandardMaterial({ color: 0x9c6b3c, roughness: 0.7 }),
+      };
+    }
+    const M = this.spoonMat;
+    const p = this.tilePosition(n);
+    const group = new THREE.Group();          // gira (yaw) para apuntar al destino
+    group.position.set(p.x, TILE_TOP, p.z);
+
+    // base de madera (el fulcro)
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.14), M.wood);
+    base.position.set(0, 0.11, -0.3);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.3, 10), M.wood);
+    post.rotation.z = Math.PI / 2;
+    post.position.set(0, SPOON_PIVOT_Y, -0.3);
+
+    // brazo = cuchara; gira alrededor del eje X en el fulcro. El cucharón va hacia +z.
+    const arm = new THREE.Group();
+    arm.position.set(0, SPOON_PIVOT_Y, -0.3);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.04, 0.44, 12), M.metal);
+    handle.rotation.x = Math.PI / 2;
+    handle.position.z = 0.2;
+    const bowl = new THREE.Mesh(
+      new THREE.SphereGeometry(0.17, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M.metal);
+    bowl.scale.set(1, 0.55, 1.3);
+    bowl.position.z = 0.55;
+    arm.add(handle, bowl);
+    arm.rotation.x = SPOON_REST;
+    [base, post, handle, bowl].forEach(m => { m.castShadow = true; });
+    group.add(base, post, arm);
+
+    // en reposo el cucharón mira hacia la cámara (+z) y lanzaría hacia la meta (-z)
+    group.rotation.y = 0;
+    this.group.add(group);
+    this.spoons[n] = { group, arm, bowl };
+  }
+
+  /** Punto (en el mundo) dentro del cucharón donde va la ficha. */
+  spoonBowlPosition(n) {
+    const s = this.spoons[n];
+    s.group.updateMatrixWorld(true);
+    return s.bowl.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, -0.04, 0));
+  }
+
+  /** Gira la cuchara para que el lanzamiento (hacia atrás del cucharón) vaya hacia `target`. */
+  spoonAim(n, target) {
+    const s = this.spoons[n];
+    const d = new THREE.Vector3().subVectors(target, s.group.position);
+    const goal = Math.atan2(-d.x, -d.z);
+    const from = s.group.rotation.y;
+    let delta = ((goal - from) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+    // además crece para que se note bien la catapulta
+    return tween(0.5, e => {
+      s.group.rotation.y = from + delta * e;
+      s.group.scale.setScalar(1 + (SPOON_BIG - 1) * e);
+    }, ease.inOutCubic);
+  }
+
+  /** Carga: el cucharón baja un poco (tensión). onFrame se llama en cada cuadro. */
+  spoonWindUp(n, onFrame) {
+    const s = this.spoons[n];
+    return tween(0.55, e => {
+      s.arm.rotation.x = SPOON_REST + (SPOON_LOADED - SPOON_REST) * e;
+      onFrame?.();
+    }, ease.inOutSine);
+  }
+
+  /** ¡Lanza! El brazo da el golpe hacia arriba y atrás; onFrame(t) se llama en cada cuadro. */
+  spoonFire(n, onFrame) {
+    const s = this.spoons[n];
+    return tween(0.28, (e, t) => {
+      s.arm.rotation.x = SPOON_LOADED + (SPOON_FIRED - SPOON_LOADED) * e;
+      onFrame?.(t);
+    }, t => t * t);
+  }
+
+  /** La cuchara vuelve sola a su posición de reposo, con un rebotito. */
+  spoonReset(n) {
+    const s = this.spoons[n];
+    const from = s.arm.rotation.x;
+    return tween(0.9, (e, t) => {
+      s.arm.rotation.x = from + (SPOON_REST - from) * e + Math.sin(t * Math.PI * 3) * 0.12 * (1 - t);
+      s.group.scale.setScalar(SPOON_BIG + (1 - SPOON_BIG) * e);
+    }, ease.outCubic);
+  }
+
   /** La ranita de la casilla n da un brinco (cuando alguien cae ahí). */
   frogHop(n) {
     const f = this.frogs[n];
@@ -2482,6 +2669,24 @@ class Pawn {
     await this.squash();
   }
 
+  /** Sale disparada por la cuchara-catapulta: arco alto, girando, y aterriza. */
+  async launchTo(target) {
+    const from = this.group.position.clone();
+    const dist = Math.hypot(target.x - from.x, target.z - from.z);
+    const h = 2.6 + dist * 0.32;
+    await tween(1.0 + dist * 0.05, (e, t) => {
+      this.group.position.set(
+        from.x + (target.x - from.x) * t,
+        THREE.MathUtils.lerp(from.y, target.y, t) + 4 * h * t * (1 - t),
+        from.z + (target.z - from.z) * t);
+      this.group.rotation.x = t * Math.PI * 4;
+      this.group.rotation.z = Math.sin(t * Math.PI * 2) * 0.4;
+    }, ease.linear);
+    this.group.rotation.set(0, 0, 0);
+    this.group.position.copy(target);
+    await this.squash();
+  }
+
   /** Bloque de hielo alrededor de la ficha (congelada). */
   setFrozen(on) {
     if (on && !this.ice) {
@@ -2725,6 +2930,20 @@ function createUI({ onTurnColor }) {
       hide() { $('#duel').classList.add('hidden'); },
     },
 
+    /** Letrero "¿Cuchara? 😎" que baja colgando antes del lanzamiento. */
+    spoon: {
+      async sign() {
+        const el = $('#spoon-sign');
+        el.classList.remove('hidden', 'out');
+        void el.offsetWidth;            // reinicia la animación de caída
+        await wait(1.7);
+        el.classList.add('out');
+        await wait(0.35);
+        el.classList.add('hidden');
+      },
+      hide() { $('#spoon-sign').classList.add('hidden'); },
+    },
+
     /** Ranita: ruleta de dirección (3x3) y de cuántos brincos. */
     frog: {
       show(p) {
@@ -2781,6 +3000,7 @@ function createUI({ onTurnColor }) {
             <span class="ord"></span>
             <span class="dot" style="background:${p.color.css}"></span>
             <span class="n">${esc(p.name)}</span>
+            <span class="h" title="Tiros anteriores"></span>
             <span class="v">–</span>
           </div>`).join('');
         const row = i => list.querySelector(`.draw-row[data-p="${i}"]`);
@@ -2803,6 +3023,11 @@ function createUI({ onTurnColor }) {
           }
           group.forEach(i => {
             const v = row(i).querySelector('.v');
+            // el tiro anterior pasa al historial (chiquito, a la izquierda)
+            if (/^\d$/.test(v.textContent)) {
+              const h = row(i).querySelector('.h');
+              h.textContent = h.textContent ? `${h.textContent} · ${v.textContent}` : v.textContent;
+            }
             v.textContent = '🎲';
             v.classList.add('rolling');
           });
@@ -2911,6 +3136,7 @@ class Presenter {
     this.ui.mystery.hide();
     this.ui.draw.hide();
     this.ui.frog.hide();
+    this.ui.spoon.hide();
     this.focus = null;
   }
 
@@ -3179,6 +3405,9 @@ class Presenter {
       case 'frog':
         await this.frogJump(p, e, next);
         break;
+      case 'spoon':
+        await this.spoonLaunch(p, e, next);
+        break;
       case 'win':
         await this.win(p, e.stats);
         break;
@@ -3227,6 +3456,37 @@ class Presenter {
     this.ui.log(`${M.icon} <b>${M.title}</b>: ${esc(detail)}`);
     this.ui.toast(`${M.icon} ${M.title}`, esc(detail));
     await this.applyMoves(e.moves);
+  }
+
+  /** Cuchara-catapulta: letrero, apunta, carga, lanza y la ficha vuela al destino. */
+  async spoonLaunch(p, e, next) {
+    const B = this.board;
+    this.focus = p.pawn.group;
+    this.ui.log(`🥄 ${this.name(e.p)} cayó en una cuchara…`);
+    B.flashTile(e.at, 0xffd08a);
+    await this.ui.spoon.sign();
+
+    const target = B.cellPosition(e.to);
+    this.layoutCell(e.at, false, p);
+    await B.spoonAim(e.at, target);
+    await p.pawn.hopTo(B.spoonBowlPosition(e.at), 0.3, 0.45);
+    const ride = () => p.pawn.position.copy(B.spoonBowlPosition(e.at));
+    sfx.creak();
+    await B.spoonWindUp(e.at, ride);
+    await wait(0.2);
+    sfx.launch();
+    await B.spoonFire(e.at, ride);
+    B.spoonReset(e.at);
+    await p.pawn.launchTo(target);
+    sfx.land();
+    p.pos = e.to;
+    B.flashTile(e.to, 0xffd08a);
+    this.refresh();
+    const dir = e.to > e.at ? '⬆️' : '⬇️';
+    this.ui.toast('🥄 ¡Catapultazo!', `${e.at} → ${e.to}`);
+    this.ui.log(`🥄 ${this.name(e.p)} salió volando de la ${e.at} a la <b>${e.to}</b> ${dir}`);
+    const special = next && next.p === e.p && ['ladder', 'snake', 'pipe'].includes(next.t);
+    if (!special) await this.layoutCell(p.pos);
   }
 
   /** Ranita: ruleta de dirección y número de brincos, luego brinca casilla por casilla. */
@@ -4266,6 +4526,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (board.pipeSet.has(n)) txt += ' · 🟢 tubería sorpresa';
   if (board.mysterySet.has(n)) txt += ' · ❓ casilla misteriosa';
   if (board.frogSet.has(n)) txt += ' · 🐸 ranita';
+  if (board.spoonSet.has(n)) txt += ' · 🥄 cuchara catapulta';
   if (n === board.total - 1) txt += ' · zona final';
   const here = presenter.players.filter(p => p.pos === n).map(p => p.name);
   if (here.length) txt += ` · ${here.join(', ')}`;
