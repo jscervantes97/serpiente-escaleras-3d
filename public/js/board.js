@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { CELL, TILE_TOP, PIPE_H, SNAKE_COLORS } from './config.js';
 import { tween } from './utils.js';
 
+/** Opacidad de escaleras y serpientes cuando nadie las está usando. */
+export const IDLE_OPACITY = 0.3;
+
 /** Desplazamiento para que varias fichas quepan en una misma casilla. */
 export function slotOffset(index, count) {
   if (count <= 1) return new THREE.Vector3();
@@ -269,7 +272,8 @@ export class Board {
       group.add(rung);
     }
     this.group.add(group);
-    this.ladders[from] = { to, curve: center, length: center.getLength() };
+    this.ladders[from] = { to, curve: center, length: center.getLength(), group };
+    this.makeGhost(group);
   }
 
   /* ---------------- Serpientes ---------------- */
@@ -383,7 +387,47 @@ export class Board {
 
     group.add(headGroup);
     this.group.add(group);
-    this.snakes[head] = { to: tail, curve, length: curve.getLength() };
+    this.snakes[head] = { to: tail, curve, length: curve.getLength(), group };
+    this.makeGhost(group);
+  }
+
+  /* ---------------- Transparencia de escaleras y serpientes ---------------- */
+  /** Deja el grupo semitransparente (en reposo no tapa casillas ni fichas). */
+  makeGhost(group) {
+    const mats = new Set();
+    const meshes = [];
+    group.traverse(o => {
+      if (!o.isMesh) return;
+      meshes.push(o);
+      mats.add(o.material);
+    });
+    group.userData.ghost = { mats: [...mats], meshes, active: 0 };
+    this.setOpacity(group, IDLE_OPACITY);
+  }
+
+  setOpacity(group, opacity) {
+    const { mats, meshes } = group.userData.ghost;
+    const solid = opacity >= 0.999;
+    for (const m of mats) {
+      if (m.transparent !== !solid) m.needsUpdate = true;
+      m.transparent = !solid;
+      m.depthWrite = solid;
+      m.opacity = opacity;
+    }
+    for (const o of meshes) o.castShadow = solid;
+  }
+
+  /** Vuelve opaca la escalera/serpiente (on=true) o la regresa a transparente. */
+  highlight(kind, from, on) {
+    const item = (kind === 'ladder' ? this.ladders : this.snakes)[from];
+    const g = item?.group?.userData.ghost;
+    if (!g) return Promise.resolve();
+    g.active += on ? 1 : -1;
+    if (!on && g.active > 0) return Promise.resolve();   // otra ficha la sigue usando
+    const group = item.group;
+    const startO = g.mats[0].opacity;
+    const endO = on ? 1 : IDLE_OPACITY;
+    return tween(0.25, t => this.setOpacity(group, startO + (endO - startO) * t));
   }
 
   /* ---------------- Tuberías (estilo Mario) ---------------- */

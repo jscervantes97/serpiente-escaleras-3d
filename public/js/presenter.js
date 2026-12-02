@@ -173,8 +173,12 @@ export class Presenter {
         this.ui.toast('🪜 ¡Escalera!', `${e.from} → ${e.to}`);
         this.ui.log(`🪜 ${this.name(e.p)} sube de ${e.from} a <b>${e.to}</b>`);
         sfx.ladder();
-        await p.pawn.hopTo(ladder.curve.getPointAt(0).add(new THREE.Vector3(0, 0.04, 0)), 0.18, 0.25);
+        await Promise.all([
+          this.board.highlight('ladder', e.from, true),
+          p.pawn.hopTo(ladder.curve.getPointAt(0).add(new THREE.Vector3(0, 0.04, 0)), 0.18, 0.25),
+        ]);
         await p.pawn.followCurve(ladder.curve, 0.5 + ladder.length * 0.13, { lift: 0.04 });
+        this.board.highlight('ladder', e.from, false);
         await p.pawn.hopTo(this.board.cellPosition(e.to), 0.18, 0.2);
         p.pos = e.to;
         this.board.flashTile(e.to, 0x9cff9c);
@@ -187,8 +191,12 @@ export class Presenter {
         this.ui.toast('🐍 ¡Serpiente!', `${e.from} → ${e.to}`);
         this.ui.log(`🐍 ${this.name(e.p)} baja de ${e.from} a <b>${e.to}</b>`);
         sfx.snake();
-        await p.pawn.hopTo(snake.curve.getPointAt(0).add(new THREE.Vector3(0, 0.12, 0)), 0.2, 0.3);
+        await Promise.all([
+          this.board.highlight('snake', e.from, true),
+          p.pawn.hopTo(snake.curve.getPointAt(0).add(new THREE.Vector3(0, 0.12, 0)), 0.2, 0.3),
+        ]);
         await p.pawn.followCurve(snake.curve, 0.7 + snake.length * 0.14, { lift: 0.12, wobble: 0.25 });
+        this.board.highlight('snake', e.from, false);
         await p.pawn.hopTo(this.board.cellPosition(e.to), 0.18, 0.2);
         p.pos = e.to;
         this.board.flashTile(e.to, 0xff8080);
