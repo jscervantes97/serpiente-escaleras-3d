@@ -1,7 +1,7 @@
 // Motor de reglas puro (sin Three.js ni DOM): se usa igual en el navegador (modo local)
 // y en el servidor (modo en línea). Cada acción devuelve una lista de eventos que el
 // cliente anima con el Presenter.
-import { DUEL_MODES } from './config.js';
+import { DUEL_MODES, MYSTERY_EVENTS } from './config.js';
 
 const sum = a => a.reduce((x, y) => x + y, 0);
 
@@ -21,6 +21,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'frozenSkip', p, unfreeze }
   { t:'extra', p, multi }
   { t:'win', p, stats }
+  { t:'mystery', p, cell, key, moves:[{p, from, to}], target?, pair?, zone?, cell? }
 */
 
 export class Engine {
@@ -33,6 +34,7 @@ export class Engine {
     this.layout = layout;
     this.total = layout.total;
     this.pipeSet = new Set(layout.pipes);
+    this.mysterySet = new Set(layout.mystery || []);
     this.options = { bounce: true, sixExtra: true, duels: true, duelMode: 'random', dice: 1, ...options };
     this.rng = rng;
     this.players = players.map((p, i) => ({
@@ -69,11 +71,12 @@ export class Engine {
     const p = this.players[pi];
     const values = this.rollDice();
     p.stats.rolls++;
+    this.mysteryHit = false;
     ev.push({ t: 'dice', p: pi, values, ctx: 'move' });
     const moved = this.move(p, sum(values), ev);
     if (this.checkWin(ev)) return ev;
 
-    if (moved && this.options.duels && p.pos > 0 && p.pos < this.total) {
+    if (moved && !this.mysteryHit && this.options.duels && p.pos > 0 && p.pos < this.total) {
       const rivals = this.players.filter(o => o !== p && o.pos === p.pos);
       if (rivals.length) {
         const rival = rivals[this.rint(0, rivals.length - 1)];
@@ -186,8 +189,65 @@ export class Engine {
         ev.push({ t: 'pipe', p: p.index, from: p.pos, to });
         p.pos = to;
       }
+    } else if (this.mysterySet.has(p.pos)) {
+      this.mystery(p, ev);
     }
     return true;
+  }
+
+  /** Casilla misteriosa ❓: ruleta de eventos. No activa escaleras, serpientes, tuberías ni duelos. */
+  mystery(p, ev) {
+    this.mysteryHit = true;
+    const keys = Object.keys(MYSTERY_EVENTS);
+    const key = keys[this.rint(0, keys.length - 1)];
+    const players = this.players;
+    const e = { t: 'mystery', p: p.index, at: p.pos, key, moves: [] };
+    const target = new Map();   // índice -> nueva casilla
+
+    if (key === 'shuffle') {
+      const pos = players.map(x => x.pos);
+      let perm = pos, tries = 0;
+      do {
+        perm = [...pos];
+        for (let i = perm.length - 1; i > 0; i--) {
+          const j = this.rint(0, i);
+          [perm[i], perm[j]] = [perm[j], perm[i]];
+        }
+      } while (perm.every((v, i) => v === pos[i]) && tries++ < 20);
+      players.forEach((x, i) => target.set(i, perm[i]));
+    } else if (key === 'swap') {
+      let a, b, tries = 0;
+      do {
+        a = this.rint(0, players.length - 1);
+        b = this.rint(0, players.length - 1);
+      } while ((a === b || players[a].pos === players[b].pos) && tries++ < 30);
+      if (a === b) b = (a + 1) % players.length;
+      e.pair = [a, b];
+      target.set(a, players[b].pos);
+      target.set(b, players[a].pos);
+    } else if (key === 'swapMe') {
+      const others = players.filter(o => o !== p);
+      const t = others[this.rint(0, others.length - 1)];
+      e.target = t.index;
+      target.set(p.index, t.pos);
+      target.set(t.index, p.pos);
+    } else if (key === 'allTo') {
+      e.zone = this.rint(0, 2);
+      e.cell = [0, Math.round(this.total / 2), this.total - 10][e.zone];
+      players.forEach((x, i) => target.set(i, e.cell));
+    } else {
+      // rocket: justo detrás del líder (o +10 si ya eres el líder)
+      const leader = players.filter(o => o !== p).reduce((m, o) => (o.pos > m.pos ? o : m));
+      const to = leader.pos > p.pos + 1 ? leader.pos - 1 : Math.min(this.total - 1, p.pos + 10);
+      target.set(p.index, to);
+    }
+
+    for (const [i, to] of target) {
+      if (players[i].pos !== to) e.moves.push({ p: i, from: players[i].pos, to });
+    }
+    e.moves.forEach(m => { players[m.p].pos = m.to; });
+    p.stats.mysteries = (p.stats.mysteries || 0) + 1;
+    ev.push(e);
   }
 
   checkWin(ev) {

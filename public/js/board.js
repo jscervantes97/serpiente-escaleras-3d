@@ -46,6 +46,8 @@ export class Board {
     this.snakes = {};       // cabeza -> { to, curve, length }
     this.pipes = {};        // casilla -> { group }
     this.pipeSet = new Set(layout.pipes);
+    this.mysterySet = new Set(layout.mystery || []);
+    this.mysterySprites = [];
     this.tongues = [];
 
     this.buildBase();
@@ -54,6 +56,7 @@ export class Board {
     Object.entries(layout.ladders).forEach(([a, b]) => this.buildLadder(+a, +b));
     Object.entries(layout.snakes).forEach(([a, b], i) => this.buildSnake(+a, +b, i));
     layout.pipes.forEach(n => this.buildPipe(n));
+    (layout.mystery || []).forEach(n => this.buildMystery(n));
   }
 
   /* ---------------- Coordenadas ---------------- */
@@ -128,7 +131,23 @@ export class Board {
     g.fillStyle = `hsl(${hue}, 45%, 22%)`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    if (n === this.total) {
+    if (this.mysterySet.has(n)) {
+      // casilla misteriosa: morada con un gran "?"
+      const grad = g.createLinearGradient(0, 0, 128, 128);
+      grad.addColorStop(0, '#5b2bd6');
+      grad.addColorStop(1, '#b05cff');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = 'rgba(255,255,255,0.35)';
+      g.lineWidth = 6;
+      g.strokeRect(5, 5, 118, 118);
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 84px Fredoka, sans-serif';
+      g.fillText('?', 64, 70);
+      g.font = 'bold 20px Fredoka, sans-serif';
+      g.textAlign = 'left';
+      g.fillText(String(n), 10, 18);
+    } else if (n === this.total) {
       g.font = 'bold 64px Fredoka, sans-serif';
       g.fillText('★', 64, 50);
       g.font = 'bold 26px Fredoka, sans-serif';
@@ -407,6 +426,36 @@ export class Board {
     this.pipes[n] = { group: g };
   }
 
+  /* ---------------- Casillas misteriosas ❓ ---------------- */
+  buildMystery(n) {
+    if (!this.qTex) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      const glow = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+      glow.addColorStop(0, 'rgba(210,160,255,0.95)');
+      glow.addColorStop(0.55, 'rgba(150,80,255,0.55)');
+      glow.addColorStop(1, 'rgba(120,60,255,0)');
+      g.fillStyle = glow;
+      g.beginPath(); g.arc(64, 64, 62, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 86px Fredoka, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.shadowColor = 'rgba(60,0,140,0.9)';
+      g.shadowBlur = 10;
+      g.fillText('?', 64, 70);
+      this.qTex = new THREE.CanvasTexture(c);
+      this.qTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.qTex, transparent: true, depthWrite: false }));
+    const p = this.tilePosition(n);
+    sprite.scale.set(0.6, 0.6, 1);
+    sprite.position.set(p.x, 1.05, p.z);
+    this.group.add(sprite);
+    this.mysterySprites.push({ sprite, phase: n });
+  }
+
   /* ---------------- Efectos ---------------- */
   flashTile(n, color = 0xffffff) {
     const mat = this.tileMats[n];
@@ -419,6 +468,12 @@ export class Board {
     for (const t of this.tongues) {
       const s = Math.sin(time * 3 + t.phase);
       t.mesh.scale.set(1, 1, s > 0.85 ? 1 : 0.0001);
+    }
+    // los "?" flotan
+    for (const m of this.mysterySprites) {
+      m.sprite.position.y = 1.05 + Math.sin(time * 2 + m.phase) * 0.08;
+      const s = 0.6 + Math.sin(time * 3 + m.phase) * 0.04;
+      m.sprite.scale.set(s, s, 1);
     }
     // las tuberías "respiran" un poquito
     for (const n in this.pipes) {

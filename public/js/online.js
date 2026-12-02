@@ -27,9 +27,35 @@ export class OnlineClient {
     // la versión de un solo archivo (jugar.html) no tiene servidor
     this.available = !window.__STANDALONE && (location.protocol === 'http:' || location.protocol === 'https:');
     this.name = (() => { try { return localStorage.getItem('sye3d-name') || ''; } catch { return ''; } })();
+    // identidad de esta pestaña: sobrevive recargas y caídas de red, así puedes volver a tu partida
+    this.pid = (() => { try { return sessionStorage.getItem('sye3d-pid') || ''; } catch { return ''; } })();
+    this.lastRoom = null;        // { code, status } para volver a entrar tras una desconexión
+    this.inGame = false;
+    this.retryTimer = null;
     this.bindDom();
     if (this.available) this.connect();
     else this.setStatus('offline');
+
+    // al volver a la pestaña: reconectar de inmediato y retomar el control si estabas en automático
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || !this.available) return;
+      if (!this.connected && !this.ws) { clearTimeout(this.retryTimer); this.retry = 0; this.connect(); }
+    });
+    const wake = () => { if (this.inGame && this.amAway) this.resume(); };
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
+    $('#auto-banner').addEventListener('click', () => this.resume());
+  }
+
+  get mySeat() { return this.players ? this.players.findIndex(p => p.id === this.myId) : -1; }
+  get amAway() { const i = this.mySeat; return i >= 0 && !!this.h.presenter.players[i]?.away; }
+
+  resume() { this.send({ t: 'resume' }); }
+
+  setBanner(id, show, html) {
+    const el = $(id);
+    if (html != null) el.innerHTML = html;
+    el.classList.toggle('hidden', !show);
   }
 
   /* ---------------- conexión ---------------- */
@@ -43,8 +69,7 @@ export class OnlineClient {
       this.connected = true;
       this.retry = 0;
       this.setStatus('online');
-      this.send({ t: 'hello', name: this.name || 'Invitado' });
-      if (this.pendingJoin && this.name) this.joinPending();
+      this.send({ t: 'hello', name: this.name || 'Invitado', pid: this.pid || undefined });
     };
     ws.onmessage = e => {
       let msg;
@@ -52,24 +77,26 @@ export class OnlineClient {
       this.handle(msg);
     };
     ws.onclose = () => {
-      const wasInRoom = !!this.room;
+      if (this.ws !== ws) return;
       this.connected = false;
       this.ws = null;
-      this.myId = null;
       this.setStatus('offline');
-      if (wasInRoom) {
-        this.room = null;
-        this.players = null;
-        this.h.ui.toast('🔌 Conexión perdida', 'Intentando reconectar…');
-        if (['room', 'game'].includes(this.h.currentScreen())) this.h.showScreen('lobby');
+      if (this.room) this.lastRoom = { code: this.room.code, status: this.room.status };
+      this.room = null;
+      if (this.inGame) {
+        // nos quedamos en la pantalla de juego: al reconectar el servidor nos regresa a la partida
+        this.setBanner('#net-banner', true, '🔌 Conexión perdida · reconectando… <small>La CPU juega por ti mientras tanto</small>');
+      } else if (this.h.currentScreen() === 'room') {
+        this.h.ui.toast('🔌 Conexión perdida', 'Reconectando…');
       }
       this.scheduleRetry();
     };
   }
 
   scheduleRetry() {
-    this.retry = Math.min(this.retry + 1, 6);
-    setTimeout(() => this.connect(), 1000 * this.retry);
+    this.retry = Math.min(this.retry + 1, 5);
+    clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(() => this.connect(), this.retry === 1 ? 400 : 1000 * this.retry);
   }
 
   send(msg) {
@@ -94,9 +121,25 @@ export class OnlineClient {
   /* ---------------- mensajes del servidor ---------------- */
   handle(msg) {
     switch (msg.t) {
-      case 'welcome':
+      case 'welcome': {
         this.myId = msg.id;
+        this.pid = msg.pid;
+        try { sessionStorage.setItem('sye3d-pid', msg.pid); } catch { /* sin almacenamiento */ }
+        this.setBanner('#net-banner', false);
+        if (msg.resumed) break;   // el servidor nos manda de vuelta a la partida ('start' con resume)
+        const last = this.lastRoom;
+        this.lastRoom = null;
+        if (this.pendingJoin && this.name) {
+          this.joinPending();
+        } else if (last && (this.inGame || last.status === 'waiting')) {
+          // estábamos en una sala o partida: intentar volver con el código
+          this.send({ t: 'joinRoom', code: last.code });
+          if (this.inGame) this.rejoinTimer = setTimeout(() => this.lostGame(), 2500);
+        } else if (this.inGame) {
+          this.lostGame();
+        }
         break;
+      }
       case 'online': {
         const badge = $('#online-badge');
         badge.dataset.count = msg.count;
@@ -114,7 +157,8 @@ export class OnlineClient {
         this.room = msg;
         this.renderRoom();
         const screen = this.h.currentScreen();
-        if (msg.status === 'waiting' && (screen === 'lobby' || screen === 'game' || !prev)) {
+        if (msg.status === 'waiting' && (screen === 'lobby' || screen === 'game' || screen === 'home' || !prev)) {
+          this.inGame = false;
           $('#win').classList.add('hidden');
           this.h.showScreen('room');
         }
@@ -122,33 +166,61 @@ export class OnlineClient {
         break;
       }
       case 'error':
+        if (this.inGame && this.rejoinTimer) { clearTimeout(this.rejoinTimer); this.rejoinTimer = null; this.lostGame(); }
         this.flash(msg.msg);
         break;
       case 'start': {
+        clearTimeout(this.rejoinTimer);
+        this.rejoinTimer = null;
         const board = this.h.buildBoard(msg.layout);
         this.players = msg.players;
-        this.actor = null;
+        this.actor = msg.resume ? msg.resume.actor : null;
         this.sentAct = false;
+        this.inGame = true;
         this.h.presenter.begin(board, msg.players, msg.options,
           i => !!this.players && this.players[i].id === this.myId);
-        this.h.enterGame(board);
+        if (msg.resume) this.h.presenter.restore(msg.resume);
+        this.h.enterGame(board, !!msg.resume);
+        if (msg.resume) this.h.ui.toast('🔄 ¡De vuelta en la partida!');
+        this.setBanner('#auto-banner', false);
+        break;
+      }
+      case 'presence': {
+        if (!this.players) return;
+        this.h.presenter.setPresence(msg.p, msg.away, msg.reason);
+        if (msg.p === this.mySeat) {
+          this.setBanner('#auto-banner', msg.away,
+            '🤖 Estabas inactivo: la CPU está jugando por ti. <b>Toca aquí para retomar</b>');
+        }
         break;
       }
       case 'events': {
         if (!this.players) return;
         this.actor = msg.actor;
         this.sentAct = false;
-        msg.events.forEach(e => { if (e.t === 'left') this.players[e.p].cpu = true; });
         const seq = msg.seq;
+        if (msg.events.some(e => e.t === 'win')) this.inGame = false;
         this.h.presenter.play(msg.events).then(() => this.send({ t: 'ack', seq }));
         break;
       }
     }
   }
 
+  /** Ya no se pudo volver a la partida (terminó o se cerró la sala). */
+  lostGame() {
+    this.inGame = false;
+    this.players = null;
+    this.setBanner('#net-banner', false);
+    this.setBanner('#auto-banner', false);
+    this.h.presenter.clear();
+    this.h.showScreen('lobby');
+    this.flash('La partida en la que estabas ya terminó o se cerró.');
+  }
+
   /** El usuario quiere tirar (botón, duelo o Espacio). */
   requestAct() {
     if (!this.players || this.sentAct || this.h.presenter.busy) return;
+    if (this.amAway) this.resume();
     const p = this.players[this.actor];
     if (!p || p.id !== this.myId) return;
     this.sentAct = true;
@@ -160,7 +232,11 @@ export class OnlineClient {
   leaveRoom() {
     this.send({ t: 'leaveRoom' });
     this.room = null;
+    this.lastRoom = null;
     this.players = null;
+    this.inGame = false;
+    this.setBanner('#auto-banner', false);
+    this.setBanner('#net-banner', false);
     this.h.presenter.clear();
     this.h.showScreen('lobby');
   }

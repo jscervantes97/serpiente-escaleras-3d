@@ -86,7 +86,7 @@
         </select>
       </div>
       <p class="note" id="duel-mode-desc"></p>
-      <p class="note">🎲 Serpientes, escaleras y tuberías se acomodan al azar en cada partida. 🟢 Las tuberías te mandan a otra tubería al azar: puedes avanzar… o retroceder.</p>
+      <p class="note">🎲 Serpientes, escaleras y tuberías se acomodan al azar en cada partida. 🟢 Las tuberías te mandan a otra tubería al azar. ❓ Las casillas misteriosas activan una ruleta de eventos. 🏁 Justo antes de la meta hay una tubería, una cabeza de serpiente y el final de una escalera.</p>
 
       <label class="section-label">Velocidad de animación</label>
       <div id="speed" class="segmented">
@@ -240,6 +240,25 @@
     </div>
     <div class="duel-status">Ambos tiran: gana el total más alto</div>
   </div>
+
+  <!-- ===== Casilla misteriosa ===== -->
+  <div id="mystery" class="hidden">
+    <div class="duel-title mys-title">❓ ¡CASILLA MISTERIOSA! ❓</div>
+    <div class="mys-who"></div>
+    <div class="stake">
+      <span class="stake-icon">❓</span>
+      <div class="stake-text">
+        <div class="stake-label">Evento</div>
+        <div class="stake-title">…</div>
+        <div class="stake-desc"></div>
+      </div>
+    </div>
+    <div class="mys-pick hidden"></div>
+    <div class="mys-result"></div>
+  </div>
+
+  <div id="net-banner" class="banner hidden"></div>
+  <button id="auto-banner" class="banner auto hidden"></button>
 
   <div id="toast"></div>
   <div id="tooltip"></div>

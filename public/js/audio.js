@@ -74,3 +74,9 @@ Object.assign(sfx, {
     [2093, 1760, 2349, 1568].forEach((f, i) => tone(f, 0.25, { type: 'sine', vol: 0.06, when: i * 0.06 }));
   },
 });
+
+Object.assign(sfx, {
+  mystery() {
+    [523, 784, 659, 988, 784, 1175].forEach((f, i) => tone(f, 0.12, { type: 'triangle', vol: 0.08, when: i * 0.07 }));
+  },
+});

@@ -4,7 +4,7 @@ import { slotOffset, startSlot } from './board.js';
 import { Pawn } from './pawn.js';
 import { sfx } from './audio.js';
 import { wait, esc } from './utils.js';
-import { DUEL_MODES, PLAYER_COLORS } from './config.js';
+import { DUEL_MODES, PLAYER_COLORS, MYSTERY_EVENTS, MYSTERY_ZONES } from './config.js';
 
 const sumOf = a => a.reduce((x, y) => x + y, 0);
 const diceText = v => (v.length > 1 ? `${v.join(' + ')} = ${sumOf(v)}` : String(v[0]));
@@ -34,6 +34,7 @@ export class Presenter {
     this.players = [];
     this.confetti.clear();
     this.ui.duel.hide();
+    this.ui.mystery.hide();
     this.focus = null;
   }
 
@@ -56,6 +57,47 @@ export class Presenter {
   }
 
   refresh(current = this.current) { this.ui.renderPlayers(this.players, current, this.total); }
+
+  /** Reanuda una partida en curso con el estado que manda el servidor (reconexión). */
+  restore(snap) {
+    this.players.forEach((p, i) => {
+      p.pos = snap.positions[i];
+      p.frozen = snap.frozen[i];
+      p.away = snap.away[i];
+      if (snap.left[i]) p.cpu = true;
+      p.pawn.setFrozen(p.frozen > 0);
+    });
+    new Set(snap.positions).forEach(c => this.layoutCell(c, true));
+    this.current = snap.current;
+    const actor = this.players[snap.actor ?? snap.current];
+    this.focus = actor.pawn.group;
+    this.refresh();
+    this.ui.log('🔄 Te reconectaste a la partida.');
+    if (snap.phase === 'duel' && snap.duel) {
+      const d = snap.duel;
+      this.ui.duel.show(this.players[d.a], this.players[d.b]);
+      this.ui.duel.showStake(d.mode);
+      if (d.ra != null) this.ui.duel.setValue(0, d.ra);
+      const side = d.ra == null ? 0 : 1;
+      this.ui.duel.prompt(side, this.canAct(snap.actor), actor.cpu);
+      this.ui.setTurn(this.players[snap.current], false);
+    } else {
+      this.ui.setTurn(actor, this.canAct(snap.actor));
+    }
+  }
+
+  /** Un jugador se desconectó, quedó inactivo o volvió. */
+  setPresence(i, away, reason) {
+    const p = this.players[i];
+    if (!p) return;
+    p.away = away;
+    const n = this.name(i);
+    if (reason === 'disconnected') this.ui.log(`🔌 ${n} se desconectó; la CPU juega por él hasta que vuelva`);
+    else if (reason === 'left') this.ui.log(`🚪 ${n} salió; la CPU juega por él`);
+    else if (reason === 'idle') this.ui.log(`💤 ${n} está inactivo; la CPU juega por él`);
+    else if (reason === 'back') this.ui.log(`👋 ${n} volvió a la partida`);
+    this.refresh();
+  }
 
   /** Encola eventos; la promesa se resuelve cuando terminan de animarse. */
   play(events) {
@@ -239,10 +281,68 @@ export class Presenter {
         this.ui.log(`🔌 ${this.name(e.p)} se desconectó; la CPU juega por él`);
         this.refresh();
         break;
+      case 'mystery':
+        await this.mystery(p, e);
+        break;
       case 'win':
         await this.win(p, e.stats);
         break;
     }
+  }
+
+  /** Casilla misteriosa: ruleta de eventos y luego mover a todos los afectados. */
+  async mystery(p, e) {
+    const M = MYSTERY_EVENTS[e.key];
+    this.focus = p.pawn.group;
+    this.board.flashTile(e.at, 0xc89bff);
+    this.ui.log(`❓ ${this.name(e.p)} cayó en una casilla misteriosa…`);
+    sfx.mystery();
+    this.ui.mystery.show(p);
+    await this.ui.mystery.spin(e.key);
+
+    const nm = i => this.players[i].name;
+    let detail = '';
+    if (e.key === 'swapMe') {
+      const names = this.players.filter(o => o.index !== e.p).map(o => o.name);
+      await this.ui.mystery.pick(names, nm(e.target));
+      detail = `${nm(e.p)} ⇄ ${nm(e.target)}`;
+    } else if (e.key === 'allTo') {
+      await this.ui.mystery.pick(MYSTERY_ZONES, MYSTERY_ZONES[e.zone]);
+      detail = e.cell === 0 ? 'Todos regresan a la salida' : `Todos a la casilla ${e.cell}`;
+    } else if (e.key === 'swap') {
+      detail = `${nm(e.pair[0])} ⇄ ${nm(e.pair[1])}`;
+    } else if (e.key === 'rocket') {
+      detail = `${nm(e.p)} vuela a la casilla ${e.moves[0]?.to ?? p.pos}`;
+    } else {
+      detail = 'Todos a un lugar nuevo';
+    }
+    if (!e.moves.length) detail += ' (nadie se movió)';
+    this.ui.mystery.result(detail);
+    await wait(1.6);
+    this.ui.mystery.hide();
+    this.ui.log(`${M.icon} <b>${M.title}</b>: ${esc(detail)}`);
+    this.ui.toast(`${M.icon} ${M.title}`, esc(detail));
+    await this.applyMoves(e.moves);
+  }
+
+  /** Mueve volando a varias fichas a la vez (eventos misteriosos). */
+  async applyMoves(moves) {
+    if (!moves.length) return;
+    const affected = new Set();
+    moves.forEach(m => {
+      affected.add(m.from);
+      affected.add(m.to);
+      this.players[m.p].pos = m.to;
+    });
+    sfx.fly();
+    await Promise.all(moves.map(m => {
+      const pl = this.players[m.p];
+      const here = this.players.filter(o => o.pos === m.to);
+      const offset = m.to === 0 ? startSlot(pl.index) : slotOffset(here.indexOf(pl), here.length);
+      return pl.pawn.flyTo(this.board.cellPosition(m.to).add(offset));
+    }));
+    this.refresh();
+    await Promise.all([...affected].map(c => this.layoutCell(c)));
   }
 
   async walk(p, e) {

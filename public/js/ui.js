@@ -1,9 +1,29 @@
 // Interfaz HTML: ranking, turno, bitácora, avisos, duelo y pantalla de victoria.
 import { $, esc, wait, randInt } from './utils.js';
-import { DUEL_MODES } from './config.js';
+import { DUEL_MODES, MYSTERY_EVENTS } from './config.js';
 import { sfx } from './audio.js';
 
 const duelSide = i => document.querySelector(`#duel .side[data-side="${i}"]`);
+
+/** Ruleta genérica: va mostrando opciones cada vez más lento hasta caer en `finalKey`. */
+async function spinRoulette(keys, finalKey, show, steps = 15) {
+  let idx = randInt(0, keys.length - 1);
+  const f = keys.indexOf(finalKey);
+  const n = steps + (((f - idx - steps) % keys.length) + keys.length) % keys.length;
+  for (let i = 0; i < n; i++) {
+    idx = (idx + 1) % keys.length;
+    show(keys[idx]);
+    sfx.tick();
+    await wait(0.05 + i * i * 0.0012);
+  }
+  show(finalKey);
+}
+
+function fillStake(stake, m) {
+  stake.querySelector('.stake-icon').textContent = m.icon;
+  stake.querySelector('.stake-title').textContent = m.title;
+  stake.querySelector('.stake-desc').textContent = m.desc;
+}
 
 export function createUI({ onTurnColor }) {
   let toastTimer = null;
@@ -25,6 +45,7 @@ export function createUI({ onTurnColor }) {
             <div class="top">
               <span class="name">${esc(p.name)}</span>
               ${p.frozen ? '<span title="Congelado">❄️</span>' : ''}
+              ${p.away ? '<span class="away" title="La CPU juega por este jugador">🤖</span>' : ''}
               ${p.cpu ? '<span class="cpu">CPU</span>' : ''}
               <span class="pos">${p.pos === 0 ? 'Salida' : `${p.pos}/${total}`}</span>
             </div>
@@ -91,31 +112,23 @@ export function createUI({ onTurnColor }) {
       },
       /** Animación tipo ruleta que revela la consecuencia del duelo. */
       async spinStake(finalKey, spin) {
-        const keys = Object.keys(DUEL_MODES);
         const stake = $('#duel .stake');
-        const show = k => {
-          const m = DUEL_MODES[k];
-          stake.querySelector('.stake-icon').textContent = m.icon;
-          stake.querySelector('.stake-title').textContent = m.title;
-          stake.querySelector('.stake-desc').textContent = m.desc;
-        };
+        const show = k => fillStake(stake, DUEL_MODES[k]);
         if (spin) {
           stake.classList.add('spinning');
-          let idx = randInt(0, keys.length - 1);
-          const f = keys.indexOf(finalKey);
-          const n = 15 + (((f - idx - 15) % keys.length) + keys.length) % keys.length;
-          for (let i = 0; i < n; i++) {
-            idx = (idx + 1) % keys.length;
-            show(keys[idx]);
-            sfx.tick();
-            await wait(0.05 + i * i * 0.0012);
-          }
+          await spinRoulette(Object.keys(DUEL_MODES), finalKey, show);
           stake.classList.remove('spinning');
         }
         show(finalKey);
         stake.classList.add('locked');
         sfx.stake();
         await wait(spin ? 1.6 : 1.3);
+      },
+      /** Muestra la consecuencia ya elegida, sin ruleta (al reconectarse a mitad de un duelo). */
+      showStake(mode) {
+        const stake = $('#duel .stake');
+        fillStake(stake, DUEL_MODES[mode]);
+        stake.classList.add('locked');
       },
       prompt(side, canAct, isCpu) {
         const s = duelSide(side);
@@ -155,6 +168,41 @@ export function createUI({ onTurnColor }) {
         $('#duel .duel-status').innerHTML = outcomeHtml;
       },
       hide() { $('#duel').classList.add('hidden'); },
+    },
+
+    mystery: {
+      show(p) {
+        const box = $('#mystery');
+        box.querySelector('.mys-who').innerHTML = `<span style="color:${p.color.css}">●</span> ${esc(p.name)} cayó en una casilla misteriosa`;
+        const stake = box.querySelector('.stake');
+        stake.classList.remove('locked', 'spinning');
+        stake.querySelector('.stake-icon').textContent = '❓';
+        stake.querySelector('.stake-title').textContent = '…';
+        stake.querySelector('.stake-desc').textContent = '';
+        box.querySelector('.mys-pick').classList.add('hidden');
+        box.querySelector('.mys-result').textContent = '';
+        box.classList.remove('hidden');
+      },
+      async spin(finalKey) {
+        const stake = $('#mystery .stake');
+        stake.classList.add('spinning');
+        await spinRoulette(Object.keys(MYSTERY_EVENTS), finalKey, k => fillStake(stake, MYSTERY_EVENTS[k]), 18);
+        stake.classList.remove('spinning');
+        stake.classList.add('locked');
+        sfx.stake();
+        await wait(1.3);
+      },
+      /** Segunda ruleta (jugador o zona). */
+      async pick(labels, finalLabel) {
+        const el = $('#mystery .mys-pick');
+        el.classList.remove('hidden', 'locked');
+        await spinRoulette(labels, finalLabel, l => { el.textContent = l; }, 12);
+        el.classList.add('locked');
+        sfx.clash();
+        await wait(0.9);
+      },
+      result(text) { $('#mystery .mys-result').textContent = text; },
+      hide() { $('#mystery').classList.add('hidden'); },
     },
   };
 

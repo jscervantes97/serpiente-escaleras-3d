@@ -237,6 +237,19 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   border-radius: 8px; font-size: .85rem; opacity: 0; transition: opacity .12s; z-index: 10; white-space: nowrap;
 }
 
+/* ---------- Avisos de conexión / modo automático ---------- */
+.banner {
+  position: fixed; top: calc(70px + var(--safe-t)); left: 50%; transform: translateX(-50%); z-index: 14;
+  width: max-content; max-width: calc(100% - 24px); padding: 10px 16px; border-radius: 14px; border: 0;
+  background: rgba(160, 40, 40, .92); color: #fff; font: inherit; font-size: .92rem; text-align: center;
+  box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: bannerIn .3s ease-out;
+}
+@keyframes bannerIn { from { opacity: 0; transform: translateX(-50%) translateY(-8px); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes bannerPulse { 50% { transform: translateX(-50%) scale(1.04); } }
+.banner small { display: block; opacity: .85; font-size: .8rem; }
+.banner.auto { background: rgba(58, 134, 255, .94); cursor: pointer; animation: bannerPulse 1.6s infinite; }
+.pl .away { font-size: .85rem; }
+
 /* ---------- Ganador ---------- */
 .trophy { font-size: 3.6rem; animation: bounce 1s infinite alternate ease-in-out; }
 @keyframes bounce { to { transform: translateY(-10px) rotate(-6deg); } }
@@ -287,6 +300,25 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
 .duel-status { margin-top: 10px; font-size: .85rem; opacity: .9; }
 .duel-status b { color: var(--accent2); }
 
+/* ---------- Casilla misteriosa ---------- */
+#mystery {
+  position: fixed; top: calc(74px + var(--safe-t)); left: 50%; transform: translateX(-50%);
+  width: min(420px, calc(100% - 24px)); z-index: 12;
+  background: linear-gradient(160deg, rgba(58, 22, 120, .94), rgba(18, 10, 48, .94));
+  color: #fff; border-radius: 20px; padding: 14px 16px 16px; text-align: center;
+  box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 0 2px rgba(190, 140, 255, .55);
+  animation: pop .3s ease-out;
+}
+.mys-title { color: #e2c8ff; text-shadow: 0 0 14px rgba(170, 100, 255, .8); }
+.mys-who { margin-top: 4px; font-size: .9rem; opacity: .9; }
+#mystery .stake.locked { background: rgba(190, 140, 255, .2); box-shadow: 0 0 0 2px #c89bff, 0 0 24px rgba(190,140,255,.4); }
+.mys-pick {
+  margin-top: 10px; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.1);
+  font-size: 1.4rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mys-pick.locked { background: rgba(255, 179, 71, .25); box-shadow: 0 0 0 2px var(--accent2); animation: pop .3s ease-out; }
+.mys-result { margin-top: 10px; font-weight: 700; color: var(--accent2); min-height: 1.2em; }
+
 @keyframes shake { 50% { transform: rotate(8deg) scale(1.1); } }
 @keyframes pulse { 50% { transform: scale(1.05); } }
 
@@ -311,8 +343,10 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   #top-actions { gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 132px; }
   .icon-btn { width: 40px; height: 40px; font-size: 1rem; }
   #toast { font-size: 1.5rem; top: 30%; }
+  .banner { top: auto; bottom: calc(118px + var(--safe-b)); }
   #toast small { font-size: .9rem; }
-  #duel { top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
+  #duel, #mystery { top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
+  .mys-pick { font-size: 1.15rem; padding: 8px; }
   .duel-title { font-size: 1.1rem; }
   .stake { padding: 8px 10px; gap: 8px; margin-top: 6px; }
   .stake-icon { font-size: 1.6rem; width: 34px; }
@@ -327,7 +361,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   #players-panel { max-height: calc(100dvh - 30px); width: 190px; }
   #roll-area { left: auto; right: calc(12px + var(--safe-r)); transform: none; width: 200px; bottom: calc(10px + var(--safe-b)); }
   #turn-label { font-size: .9rem; }
-  #duel { top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
+  #duel, #mystery { top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
   .stake-desc { display: none; }
   #toast { top: 40%; }
 }

@@ -1,25 +1,33 @@
 // Lobby, salas y partidas en línea. El servidor es la autoridad: corre el motor,
 // decide los dados y manda los eventos a todos los jugadores de la sala.
+//
+// Reconexión: cada navegador manda un identificador persistente (pid). Si un jugador se
+// desconecta a media partida, su asiento se conserva y la CPU juega por él; al volver
+// (mismo pid, o mismo nombre + código de sala) recupera su lugar.
 import crypto from 'node:crypto';
 import { generateLayout, maxDiceFor, BOARD_SIZES, PLAYER_COLORS, DUEL_MODES } from '../public/js/config.js';
 import { Engine } from '../public/js/engine.js';
 
-const MAX_PLAYERS = PLAYER_COLORS.length;   // 8
-const CPU_DELAY = Number(process.env.CPU_DELAY_MS) || 700;        // ms antes de que tire la CPU (tras las animaciones)
-const ACK_TIMEOUT = 12000;    // ms máximo esperando que los clientes terminen de animar
-const AFK_TIMEOUT = 45000;    // ms antes de tirar automáticamente por un humano inactivo
+const MAX_PLAYERS = PLAYER_COLORS.length;                       // 8
+const CPU_DELAY = Number(process.env.CPU_DELAY_MS) || 700;      // ms antes de que tire la CPU
+const ACK_TIMEOUT = 12000;                                      // ms máximo esperando animaciones
+const AFK_TIMEOUT = Number(process.env.AFK_MS) || 45000;        // inactividad → modo automático
+const EMPTY_TTL = Number(process.env.EMPTY_TTL_MS) || 10 * 60 * 1000; // partida sin nadie conectado
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 const cleanName = n => String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || 'Jugador';
+const pubId = pid => crypto.createHash('sha256').update('sye3d:' + pid).digest('hex').slice(0, 16);
+const validPid = pid => typeof pid === 'string' && /^[A-Za-z0-9-]{16,64}$/.test(pid);
 
 export class Lobby {
   constructor() {
-    this.clients = new Map();   // id -> client
-    this.rooms = new Map();     // code -> Room
+    this.clients = new Map();   // id de conexión -> client
+    this.rooms = new Map();     // código -> Room
   }
 
   connect(ws) {
-    const client = { id: crypto.randomUUID(), ws, name: 'Jugador', room: null };
+    // pid: identidad persistente (secreta); pub: identificador público que ven los demás
+    const client = { id: crypto.randomUUID(), pid: null, pub: null, ws, name: 'Jugador', room: null };
     this.clients.set(client.id, client);
     ws.on('message', raw => {
       let msg;
@@ -27,7 +35,6 @@ export class Lobby {
       if (msg && typeof msg.t === 'string') this.handle(client, msg);
     });
     ws.on('close', () => this.disconnect(client));
-    this.send(client, { t: 'welcome', id: client.id });
     this.broadcastOnline();
   }
 
@@ -38,18 +45,15 @@ export class Lobby {
   disconnect(client) {
     if (!this.clients.has(client.id)) return;
     this.clients.delete(client.id);
-    if (client.room) client.room.leave(client);
+    if (client.room) client.room.leave(client, { disconnected: true });
     this.broadcastOnline();
   }
 
   handle(client, msg) {
+    if (msg.t === 'hello') return this.hello(client, msg);
+    if (!client.pid) return;   // primero hay que presentarse
     const room = client.room;
     switch (msg.t) {
-      case 'hello':
-        client.name = cleanName(msg.name);
-        this.send(client, this.lobbyState());
-        if (room) room.broadcastState();
-        break;
       case 'createRoom': {
         if (room) room.leave(client);
         const r = new Room(this, this.newCode(), client);
@@ -61,7 +65,14 @@ export class Lobby {
         const r = this.rooms.get(String(msg.code || '').toUpperCase().trim());
         if (!r) return this.send(client, { t: 'error', msg: 'No existe una sala con ese código.' });
         if (r === room) return;
-        if (r.status !== 'waiting') return this.send(client, { t: 'error', msg: 'Esa sala ya está jugando.' });
+        if (r.status === 'playing') {
+          // ¿es un jugador que vuelve a su asiento? (mismo pid o mismo nombre)
+          const seat = r.reclaimableSeat(client);
+          if (seat < 0) return this.send(client, { t: 'error', msg: 'Esa sala ya está jugando. Si eras parte de la partida, entra con el mismo nombre.' });
+          if (room) room.leave(client);
+          return r.rejoin(client, seat);
+        }
+        if (r.status !== 'waiting') return this.send(client, { t: 'error', msg: 'Esa sala ya terminó su partida.' });
         if (r.members.length + r.settings.cpus >= MAX_PLAYERS) return this.send(client, { t: 'error', msg: 'La sala está llena.' });
         if (room) room.leave(client);
         r.join(client);
@@ -74,6 +85,36 @@ export class Lobby {
       default:
         if (room) room.handle(client, msg);
     }
+  }
+
+  hello(client, msg) {
+    client.name = cleanName(msg.name);
+    if (client.pid) {
+      // ya se había presentado: sólo cambió su nombre
+      this.send(client, this.lobbyState());
+      if (client.room && client.room.status !== 'playing') client.room.broadcastState();
+      return;
+    }
+    let pid = validPid(msg.pid) ? msg.pid : null;
+    // pestaña duplicada con el mismo pid: se le da uno nuevo
+    if (pid && [...this.clients.values()].some(c => c !== client && c.pid === pid)) pid = null;
+    client.pid = pid || crypto.randomUUID();
+    client.pub = pubId(client.pid);
+
+    const found = this.findSeat(client.pid);
+    this.send(client, { t: 'welcome', id: client.pub, pid: client.pid, resumed: !!found });
+    if (found) found.room.rejoin(client, found.seat);
+    else this.send(client, this.lobbyState());
+  }
+
+  /** Asiento de una partida en curso que dejó este pid por desconexión. */
+  findSeat(pid) {
+    for (const room of this.rooms.values()) {
+      if (room.status !== 'playing') continue;
+      const seat = room.seats.findIndex(s => s.human && s.pid === pid && !s.left && !room.isConnected(pid));
+      if (seat >= 0) return { room, seat };
+    }
+    return null;
   }
 
   newCode() {
@@ -89,8 +130,8 @@ export class Lobby {
       t: 'lobby',
       rooms: [...this.rooms.values()].map(r => ({
         code: r.code,
-        host: r.host?.name ?? '',
-        players: r.members.length + r.settings.cpus,
+        host: r.host?.name ?? r.seats?.find(s => s.human)?.name ?? '',
+        players: r.status === 'playing' ? r.seats.length : r.members.length + r.settings.cpus,
         max: MAX_PLAYERS,
         status: r.status,
         size: r.settings.size,
@@ -100,7 +141,7 @@ export class Lobby {
 
   broadcastLobby() {
     const state = this.lobbyState();
-    for (const c of this.clients.values()) if (!c.room) this.send(c, state);
+    for (const c of this.clients.values()) if (c.pid && !c.room) this.send(c, state);
   }
 
   broadcastOnline() {
@@ -123,17 +164,22 @@ class Room {
     this.lobby = lobby;
     this.code = code;
     this.host = host;
-    this.members = [];
+    this.members = [];          // clientes conectados ahora mismo
     this.status = 'waiting';    // 'waiting' | 'playing' | 'finished'
     this.settings = {
       size: 100, dice: 1, cpus: 0,
       bounce: true, sixExtra: true, duels: true, duelMode: 'random',
     };
     this.engine = null;
+    this.seats = null;          // [{ pid, pub, name, human, away, left }] alineado con engine.players
     this.seq = 0;
     this.pendingAcks = new Set();
     this.timers = {};
+    this.paused = false;
   }
+
+  isConnected(pid) { return this.members.some(m => m.pid === pid); }
+  seatOf(client) { return this.seats ? this.seats.findIndex(s => s.human && s.pid === client.pid) : -1; }
 
   /* ---------- miembros ---------- */
   join(client) {
@@ -143,30 +189,95 @@ class Room {
     this.lobby.broadcastOnline();
   }
 
-  leave(client) {
+  leave(client, { disconnected = false } = {}) {
+    if (!this.members.includes(client)) return;
     this.members = this.members.filter(m => m !== client);
     client.room = null;
+
+    if (this.status === 'playing') {
+      const i = this.seatOf(client);
+      if (i >= 0 && !this.seats[i].left) {
+        // desconexión: asiento reservado (vuelve solo); salida voluntaria: puede volver con el código
+        this.seats[i].away = true;
+        if (!disconnected) this.seats[i].left = true;
+        this.broadcast({ t: 'presence', p: i, away: true, reason: disconnected ? 'disconnected' : 'left' });
+      }
+      this.pendingAcks.delete(client.pid);
+      if (this.host === client) this.host = this.members[0] || null;
+      if (!this.members.length) {
+        // nadie conectado: pausar la partida un rato por si vuelven
+        this.paused = true;
+        this.clearTimers();
+        this.timers.empty = setTimeout(() => this.lobby.removeRoom(this), EMPTY_TTL);
+      } else if (!this.pendingAcks.size) {
+        this.afterAnimations();
+      }
+      this.broadcastState();
+      this.lobby.broadcastOnline();
+      return;
+    }
+
     if (!this.members.length) return this.lobby.removeRoom(this);
     if (this.host === client) this.host = this.members[0];
-
-    if (this.engine && this.status === 'playing') {
-      const p = this.engine.players.find(pl => pl.id === client.id);
-      if (p && !p.cpu) {
-        p.cpu = true;   // la CPU juega por quien se fue
-        this.broadcast({ t: 'events', seq: ++this.seq, events: [{ t: 'left', p: p.index }], actor: this.engine.actor });
-        this.pendingAcks.delete(client.id);
-        if (this.engine.actor === p.index) this.afterAnimations();
-      }
-      this.pendingAcks.delete(client.id);
-      if (!this.pendingAcks.size) this.afterAnimations();
-    } else if (this.settings.cpus + this.members.length > MAX_PLAYERS) {
+    if (this.settings.cpus + this.members.length > MAX_PLAYERS) {
       this.settings.cpus = MAX_PLAYERS - this.members.length;
     }
     this.broadcastState();
     this.lobby.broadcastOnline();
   }
 
-  isConnected(id) { return this.members.some(m => m.id === id); }
+  /** Asiento que este cliente puede recuperar entrando con el código (mismo pid o mismo nombre). */
+  reclaimableSeat(client) {
+    if (!this.seats) return -1;
+    const free = s => s.human && !this.isConnected(s.pid);
+    let i = this.seats.findIndex(s => free(s) && s.pid === client.pid);
+    if (i < 0) i = this.seats.findIndex(s => free(s) && s.name.toLowerCase() === client.name.toLowerCase());
+    return i;
+  }
+
+  /** Un jugador vuelve a su asiento en la partida en curso. */
+  rejoin(client, i) {
+    clearTimeout(this.timers.empty);
+    const seat = this.seats[i];
+    if (seat.pid !== client.pid) {
+      // recuperado por nombre: el asiento pasa a la nueva identidad
+      seat.pid = client.pid;
+      seat.pub = client.pub;
+      this.players[i].id = client.pub;
+      this.engine.players[i].id = client.pub;
+    }
+    seat.away = false;
+    seat.left = false;
+    client.room = this;
+    this.members.push(client);
+    if (!this.host || !this.members.includes(this.host)) this.host = client;
+
+    this.lobby.send(client, {
+      t: 'start', layout: this.layout, players: this.players, options: this.options,
+      resume: this.snapshot(),
+    });
+    this.broadcast({ t: 'presence', p: i, away: false, reason: 'back' });
+    this.broadcastState();
+    this.lobby.broadcastOnline();
+    if (this.paused) {
+      this.paused = false;
+      this.afterAnimations();
+    }
+  }
+
+  snapshot() {
+    const e = this.engine;
+    return {
+      positions: e.players.map(p => p.pos),
+      frozen: e.players.map(p => p.frozen),
+      away: this.seats.map(s => s.away),
+      left: this.seats.map(s => s.left),
+      current: e.current,
+      phase: e.phase,
+      actor: e.actor,
+      duel: e.duel ? { a: e.duel.a, b: e.duel.b, mode: e.duel.mode, ra: e.duel.ra, rb: e.duel.rb } : null,
+    };
+  }
 
   /* ---------- mensajes ---------- */
   handle(client, msg) {
@@ -181,9 +292,12 @@ class Room {
       case 'act':
         if (this.status === 'playing') this.act(client);
         break;
+      case 'resume':
+        if (this.status === 'playing') this.wakeUp(client);
+        break;
       case 'ack':
         if (this.status === 'playing' && msg.seq === this.seq) {
-          this.pendingAcks.delete(client.id);
+          this.pendingAcks.delete(client.pid);
           if (!this.pendingAcks.size) this.afterAnimations();
         }
         break;
@@ -191,6 +305,7 @@ class Room {
         if (isHost && this.status === 'finished') {
           this.status = 'waiting';
           this.engine = null;
+          this.seats = null;
           this.clearTimers();
           this.broadcastState();
           this.lobby.broadcastOnline();
@@ -215,10 +330,10 @@ class Room {
     return {
       t: 'room',
       code: this.code,
-      hostId: this.host?.id,
+      hostId: this.host?.pub,
       status: this.status,
       settings: this.settings,
-      members: this.members.map((m, i) => ({ id: m.id, name: m.name, color: i })),
+      members: this.members.map((m, i) => ({ id: m.pub, name: m.name, color: i })),
       max: MAX_PLAYERS,
     };
   }
@@ -233,23 +348,22 @@ class Room {
   /* ---------- partida ---------- */
   start() {
     const st = this.settings;
-    const total = this.members.length + st.cpus;
-    if (total < 2) {
+    if (this.members.length + st.cpus < 2) {
       this.lobby.send(this.host, { t: 'error', msg: 'Se necesitan al menos 2 jugadores (puedes agregar CPU).' });
       return;
     }
-    const layout = generateLayout(st.size);
-    const players = [
-      ...this.members.map((m, i) => ({ id: m.id, name: m.name, color: i, cpu: false })),
-      ...Array.from({ length: st.cpus }, (_, i) => ({ id: null, name: `CPU ${i + 1}`, color: this.members.length + i, cpu: true })),
+    this.seats = [
+      ...this.members.map(m => ({ pid: m.pid, pub: m.pub, name: m.name, human: true, away: false, left: false })),
+      ...Array.from({ length: st.cpus }, (_, i) => ({ pid: null, pub: null, name: `CPU ${i + 1}`, human: false, away: false, left: false })),
     ];
-    const options = {
-      bounce: st.bounce, sixExtra: st.sixExtra, duels: st.duels, duelMode: st.duelMode, dice: st.dice,
-    };
-    this.engine = new Engine({ layout, players, options });
+    this.players = this.seats.map((s, i) => ({ id: s.pub, name: s.name, color: i, cpu: !s.human }));
+    this.layout = generateLayout(st.size);
+    this.options = { bounce: st.bounce, sixExtra: st.sixExtra, duels: st.duels, duelMode: st.duelMode, dice: st.dice };
+    this.engine = new Engine({ layout: this.layout, players: this.players, options: this.options });
     this.status = 'playing';
     this.seq = 0;
-    this.broadcast({ t: 'start', layout, players, options });
+    this.paused = false;
+    this.broadcast({ t: 'start', layout: this.layout, players: this.players, options: this.options });
     this.broadcastState();
     this.lobby.broadcastOnline();
     this.emit(this.engine.start());
@@ -263,31 +377,57 @@ class Room {
       this.status = 'finished';
       this.broadcastState();
       this.lobby.broadcastOnline();
+      if (!this.members.length) this.lobby.removeRoom(this);
       return;
     }
+    if (this.paused) return;
     // esperar a que todos terminen de ver las animaciones
-    this.pendingAcks = new Set(this.members.map(m => m.id));
+    this.pendingAcks = new Set(this.members.map(m => m.pid));
     this.timers.ack = setTimeout(() => this.afterAnimations(), ACK_TIMEOUT);
+    if (!this.pendingAcks.size) this.afterAnimations();
+  }
+
+  /** ¿La CPU juega por este asiento? */
+  autoplay(i) {
+    const s = this.seats[i];
+    return !s.human || s.away || !this.isConnected(s.pid);
   }
 
   afterAnimations() {
     clearTimeout(this.timers.ack);
-    if (!this.engine || this.engine.phase === 'over' || this.status !== 'playing') return;
+    if (!this.engine || this.engine.phase === 'over' || this.status !== 'playing' || this.paused) return;
     const a = this.engine.actor;
-    const p = this.engine.players[a];
     clearTimeout(this.timers.cpu);
     clearTimeout(this.timers.afk);
-    if (p.cpu || !this.isConnected(p.id)) {
+    if (this.autoplay(a)) {
       this.timers.cpu = setTimeout(() => this.doAct(a), CPU_DELAY);
     } else {
-      this.timers.afk = setTimeout(() => this.doAct(a), AFK_TIMEOUT);
+      // humano inactivo: pasa a modo automático hasta que vuelva a interactuar
+      this.timers.afk = setTimeout(() => {
+        if (this.engine?.actor !== a) return;
+        this.seats[a].away = true;
+        this.broadcast({ t: 'presence', p: a, away: true, reason: 'idle' });
+        this.doAct(a);
+      }, AFK_TIMEOUT);
     }
   }
 
+  /** El jugador vuelve a tomar el control (estaba en automático). */
+  wakeUp(client) {
+    const i = this.seatOf(client);
+    if (i < 0 || !this.seats[i].away) return;
+    this.seats[i].away = false;
+    this.seats[i].left = false;
+    this.broadcast({ t: 'presence', p: i, away: false, reason: 'back' });
+    // si la CPU estaba por tirar en su lugar, ahora le toca a él
+    if (this.engine.actor === i && !this.pendingAcks.size) this.afterAnimations();
+  }
+
   act(client) {
-    const a = this.engine.actor;
-    if (a == null || this.engine.players[a].id !== client.id) return;
-    this.doAct(a);
+    const i = this.seatOf(client);
+    if (i < 0) return;
+    if (this.seats[i].away) this.wakeUp(client);
+    if (this.engine.actor === i) this.doAct(i);
   }
 
   doAct(a) {

@@ -130,13 +130,14 @@ document.querySelectorAll('[data-go]').forEach(b =>
 $('#btn-local').addEventListener('click', () => { sfx.unlock(); showScreen('setup'); });
 $('#btn-online').addEventListener('click', () => { sfx.unlock(); showScreen(online.room ? 'room' : 'lobby'); });
 
-function enterGame(b) {
+function enterGame(b, resumed = false) {
   showScreen('game');
   ring.visible = true;
   $('#players-panel').classList.toggle('collapsed', isPhone() && presenter.players.length > 3);
   if (b.rows > 10 || isPhone()) {
     setFollow(true);
-    flyCamera(b.cellPosition(0).setY(0), new THREE.Vector3(0, isPhone() ? 10 : 8.5, isPhone() ? 9.5 : 8));
+    const from = resumed && presenter.focus ? presenter.focus.position.clone().setY(0) : b.cellPosition(0).setY(0);
+    flyCamera(from, new THREE.Vector3(0, isPhone() ? 10 : 8.5, isPhone() ? 9.5 : 8));
   } else {
     resetView();
   }
@@ -280,10 +281,10 @@ const online = new OnlineClient({
   buildBoard: layout => buildBoard(layout),
   showScreen,
   currentScreen: () => screen,
-  enterGame: b => {
+  enterGame: (b, resumed) => {
     mode = 'online';
     online.updateWinButtons();
-    enterGame(b);
+    enterGame(b, resumed);
   },
 });
 
@@ -383,6 +384,8 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (board.ladders[n]) txt += ` · 🪜 sube a ${board.ladders[n].to}`;
   if (board.snakes[n]) txt += ` · 🐍 baja a ${board.snakes[n].to}`;
   if (board.pipeSet.has(n)) txt += ' · 🟢 tubería sorpresa';
+  if (board.mysterySet.has(n)) txt += ' · ❓ casilla misteriosa';
+  if (n === board.total - 1) txt += ' · zona final';
   const here = presenter.players.filter(p => p.pos === n).map(p => p.name);
   if (here.length) txt += ` · ${here.join(', ')}`;
   tooltip.textContent = txt;

@@ -67,11 +67,18 @@ Revisión de salud: `GET /health` → `{ ok, online, rooms }`.
 
 ## Reglas
 
-- Tablero de **100, 200 o 300 casillas**. Serpientes, escaleras y tuberías se generan **al azar en cada partida**.
+- Tablero de **100, 200 o 300 casillas**. Serpientes, escaleras y tuberías se generan **al azar en cada partida**: por cada 100 casillas hay 10 escaleras, 10 serpientes, 5 tuberías y 5 casillas misteriosas, más las 3 extra de la zona final (en 100: 11 escaleras, 11 serpientes y 6 tuberías).
 - 2 a 8 jugadores, cada uno humano o CPU.
 - **Dados**: 1 en el tablero de 100; hasta 2 en el de 200 y hasta 3 en el de 300. Se suman.
 - **Ranking** en vivo ordenado por cercanía a la meta.
-- **Tuberías** 🟢: al caer en una entras y sales por otra al azar — puedes avanzar o retroceder (8, 12 o 16 según el tablero).
+- **Tuberías** 🟢: al caer en una entras y sales por otra al azar — puedes avanzar o retroceder.
+- **Zona final**: `meta | vacía | X | X | X`, donde las tres X son una tubería, una cabeza de serpiente y el **final de una escalera** (la escalera sube hasta ahí desde más abajo), en orden al azar.
+- **Casillas misteriosas** ❓ (5 por cada 100): una ruleta elige un evento. Lo que pase ahí no activa escaleras, serpientes, tuberías ni duelos.
+  - 🔀 **Revolución**: todos cambian de lugar al azar.
+  - 🔄 **Cambio de lugares**: dos jugadores al azar intercambian posiciones.
+  - 🎯 **El destino elige**: otra ruleta elige a un jugador y quien cayó intercambia lugar con él.
+  - 🌋 **¡Todos a…!**: otra ruleta manda a todos a la salida, a la mitad o casi a la meta.
+  - 🚀 **Cohete**: quedas justo detrás del líder (si vas primero, avanzas 10).
 - **Rebote** (opcional): si te pasas de la meta, retrocedes lo que sobra; si no, necesitas el número exacto.
 - **Turno extra** (opcional): un 6, o con varios dados, que todos salgan iguales.
 - **Duelos** (opcional): si caes en la casilla de otro jugador, ambos tiran; gana el total más alto (empate = tiran otra vez). Antes se anuncia lo que está en juego:

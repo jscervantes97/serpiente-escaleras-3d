@@ -247,6 +247,19 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   border-radius: 8px; font-size: .85rem; opacity: 0; transition: opacity .12s; z-index: 10; white-space: nowrap;
 }
 
+/* ---------- Avisos de conexión / modo automático ---------- */
+.banner {
+  position: fixed; top: calc(70px + var(--safe-t)); left: 50%; transform: translateX(-50%); z-index: 14;
+  width: max-content; max-width: calc(100% - 24px); padding: 10px 16px; border-radius: 14px; border: 0;
+  background: rgba(160, 40, 40, .92); color: #fff; font: inherit; font-size: .92rem; text-align: center;
+  box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: bannerIn .3s ease-out;
+}
+@keyframes bannerIn { from { opacity: 0; transform: translateX(-50%) translateY(-8px); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes bannerPulse { 50% { transform: translateX(-50%) scale(1.04); } }
+.banner small { display: block; opacity: .85; font-size: .8rem; }
+.banner.auto { background: rgba(58, 134, 255, .94); cursor: pointer; animation: bannerPulse 1.6s infinite; }
+.pl .away { font-size: .85rem; }
+
 /* ---------- Ganador ---------- */
 .trophy { font-size: 3.6rem; animation: bounce 1s infinite alternate ease-in-out; }
 @keyframes bounce { to { transform: translateY(-10px) rotate(-6deg); } }
@@ -297,6 +310,25 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
 .duel-status { margin-top: 10px; font-size: .85rem; opacity: .9; }
 .duel-status b { color: var(--accent2); }
 
+/* ---------- Casilla misteriosa ---------- */
+#mystery {
+  position: fixed; top: calc(74px + var(--safe-t)); left: 50%; transform: translateX(-50%);
+  width: min(420px, calc(100% - 24px)); z-index: 12;
+  background: linear-gradient(160deg, rgba(58, 22, 120, .94), rgba(18, 10, 48, .94));
+  color: #fff; border-radius: 20px; padding: 14px 16px 16px; text-align: center;
+  box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 0 2px rgba(190, 140, 255, .55);
+  animation: pop .3s ease-out;
+}
+.mys-title { color: #e2c8ff; text-shadow: 0 0 14px rgba(170, 100, 255, .8); }
+.mys-who { margin-top: 4px; font-size: .9rem; opacity: .9; }
+#mystery .stake.locked { background: rgba(190, 140, 255, .2); box-shadow: 0 0 0 2px #c89bff, 0 0 24px rgba(190,140,255,.4); }
+.mys-pick {
+  margin-top: 10px; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.1);
+  font-size: 1.4rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mys-pick.locked { background: rgba(255, 179, 71, .25); box-shadow: 0 0 0 2px var(--accent2); animation: pop .3s ease-out; }
+.mys-result { margin-top: 10px; font-weight: 700; color: var(--accent2); min-height: 1.2em; }
+
 @keyframes shake { 50% { transform: rotate(8deg) scale(1.1); } }
 @keyframes pulse { 50% { transform: scale(1.05); } }
 
@@ -321,8 +353,10 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   #top-actions { gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 132px; }
   .icon-btn { width: 40px; height: 40px; font-size: 1rem; }
   #toast { font-size: 1.5rem; top: 30%; }
+  .banner { top: auto; bottom: calc(118px + var(--safe-b)); }
   #toast small { font-size: .9rem; }
-  #duel { top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
+  #duel, #mystery { top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
+  .mys-pick { font-size: 1.15rem; padding: 8px; }
   .duel-title { font-size: 1.1rem; }
   .stake { padding: 8px 10px; gap: 8px; margin-top: 6px; }
   .stake-icon { font-size: 1.6rem; width: 34px; }
@@ -337,7 +371,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   #players-panel { max-height: calc(100dvh - 30px); width: 190px; }
   #roll-area { left: auto; right: calc(12px + var(--safe-r)); transform: none; width: 200px; bottom: calc(10px + var(--safe-b)); }
   #turn-label { font-size: .9rem; }
-  #duel { top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
+  #duel, #mystery { top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
   .stake-desc { display: none; }
   #toast { top: 40%; }
 }
@@ -420,7 +454,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
         </select>
       </div>
       <p class="note" id="duel-mode-desc"></p>
-      <p class="note">🎲 Serpientes, escaleras y tuberías se acomodan al azar en cada partida. 🟢 Las tuberías te mandan a otra tubería al azar: puedes avanzar… o retroceder.</p>
+      <p class="note">🎲 Serpientes, escaleras y tuberías se acomodan al azar en cada partida. 🟢 Las tuberías te mandan a otra tubería al azar. ❓ Las casillas misteriosas activan una ruleta de eventos. 🏁 Justo antes de la meta hay una tubería, una cabeza de serpiente y el final de una escalera.</p>
 
       <label class="section-label">Velocidad de animación</label>
       <div id="speed" class="segmented">
@@ -575,6 +609,25 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
     <div class="duel-status">Ambos tiran: gana el total más alto</div>
   </div>
 
+  <!-- ===== Casilla misteriosa ===== -->
+  <div id="mystery" class="hidden">
+    <div class="duel-title mys-title">❓ ¡CASILLA MISTERIOSA! ❓</div>
+    <div class="mys-who"></div>
+    <div class="stake">
+      <span class="stake-icon">❓</span>
+      <div class="stake-text">
+        <div class="stake-label">Evento</div>
+        <div class="stake-title">…</div>
+        <div class="stake-desc"></div>
+      </div>
+    </div>
+    <div class="mys-pick hidden"></div>
+    <div class="mys-result"></div>
+  </div>
+
+  <div id="net-banner" class="banner hidden"></div>
+  <button id="auto-banner" class="banner auto hidden"></button>
+
   <div id="toast"></div>
   <div id="tooltip"></div>
 
@@ -631,20 +684,56 @@ const SNAKE_COLORS = [
 
 const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
 
+const shuffle = arr => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = rnd(0, i);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
 /**
- * Genera una distribución aleatoria del tablero (cambia en cada partida):
- * serpientes, escaleras y tuberías.
- * Tuberías: 8, 12 o 16 según el tamaño (100 / 200 / 300).
+ * Genera una distribución aleatoria del tablero (cambia en cada partida).
+ * - Por cada 100 casillas: 10 escaleras, 10 serpientes, 5 tuberías y 5 casillas misteriosas ❓.
+ * - Zona final (extra): meta | vacía | tubería, cabeza de serpiente y final de escalera
+ *   (orden al azar). Esas 3 son adicionales: en 100 hay 11 escaleras, 11 serpientes y 6 tuberías.
  */
 function generateLayout(total) {
   const rows = total / COLS;
   const rowOf = n => Math.floor((n - 1) / COLS);
-  const used = new Set([1, total]);
+  const used = new Set([1, total, total - 1]);   // la penúltima siempre queda vacía
   const ladders = {};
   const snakes = {};
+  const pipes = [];
+  const mystery = [];
 
-  const nLadders = Math.round(total * 0.08);
-  const nSnakes = Math.round(total * 0.09);
+  // ---- zona final ----
+  const finalCells = [total - 4, total - 3, total - 2];
+  const kinds = shuffle(['pipe', 'snake', 'ladder']);
+  finalCells.forEach(c => used.add(c));
+  finalCells.forEach((c, i) => {
+    if (kinds[i] === 'ladder') {
+      // la escalera LLEGA a esta casilla (empieza más abajo en el tablero)
+      let a, tries = 0;
+      do { a = c - rnd(COLS - 2, Math.min(42, Math.round(total * 0.45))); }
+      while ((a < 2 || used.has(a) || rowOf(a) === rowOf(c)) && tries++ < 500);
+      ladders[a] = c;
+      used.add(a);
+    } else if (kinds[i] === 'pipe') pipes.push(c);
+    else {
+      let t, tries = 0;
+      do { t = c - rnd(COLS + 2, Math.min(48, Math.round(total * 0.5))); }
+      while ((t < 2 || used.has(t) || rowOf(t) === rowOf(c)) && tries++ < 500);
+      snakes[c] = t;
+      used.add(t);
+    }
+  });
+
+  // ---- escaleras y serpientes al azar ----
+  const per100 = total / 100;
+  const nLadders = 10 * per100 + 1;   // +1 = la de la zona final
+  const nSnakes = 10 * per100 + 1;
   let tries = 0;
   while (Object.keys(ladders).length < nLadders && tries++ < 5000) {
     const a = rnd(2, total - COLS - 1);
@@ -662,18 +751,29 @@ function generateLayout(total) {
     used.add(h).add(t);
   }
 
-  const pipes = [];
-  const nPipes = 4 + total / 25; // 8, 12, 16
+  // ---- tuberías ----
+  const nPipes = 5 * per100 + 1;     // 6, 11, 16 (+1 = la de la zona final)
   tries = 0;
   while (pipes.length < nPipes && tries++ < 8000) {
-    const c = rnd(4, total - 2);
+    const c = rnd(4, total - 5);
     if (used.has(c) || pipes.some(p => Math.abs(p - c) < 3)) continue;
     pipes.push(c);
     used.add(c);
   }
   pipes.sort((a, b) => a - b);
 
-  return { total, cols: COLS, rows, ladders, snakes, pipes };
+  // ---- casillas misteriosas ----
+  const nMystery = 5 * per100;
+  tries = 0;
+  while (mystery.length < nMystery && tries++ < 8000) {
+    const c = rnd(5, total - 6);
+    if (used.has(c) || mystery.some(m => Math.abs(m - c) < 3)) continue;
+    mystery.push(c);
+    used.add(c);
+  }
+  mystery.sort((a, b) => a - b);
+
+  return { total, cols: COLS, rows, ladders, snakes, pipes, mystery };
 }
 
 // Consecuencias posibles de un duelo
@@ -694,6 +794,17 @@ const DUEL_MODES = {
 
 /** Máximo de dados según el tamaño del tablero: 100 → 1, 200 → 2, 300 → 3. */
 const maxDiceFor = total => Math.max(1, Math.floor(total / 100));
+
+// Eventos de las casillas misteriosas ❓
+const MYSTERY_EVENTS = {
+  shuffle: { icon: '🔀', title: 'Revolución', desc: 'Todos los jugadores cambian de lugar al azar.' },
+  swap: { icon: '🔄', title: 'Cambio de lugares', desc: 'Dos jugadores al azar intercambian sus posiciones.' },
+  swapMe: { icon: '🎯', title: 'El destino elige', desc: 'Una ruleta elige a un jugador y tú intercambias tu lugar con él.' },
+  allTo: { icon: '🌋', title: '¡Todos a…!', desc: 'Todos los jugadores van a la salida, a la mitad o casi a la meta.' },
+  rocket: { icon: '🚀', title: 'Cohete', desc: 'Sales disparado hasta quedar justo detrás del líder. Si tú vas primero, avanzas 10.' },
+};
+
+const MYSTERY_ZONES = ['🏁 Salida', '⛰️ Mitad', '🏆 Casi meta'];
 
 // ===== engine.js =====
 // Motor de reglas puro (sin Three.js ni DOM): se usa igual en el navegador (modo local)
@@ -718,6 +829,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'frozenSkip', p, unfreeze }
   { t:'extra', p, multi }
   { t:'win', p, stats }
+  { t:'mystery', p, cell, key, moves:[{p, from, to}], target?, pair?, zone?, cell? }
 */
 
 class Engine {
@@ -730,6 +842,7 @@ class Engine {
     this.layout = layout;
     this.total = layout.total;
     this.pipeSet = new Set(layout.pipes);
+    this.mysterySet = new Set(layout.mystery || []);
     this.options = { bounce: true, sixExtra: true, duels: true, duelMode: 'random', dice: 1, ...options };
     this.rng = rng;
     this.players = players.map((p, i) => ({
@@ -766,11 +879,12 @@ class Engine {
     const p = this.players[pi];
     const values = this.rollDice();
     p.stats.rolls++;
+    this.mysteryHit = false;
     ev.push({ t: 'dice', p: pi, values, ctx: 'move' });
     const moved = this.move(p, sum(values), ev);
     if (this.checkWin(ev)) return ev;
 
-    if (moved && this.options.duels && p.pos > 0 && p.pos < this.total) {
+    if (moved && !this.mysteryHit && this.options.duels && p.pos > 0 && p.pos < this.total) {
       const rivals = this.players.filter(o => o !== p && o.pos === p.pos);
       if (rivals.length) {
         const rival = rivals[this.rint(0, rivals.length - 1)];
@@ -883,8 +997,65 @@ class Engine {
         ev.push({ t: 'pipe', p: p.index, from: p.pos, to });
         p.pos = to;
       }
+    } else if (this.mysterySet.has(p.pos)) {
+      this.mystery(p, ev);
     }
     return true;
+  }
+
+  /** Casilla misteriosa ❓: ruleta de eventos. No activa escaleras, serpientes, tuberías ni duelos. */
+  mystery(p, ev) {
+    this.mysteryHit = true;
+    const keys = Object.keys(MYSTERY_EVENTS);
+    const key = keys[this.rint(0, keys.length - 1)];
+    const players = this.players;
+    const e = { t: 'mystery', p: p.index, at: p.pos, key, moves: [] };
+    const target = new Map();   // índice -> nueva casilla
+
+    if (key === 'shuffle') {
+      const pos = players.map(x => x.pos);
+      let perm = pos, tries = 0;
+      do {
+        perm = [...pos];
+        for (let i = perm.length - 1; i > 0; i--) {
+          const j = this.rint(0, i);
+          [perm[i], perm[j]] = [perm[j], perm[i]];
+        }
+      } while (perm.every((v, i) => v === pos[i]) && tries++ < 20);
+      players.forEach((x, i) => target.set(i, perm[i]));
+    } else if (key === 'swap') {
+      let a, b, tries = 0;
+      do {
+        a = this.rint(0, players.length - 1);
+        b = this.rint(0, players.length - 1);
+      } while ((a === b || players[a].pos === players[b].pos) && tries++ < 30);
+      if (a === b) b = (a + 1) % players.length;
+      e.pair = [a, b];
+      target.set(a, players[b].pos);
+      target.set(b, players[a].pos);
+    } else if (key === 'swapMe') {
+      const others = players.filter(o => o !== p);
+      const t = others[this.rint(0, others.length - 1)];
+      e.target = t.index;
+      target.set(p.index, t.pos);
+      target.set(t.index, p.pos);
+    } else if (key === 'allTo') {
+      e.zone = this.rint(0, 2);
+      e.cell = [0, Math.round(this.total / 2), this.total - 10][e.zone];
+      players.forEach((x, i) => target.set(i, e.cell));
+    } else {
+      // rocket: justo detrás del líder (o +10 si ya eres el líder)
+      const leader = players.filter(o => o !== p).reduce((m, o) => (o.pos > m.pos ? o : m));
+      const to = leader.pos > p.pos + 1 ? leader.pos - 1 : Math.min(this.total - 1, p.pos + 10);
+      target.set(p.index, to);
+    }
+
+    for (const [i, to] of target) {
+      if (players[i].pos !== to) e.moves.push({ p: i, from: players[i].pos, to });
+    }
+    e.moves.forEach(m => { players[m.p].pos = m.to; });
+    p.stats.mysteries = (p.stats.mysteries || 0) + 1;
+    ev.push(e);
   }
 
   checkWin(ev) {
@@ -1063,6 +1234,12 @@ Object.assign(sfx, {
   },
 });
 
+Object.assign(sfx, {
+  mystery() {
+    [523, 784, 659, 988, 784, 1175].forEach((f, i) => tone(f, 0.12, { type: 'triangle', vol: 0.08, when: i * 0.07 }));
+  },
+});
+
 // ===== board.js =====
 
 /** Desplazamiento para que varias fichas quepan en una misma casilla. */
@@ -1109,6 +1286,8 @@ class Board {
     this.snakes = {};       // cabeza -> { to, curve, length }
     this.pipes = {};        // casilla -> { group }
     this.pipeSet = new Set(layout.pipes);
+    this.mysterySet = new Set(layout.mystery || []);
+    this.mysterySprites = [];
     this.tongues = [];
 
     this.buildBase();
@@ -1117,6 +1296,7 @@ class Board {
     Object.entries(layout.ladders).forEach(([a, b]) => this.buildLadder(+a, +b));
     Object.entries(layout.snakes).forEach(([a, b], i) => this.buildSnake(+a, +b, i));
     layout.pipes.forEach(n => this.buildPipe(n));
+    (layout.mystery || []).forEach(n => this.buildMystery(n));
   }
 
   /* ---------------- Coordenadas ---------------- */
@@ -1191,7 +1371,23 @@ class Board {
     g.fillStyle = `hsl(${hue}, 45%, 22%)`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    if (n === this.total) {
+    if (this.mysterySet.has(n)) {
+      // casilla misteriosa: morada con un gran "?"
+      const grad = g.createLinearGradient(0, 0, 128, 128);
+      grad.addColorStop(0, '#5b2bd6');
+      grad.addColorStop(1, '#b05cff');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = 'rgba(255,255,255,0.35)';
+      g.lineWidth = 6;
+      g.strokeRect(5, 5, 118, 118);
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 84px Fredoka, sans-serif';
+      g.fillText('?', 64, 70);
+      g.font = 'bold 20px Fredoka, sans-serif';
+      g.textAlign = 'left';
+      g.fillText(String(n), 10, 18);
+    } else if (n === this.total) {
       g.font = 'bold 64px Fredoka, sans-serif';
       g.fillText('★', 64, 50);
       g.font = 'bold 26px Fredoka, sans-serif';
@@ -1470,6 +1666,36 @@ class Board {
     this.pipes[n] = { group: g };
   }
 
+  /* ---------------- Casillas misteriosas ❓ ---------------- */
+  buildMystery(n) {
+    if (!this.qTex) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      const glow = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+      glow.addColorStop(0, 'rgba(210,160,255,0.95)');
+      glow.addColorStop(0.55, 'rgba(150,80,255,0.55)');
+      glow.addColorStop(1, 'rgba(120,60,255,0)');
+      g.fillStyle = glow;
+      g.beginPath(); g.arc(64, 64, 62, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 86px Fredoka, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.shadowColor = 'rgba(60,0,140,0.9)';
+      g.shadowBlur = 10;
+      g.fillText('?', 64, 70);
+      this.qTex = new THREE.CanvasTexture(c);
+      this.qTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.qTex, transparent: true, depthWrite: false }));
+    const p = this.tilePosition(n);
+    sprite.scale.set(0.6, 0.6, 1);
+    sprite.position.set(p.x, 1.05, p.z);
+    this.group.add(sprite);
+    this.mysterySprites.push({ sprite, phase: n });
+  }
+
   /* ---------------- Efectos ---------------- */
   flashTile(n, color = 0xffffff) {
     const mat = this.tileMats[n];
@@ -1482,6 +1708,12 @@ class Board {
     for (const t of this.tongues) {
       const s = Math.sin(time * 3 + t.phase);
       t.mesh.scale.set(1, 1, s > 0.85 ? 1 : 0.0001);
+    }
+    // los "?" flotan
+    for (const m of this.mysterySprites) {
+      m.sprite.position.y = 1.05 + Math.sin(time * 2 + m.phase) * 0.08;
+      const s = 0.6 + Math.sin(time * 3 + m.phase) * 0.04;
+      m.sprite.scale.set(s, s, 1);
     }
     // las tuberías "respiran" un poquito
     for (const n in this.pipes) {
@@ -1876,6 +2108,26 @@ class Confetti {
 
 const duelSide = i => document.querySelector(`#duel .side[data-side="${i}"]`);
 
+/** Ruleta genérica: va mostrando opciones cada vez más lento hasta caer en `finalKey`. */
+async function spinRoulette(keys, finalKey, show, steps = 15) {
+  let idx = randInt(0, keys.length - 1);
+  const f = keys.indexOf(finalKey);
+  const n = steps + (((f - idx - steps) % keys.length) + keys.length) % keys.length;
+  for (let i = 0; i < n; i++) {
+    idx = (idx + 1) % keys.length;
+    show(keys[idx]);
+    sfx.tick();
+    await wait(0.05 + i * i * 0.0012);
+  }
+  show(finalKey);
+}
+
+function fillStake(stake, m) {
+  stake.querySelector('.stake-icon').textContent = m.icon;
+  stake.querySelector('.stake-title').textContent = m.title;
+  stake.querySelector('.stake-desc').textContent = m.desc;
+}
+
 function createUI({ onTurnColor }) {
   let toastTimer = null;
 
@@ -1896,6 +2148,7 @@ function createUI({ onTurnColor }) {
             <div class="top">
               <span class="name">${esc(p.name)}</span>
               ${p.frozen ? '<span title="Congelado">❄️</span>' : ''}
+              ${p.away ? '<span class="away" title="La CPU juega por este jugador">🤖</span>' : ''}
               ${p.cpu ? '<span class="cpu">CPU</span>' : ''}
               <span class="pos">${p.pos === 0 ? 'Salida' : `${p.pos}/${total}`}</span>
             </div>
@@ -1962,31 +2215,23 @@ function createUI({ onTurnColor }) {
       },
       /** Animación tipo ruleta que revela la consecuencia del duelo. */
       async spinStake(finalKey, spin) {
-        const keys = Object.keys(DUEL_MODES);
         const stake = $('#duel .stake');
-        const show = k => {
-          const m = DUEL_MODES[k];
-          stake.querySelector('.stake-icon').textContent = m.icon;
-          stake.querySelector('.stake-title').textContent = m.title;
-          stake.querySelector('.stake-desc').textContent = m.desc;
-        };
+        const show = k => fillStake(stake, DUEL_MODES[k]);
         if (spin) {
           stake.classList.add('spinning');
-          let idx = randInt(0, keys.length - 1);
-          const f = keys.indexOf(finalKey);
-          const n = 15 + (((f - idx - 15) % keys.length) + keys.length) % keys.length;
-          for (let i = 0; i < n; i++) {
-            idx = (idx + 1) % keys.length;
-            show(keys[idx]);
-            sfx.tick();
-            await wait(0.05 + i * i * 0.0012);
-          }
+          await spinRoulette(Object.keys(DUEL_MODES), finalKey, show);
           stake.classList.remove('spinning');
         }
         show(finalKey);
         stake.classList.add('locked');
         sfx.stake();
         await wait(spin ? 1.6 : 1.3);
+      },
+      /** Muestra la consecuencia ya elegida, sin ruleta (al reconectarse a mitad de un duelo). */
+      showStake(mode) {
+        const stake = $('#duel .stake');
+        fillStake(stake, DUEL_MODES[mode]);
+        stake.classList.add('locked');
       },
       prompt(side, canAct, isCpu) {
         const s = duelSide(side);
@@ -2027,6 +2272,41 @@ function createUI({ onTurnColor }) {
       },
       hide() { $('#duel').classList.add('hidden'); },
     },
+
+    mystery: {
+      show(p) {
+        const box = $('#mystery');
+        box.querySelector('.mys-who').innerHTML = `<span style="color:${p.color.css}">●</span> ${esc(p.name)} cayó en una casilla misteriosa`;
+        const stake = box.querySelector('.stake');
+        stake.classList.remove('locked', 'spinning');
+        stake.querySelector('.stake-icon').textContent = '❓';
+        stake.querySelector('.stake-title').textContent = '…';
+        stake.querySelector('.stake-desc').textContent = '';
+        box.querySelector('.mys-pick').classList.add('hidden');
+        box.querySelector('.mys-result').textContent = '';
+        box.classList.remove('hidden');
+      },
+      async spin(finalKey) {
+        const stake = $('#mystery .stake');
+        stake.classList.add('spinning');
+        await spinRoulette(Object.keys(MYSTERY_EVENTS), finalKey, k => fillStake(stake, MYSTERY_EVENTS[k]), 18);
+        stake.classList.remove('spinning');
+        stake.classList.add('locked');
+        sfx.stake();
+        await wait(1.3);
+      },
+      /** Segunda ruleta (jugador o zona). */
+      async pick(labels, finalLabel) {
+        const el = $('#mystery .mys-pick');
+        el.classList.remove('hidden', 'locked');
+        await spinRoulette(labels, finalLabel, l => { el.textContent = l; }, 12);
+        el.classList.add('locked');
+        sfx.clash();
+        await wait(0.9);
+      },
+      result(text) { $('#mystery .mys-result').textContent = text; },
+      hide() { $('#mystery').classList.add('hidden'); },
+    },
   };
 
   document.querySelectorAll('#duel .dbtn').forEach(b =>
@@ -2066,6 +2346,7 @@ class Presenter {
     this.players = [];
     this.confetti.clear();
     this.ui.duel.hide();
+    this.ui.mystery.hide();
     this.focus = null;
   }
 
@@ -2088,6 +2369,47 @@ class Presenter {
   }
 
   refresh(current = this.current) { this.ui.renderPlayers(this.players, current, this.total); }
+
+  /** Reanuda una partida en curso con el estado que manda el servidor (reconexión). */
+  restore(snap) {
+    this.players.forEach((p, i) => {
+      p.pos = snap.positions[i];
+      p.frozen = snap.frozen[i];
+      p.away = snap.away[i];
+      if (snap.left[i]) p.cpu = true;
+      p.pawn.setFrozen(p.frozen > 0);
+    });
+    new Set(snap.positions).forEach(c => this.layoutCell(c, true));
+    this.current = snap.current;
+    const actor = this.players[snap.actor ?? snap.current];
+    this.focus = actor.pawn.group;
+    this.refresh();
+    this.ui.log('🔄 Te reconectaste a la partida.');
+    if (snap.phase === 'duel' && snap.duel) {
+      const d = snap.duel;
+      this.ui.duel.show(this.players[d.a], this.players[d.b]);
+      this.ui.duel.showStake(d.mode);
+      if (d.ra != null) this.ui.duel.setValue(0, d.ra);
+      const side = d.ra == null ? 0 : 1;
+      this.ui.duel.prompt(side, this.canAct(snap.actor), actor.cpu);
+      this.ui.setTurn(this.players[snap.current], false);
+    } else {
+      this.ui.setTurn(actor, this.canAct(snap.actor));
+    }
+  }
+
+  /** Un jugador se desconectó, quedó inactivo o volvió. */
+  setPresence(i, away, reason) {
+    const p = this.players[i];
+    if (!p) return;
+    p.away = away;
+    const n = this.name(i);
+    if (reason === 'disconnected') this.ui.log(`🔌 ${n} se desconectó; la CPU juega por él hasta que vuelva`);
+    else if (reason === 'left') this.ui.log(`🚪 ${n} salió; la CPU juega por él`);
+    else if (reason === 'idle') this.ui.log(`💤 ${n} está inactivo; la CPU juega por él`);
+    else if (reason === 'back') this.ui.log(`👋 ${n} volvió a la partida`);
+    this.refresh();
+  }
 
   /** Encola eventos; la promesa se resuelve cuando terminan de animarse. */
   play(events) {
@@ -2271,10 +2593,68 @@ class Presenter {
         this.ui.log(`🔌 ${this.name(e.p)} se desconectó; la CPU juega por él`);
         this.refresh();
         break;
+      case 'mystery':
+        await this.mystery(p, e);
+        break;
       case 'win':
         await this.win(p, e.stats);
         break;
     }
+  }
+
+  /** Casilla misteriosa: ruleta de eventos y luego mover a todos los afectados. */
+  async mystery(p, e) {
+    const M = MYSTERY_EVENTS[e.key];
+    this.focus = p.pawn.group;
+    this.board.flashTile(e.at, 0xc89bff);
+    this.ui.log(`❓ ${this.name(e.p)} cayó en una casilla misteriosa…`);
+    sfx.mystery();
+    this.ui.mystery.show(p);
+    await this.ui.mystery.spin(e.key);
+
+    const nm = i => this.players[i].name;
+    let detail = '';
+    if (e.key === 'swapMe') {
+      const names = this.players.filter(o => o.index !== e.p).map(o => o.name);
+      await this.ui.mystery.pick(names, nm(e.target));
+      detail = `${nm(e.p)} ⇄ ${nm(e.target)}`;
+    } else if (e.key === 'allTo') {
+      await this.ui.mystery.pick(MYSTERY_ZONES, MYSTERY_ZONES[e.zone]);
+      detail = e.cell === 0 ? 'Todos regresan a la salida' : `Todos a la casilla ${e.cell}`;
+    } else if (e.key === 'swap') {
+      detail = `${nm(e.pair[0])} ⇄ ${nm(e.pair[1])}`;
+    } else if (e.key === 'rocket') {
+      detail = `${nm(e.p)} vuela a la casilla ${e.moves[0]?.to ?? p.pos}`;
+    } else {
+      detail = 'Todos a un lugar nuevo';
+    }
+    if (!e.moves.length) detail += ' (nadie se movió)';
+    this.ui.mystery.result(detail);
+    await wait(1.6);
+    this.ui.mystery.hide();
+    this.ui.log(`${M.icon} <b>${M.title}</b>: ${esc(detail)}`);
+    this.ui.toast(`${M.icon} ${M.title}`, esc(detail));
+    await this.applyMoves(e.moves);
+  }
+
+  /** Mueve volando a varias fichas a la vez (eventos misteriosos). */
+  async applyMoves(moves) {
+    if (!moves.length) return;
+    const affected = new Set();
+    moves.forEach(m => {
+      affected.add(m.from);
+      affected.add(m.to);
+      this.players[m.p].pos = m.to;
+    });
+    sfx.fly();
+    await Promise.all(moves.map(m => {
+      const pl = this.players[m.p];
+      const here = this.players.filter(o => o.pos === m.to);
+      const offset = m.to === 0 ? startSlot(pl.index) : slotOffset(here.indexOf(pl), here.length);
+      return pl.pawn.flyTo(this.board.cellPosition(m.to).add(offset));
+    }));
+    this.refresh();
+    await Promise.all([...affected].map(c => this.layoutCell(c)));
   }
 
   async walk(p, e) {
@@ -2401,9 +2781,35 @@ class OnlineClient {
     // la versión de un solo archivo (jugar.html) no tiene servidor
     this.available = !window.__STANDALONE && (location.protocol === 'http:' || location.protocol === 'https:');
     this.name = (() => { try { return localStorage.getItem('sye3d-name') || ''; } catch { return ''; } })();
+    // identidad de esta pestaña: sobrevive recargas y caídas de red, así puedes volver a tu partida
+    this.pid = (() => { try { return sessionStorage.getItem('sye3d-pid') || ''; } catch { return ''; } })();
+    this.lastRoom = null;        // { code, status } para volver a entrar tras una desconexión
+    this.inGame = false;
+    this.retryTimer = null;
     this.bindDom();
     if (this.available) this.connect();
     else this.setStatus('offline');
+
+    // al volver a la pestaña: reconectar de inmediato y retomar el control si estabas en automático
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || !this.available) return;
+      if (!this.connected && !this.ws) { clearTimeout(this.retryTimer); this.retry = 0; this.connect(); }
+    });
+    const wake = () => { if (this.inGame && this.amAway) this.resume(); };
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
+    $('#auto-banner').addEventListener('click', () => this.resume());
+  }
+
+  get mySeat() { return this.players ? this.players.findIndex(p => p.id === this.myId) : -1; }
+  get amAway() { const i = this.mySeat; return i >= 0 && !!this.h.presenter.players[i]?.away; }
+
+  resume() { this.send({ t: 'resume' }); }
+
+  setBanner(id, show, html) {
+    const el = $(id);
+    if (html != null) el.innerHTML = html;
+    el.classList.toggle('hidden', !show);
   }
 
   /* ---------------- conexión ---------------- */
@@ -2417,8 +2823,7 @@ class OnlineClient {
       this.connected = true;
       this.retry = 0;
       this.setStatus('online');
-      this.send({ t: 'hello', name: this.name || 'Invitado' });
-      if (this.pendingJoin && this.name) this.joinPending();
+      this.send({ t: 'hello', name: this.name || 'Invitado', pid: this.pid || undefined });
     };
     ws.onmessage = e => {
       let msg;
@@ -2426,24 +2831,26 @@ class OnlineClient {
       this.handle(msg);
     };
     ws.onclose = () => {
-      const wasInRoom = !!this.room;
+      if (this.ws !== ws) return;
       this.connected = false;
       this.ws = null;
-      this.myId = null;
       this.setStatus('offline');
-      if (wasInRoom) {
-        this.room = null;
-        this.players = null;
-        this.h.ui.toast('🔌 Conexión perdida', 'Intentando reconectar…');
-        if (['room', 'game'].includes(this.h.currentScreen())) this.h.showScreen('lobby');
+      if (this.room) this.lastRoom = { code: this.room.code, status: this.room.status };
+      this.room = null;
+      if (this.inGame) {
+        // nos quedamos en la pantalla de juego: al reconectar el servidor nos regresa a la partida
+        this.setBanner('#net-banner', true, '🔌 Conexión perdida · reconectando… <small>La CPU juega por ti mientras tanto</small>');
+      } else if (this.h.currentScreen() === 'room') {
+        this.h.ui.toast('🔌 Conexión perdida', 'Reconectando…');
       }
       this.scheduleRetry();
     };
   }
 
   scheduleRetry() {
-    this.retry = Math.min(this.retry + 1, 6);
-    setTimeout(() => this.connect(), 1000 * this.retry);
+    this.retry = Math.min(this.retry + 1, 5);
+    clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(() => this.connect(), this.retry === 1 ? 400 : 1000 * this.retry);
   }
 
   send(msg) {
@@ -2468,9 +2875,25 @@ class OnlineClient {
   /* ---------------- mensajes del servidor ---------------- */
   handle(msg) {
     switch (msg.t) {
-      case 'welcome':
+      case 'welcome': {
         this.myId = msg.id;
+        this.pid = msg.pid;
+        try { sessionStorage.setItem('sye3d-pid', msg.pid); } catch { /* sin almacenamiento */ }
+        this.setBanner('#net-banner', false);
+        if (msg.resumed) break;   // el servidor nos manda de vuelta a la partida ('start' con resume)
+        const last = this.lastRoom;
+        this.lastRoom = null;
+        if (this.pendingJoin && this.name) {
+          this.joinPending();
+        } else if (last && (this.inGame || last.status === 'waiting')) {
+          // estábamos en una sala o partida: intentar volver con el código
+          this.send({ t: 'joinRoom', code: last.code });
+          if (this.inGame) this.rejoinTimer = setTimeout(() => this.lostGame(), 2500);
+        } else if (this.inGame) {
+          this.lostGame();
+        }
         break;
+      }
       case 'online': {
         const badge = $('#online-badge');
         badge.dataset.count = msg.count;
@@ -2488,7 +2911,8 @@ class OnlineClient {
         this.room = msg;
         this.renderRoom();
         const screen = this.h.currentScreen();
-        if (msg.status === 'waiting' && (screen === 'lobby' || screen === 'game' || !prev)) {
+        if (msg.status === 'waiting' && (screen === 'lobby' || screen === 'game' || screen === 'home' || !prev)) {
+          this.inGame = false;
           $('#win').classList.add('hidden');
           this.h.showScreen('room');
         }
@@ -2496,33 +2920,61 @@ class OnlineClient {
         break;
       }
       case 'error':
+        if (this.inGame && this.rejoinTimer) { clearTimeout(this.rejoinTimer); this.rejoinTimer = null; this.lostGame(); }
         this.flash(msg.msg);
         break;
       case 'start': {
+        clearTimeout(this.rejoinTimer);
+        this.rejoinTimer = null;
         const board = this.h.buildBoard(msg.layout);
         this.players = msg.players;
-        this.actor = null;
+        this.actor = msg.resume ? msg.resume.actor : null;
         this.sentAct = false;
+        this.inGame = true;
         this.h.presenter.begin(board, msg.players, msg.options,
           i => !!this.players && this.players[i].id === this.myId);
-        this.h.enterGame(board);
+        if (msg.resume) this.h.presenter.restore(msg.resume);
+        this.h.enterGame(board, !!msg.resume);
+        if (msg.resume) this.h.ui.toast('🔄 ¡De vuelta en la partida!');
+        this.setBanner('#auto-banner', false);
+        break;
+      }
+      case 'presence': {
+        if (!this.players) return;
+        this.h.presenter.setPresence(msg.p, msg.away, msg.reason);
+        if (msg.p === this.mySeat) {
+          this.setBanner('#auto-banner', msg.away,
+            '🤖 Estabas inactivo: la CPU está jugando por ti. <b>Toca aquí para retomar</b>');
+        }
         break;
       }
       case 'events': {
         if (!this.players) return;
         this.actor = msg.actor;
         this.sentAct = false;
-        msg.events.forEach(e => { if (e.t === 'left') this.players[e.p].cpu = true; });
         const seq = msg.seq;
+        if (msg.events.some(e => e.t === 'win')) this.inGame = false;
         this.h.presenter.play(msg.events).then(() => this.send({ t: 'ack', seq }));
         break;
       }
     }
   }
 
+  /** Ya no se pudo volver a la partida (terminó o se cerró la sala). */
+  lostGame() {
+    this.inGame = false;
+    this.players = null;
+    this.setBanner('#net-banner', false);
+    this.setBanner('#auto-banner', false);
+    this.h.presenter.clear();
+    this.h.showScreen('lobby');
+    this.flash('La partida en la que estabas ya terminó o se cerró.');
+  }
+
   /** El usuario quiere tirar (botón, duelo o Espacio). */
   requestAct() {
     if (!this.players || this.sentAct || this.h.presenter.busy) return;
+    if (this.amAway) this.resume();
     const p = this.players[this.actor];
     if (!p || p.id !== this.myId) return;
     this.sentAct = true;
@@ -2534,7 +2986,11 @@ class OnlineClient {
   leaveRoom() {
     this.send({ t: 'leaveRoom' });
     this.room = null;
+    this.lastRoom = null;
     this.players = null;
+    this.inGame = false;
+    this.setBanner('#auto-banner', false);
+    this.setBanner('#net-banner', false);
     this.h.presenter.clear();
     this.h.showScreen('lobby');
   }
@@ -2833,13 +3289,14 @@ document.querySelectorAll('[data-go]').forEach(b =>
 $('#btn-local').addEventListener('click', () => { sfx.unlock(); showScreen('setup'); });
 $('#btn-online').addEventListener('click', () => { sfx.unlock(); showScreen(online.room ? 'room' : 'lobby'); });
 
-function enterGame(b) {
+function enterGame(b, resumed = false) {
   showScreen('game');
   ring.visible = true;
   $('#players-panel').classList.toggle('collapsed', isPhone() && presenter.players.length > 3);
   if (b.rows > 10 || isPhone()) {
     setFollow(true);
-    flyCamera(b.cellPosition(0).setY(0), new THREE.Vector3(0, isPhone() ? 10 : 8.5, isPhone() ? 9.5 : 8));
+    const from = resumed && presenter.focus ? presenter.focus.position.clone().setY(0) : b.cellPosition(0).setY(0);
+    flyCamera(from, new THREE.Vector3(0, isPhone() ? 10 : 8.5, isPhone() ? 9.5 : 8));
   } else {
     resetView();
   }
@@ -2983,10 +3440,10 @@ const online = new OnlineClient({
   buildBoard: layout => buildBoard(layout),
   showScreen,
   currentScreen: () => screen,
-  enterGame: b => {
+  enterGame: (b, resumed) => {
     mode = 'online';
     online.updateWinButtons();
-    enterGame(b);
+    enterGame(b, resumed);
   },
 });
 
@@ -3086,6 +3543,8 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (board.ladders[n]) txt += ` · 🪜 sube a ${board.ladders[n].to}`;
   if (board.snakes[n]) txt += ` · 🐍 baja a ${board.snakes[n].to}`;
   if (board.pipeSet.has(n)) txt += ' · 🟢 tubería sorpresa';
+  if (board.mysterySet.has(n)) txt += ' · ❓ casilla misteriosa';
+  if (n === board.total - 1) txt += ' · zona final';
   const here = presenter.players.filter(p => p.pos === n).map(p => p.name);
   if (here.length) txt += ` · ${here.join(', ')}`;
   tooltip.textContent = txt;
