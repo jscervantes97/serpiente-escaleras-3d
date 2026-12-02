@@ -1,7 +1,7 @@
 // Motor de reglas puro (sin Three.js ni DOM): se usa igual en el navegador (modo local)
 // y en el servidor (modo en línea). Cada acción devuelve una lista de eventos que el
 // cliente anima con el Presenter.
-import { DUEL_MODES, MYSTERY_EVENTS } from './config.js';
+import { DUEL_MODES, MYSTERY_EVENTS, FROG_DIRS, FROG_MAX_JUMPS } from './config.js';
 
 const sum = a => a.reduce((x, y) => x + y, 0);
 
@@ -22,7 +22,8 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'frozenSkip', p, unfreeze }
   { t:'extra', p, multi }
   { t:'win', p, stats }
-  { t:'mystery', p, cell, key, moves:[{p, from, to}], target?, pair?, zone?, cell? }
+  { t:'mystery', p, cell, key, moves:[{p, from, to}], target?, pair?, zone?, cell?, roll? }
+  { t:'frog', p, at, dir, jumps, path:[...], bounces:[índices de path donde rebotó], special }
 */
 
 export class Engine {
@@ -36,12 +37,13 @@ export class Engine {
     this.total = layout.total;
     this.pipeSet = new Set(layout.pipes);
     this.mysterySet = new Set(layout.mystery || []);
+    this.frogSet = new Set(layout.frogs || []);
     this.options = { bounce: true, sixExtra: true, duels: true, duelMode: 'random', dice: 1, ...options };
     this.rng = rng;
     this.players = players.map((p, i) => ({
       id: p.id ?? null, name: p.name, color: p.color, cpu: !!p.cpu,
       index: i, pos: 0, frozen: 0,
-      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, duelsWon: 0, duelsLost: 0 },
+      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, duelsWon: 0, duelsLost: 0 },
     }));
     this.order = this.players.map((_, i) => i);   // orden de turnos (lo decide el sorteo)
     this.current = 0;
@@ -161,8 +163,11 @@ export class Engine {
     return ev;
   }
 
-  /** Mueve `steps` casillas (negativo = atrás) y aplica escalera/serpiente/tubería. */
-  move(p, steps, ev) {
+  /**
+   * Mueve `steps` casillas (negativo = atrás) y aplica escalera/serpiente/tubería/ranita/❓.
+   * Con special=false sólo camina (lo usan los eventos de la casilla misteriosa).
+   */
+  move(p, steps, ev, special = true) {
     const total = this.total;
     const start = p.pos;
     const forward = steps >= 0;
@@ -187,8 +192,17 @@ export class Engine {
 
     ev.push({ t: 'move', p: p.index, from: start, path, bounced: forward && target > total });
     p.pos = path[path.length - 1];
-    if (p.pos === 0) return true;
+    if (p.pos === 0 || !special) return true;
+    this.land(p, ev, true);
+    return true;
+  }
 
+  /**
+   * Aplica lo que haya en la casilla donde quedó p.
+   * chain=false: sólo escaleras, serpientes y tuberías (al caer de un brinco de ranita).
+   */
+  land(p, ev, chain) {
+    if (p.pos <= 0 || p.pos >= this.total) return;
     const L = this.layout;
     const ladder = L.ladders[p.pos];
     const snake = L.snakes[p.pos];
@@ -208,10 +222,52 @@ export class Engine {
         ev.push({ t: 'pipe', p: p.index, from: p.pos, to });
         p.pos = to;
       }
-    } else if (this.mysterySet.has(p.pos)) {
+    } else if (chain && this.frogSet.has(p.pos)) {
+      this.frog(p, ev, true);
+    } else if (chain && this.mysterySet.has(p.pos)) {
       this.mystery(p, ev);
     }
-    return true;
+  }
+
+  /* ---------- Ranita 🐸 ---------- */
+  rowCol(n) {
+    const cols = this.layout.cols;
+    const row = Math.floor((n - 1) / cols);
+    let col = (n - 1) % cols;
+    if (row % 2 === 1) col = cols - 1 - col;
+    return { row, col };
+  }
+
+  cellAt(row, col) {
+    const cols = this.layout.cols;
+    return row * cols + (row % 2 === 1 ? cols - 1 - col : col) + 1;
+  }
+
+  /**
+   * Brinco de ranita: una ruleta elige la dirección (8 posibles) y cuántas casillas (1 a 6).
+   * Brinca de una en una; si topa con la orilla del tablero rebota (como al pasarse de la meta).
+   * special=true (casilla de ranita): al caer aplica escalera/serpiente/tubería.
+   */
+  frog(p, ev, special) {
+    const dirIdx = this.rint(0, FROG_DIRS.length - 1);
+    const jumps = this.rint(1, FROG_MAX_JUMPS);
+    let { dr, dc } = FROG_DIRS[dirIdx];
+    let { row, col } = this.rowCol(p.pos);
+    const rows = this.layout.rows, cols = this.layout.cols;
+    const path = [], bounces = [];
+    for (let k = 0; k < jumps; k++) {
+      let bounced = false;
+      if (col + dc < 0 || col + dc >= cols) { dc = -dc; bounced = true; }
+      if (row + dr < 0 || row + dr >= rows) { dr = -dr; bounced = true; }
+      if (bounced) bounces.push(k);
+      row += dr;
+      col += dc;
+      path.push(this.cellAt(row, col));
+    }
+    p.stats.frogs++;
+    ev.push({ t: 'frog', p: p.index, at: p.pos, dir: dirIdx, jumps, path, bounces, special });
+    p.pos = path[path.length - 1];
+    if (special) this.land(p, ev, false);
   }
 
   /** Casilla misteriosa ❓: ruleta de eventos. No activa escaleras, serpientes, tuberías ni duelos. */
@@ -254,6 +310,19 @@ export class Engine {
       e.zone = this.rint(0, 2);
       e.cell = [0, Math.round(this.total / 2), this.total - 10][e.zone];
       players.forEach((x, i) => target.set(i, e.cell));
+    } else if (key === 'frog') {
+      p.stats.mysteries = (p.stats.mysteries || 0) + 1;
+      ev.push(e);
+      this.frog(p, ev, false);
+      return;
+    } else if (key === 'forward' || key === 'back') {
+      const t = players[this.rint(0, players.length - 1)];
+      e.target = t.index;
+      e.roll = this.rint(1, 6);
+      p.stats.mysteries = (p.stats.mysteries || 0) + 1;
+      ev.push(e);
+      this.move(t, key === 'forward' ? e.roll : -e.roll, ev, false);
+      return;
     } else {
       // rocket: justo detrás del líder (o +10 si ya eres el líder)
       const leader = players.filter(o => o !== p).reduce((m, o) => (o.pos > m.pos ? o : m));

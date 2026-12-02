@@ -4,7 +4,7 @@ import { slotOffset, startSlot } from './board.js';
 import { Pawn } from './pawn.js';
 import { sfx } from './audio.js';
 import { wait, esc } from './utils.js';
-import { DUEL_MODES, PLAYER_COLORS, MYSTERY_EVENTS, MYSTERY_ZONES } from './config.js';
+import { DUEL_MODES, PLAYER_COLORS, MYSTERY_EVENTS, MYSTERY_ZONES, FROG_DIRS } from './config.js';
 
 const sumOf = a => a.reduce((x, y) => x + y, 0);
 const diceText = v => (v.length > 1 ? `${v.join(' + ')} = ${sumOf(v)}` : String(v[0]));
@@ -36,6 +36,7 @@ export class Presenter {
     this.ui.duel.hide();
     this.ui.mystery.hide();
     this.ui.draw.hide();
+    this.ui.frog.hide();
     this.focus = null;
   }
 
@@ -301,6 +302,9 @@ export class Presenter {
       case 'mystery':
         await this.mystery(p, e);
         break;
+      case 'frog':
+        await this.frogJump(p, e, next);
+        break;
       case 'win':
         await this.win(p, e.stats);
         break;
@@ -328,18 +332,61 @@ export class Presenter {
       detail = e.cell === 0 ? 'Todos regresan a la salida' : `Todos a la casilla ${e.cell}`;
     } else if (e.key === 'swap') {
       detail = `${nm(e.pair[0])} ⇄ ${nm(e.pair[1])}`;
+    } else if (e.key === 'frog') {
+      detail = `${nm(e.p)} brinca como ranita`;
+    } else if (e.key === 'forward' || e.key === 'back') {
+      await this.ui.mystery.pick(this.players.map(o => o.name), nm(e.target));
+      await this.ui.mystery.pick([1, 2, 3, 4, 5, 6].map(v => `🎲 ${v}`), `🎲 ${e.roll}`);
+      const t = this.players[e.target];
+      const fwd = e.key === 'forward';
+      detail = `${nm(e.target)} ${fwd ? 'avanza' : 'retrocede'} ${e.roll}`;
+      if (!fwd && t.pos === 0) detail += ' (ya está en la salida)';
     } else if (e.key === 'rocket') {
       detail = `${nm(e.p)} vuela a la casilla ${e.moves[0]?.to ?? p.pos}`;
     } else {
       detail = 'Todos a un lugar nuevo';
     }
-    if (!e.moves.length) detail += ' (nadie se movió)';
+    if (!e.moves.length && !['frog', 'forward', 'back'].includes(e.key)) detail += ' (nadie se movió)';
     this.ui.mystery.result(detail);
     await wait(1.6);
     this.ui.mystery.hide();
     this.ui.log(`${M.icon} <b>${M.title}</b>: ${esc(detail)}`);
     this.ui.toast(`${M.icon} ${M.title}`, esc(detail));
     await this.applyMoves(e.moves);
+  }
+
+  /** Ranita: ruleta de dirección y número de brincos, luego brinca casilla por casilla. */
+  async frogJump(p, e, next) {
+    this.focus = p.pawn.group;
+    if (e.special) {
+      this.ui.log(`🐸 ${this.name(e.p)} cayó en una ranita…`);
+      this.board.flashTile(e.at, 0x9cff9c);
+      this.board.frogHop(e.at);
+    }
+    sfx.frog();
+    this.ui.frog.show(p);
+    await this.ui.frog.spin(e.dir, e.jumps);
+    this.ui.frog.hide();
+
+    this.layoutCell(e.at, false, p);
+    for (let k = 0; k < e.path.length; k++) {
+      if (e.bounces.includes(k)) {
+        sfx.bounce();
+        this.ui.toast('¡Rebote!', '🐸 La ranita topó con la orilla');
+      }
+      sfx.hop();
+      await p.pawn.hopTo(this.board.cellPosition(e.path[k]), 0.32, 0.9);
+      p.pos = e.path[k];
+      this.refresh();
+    }
+    sfx.land();
+    this.board.flashTile(p.pos, 0x9cff9c);
+    const arrow = FROG_DIRS[e.dir].arrow;
+    const n = e.jumps;
+    this.ui.log(`🐸 ${this.name(e.p)} brincó ${arrow} ${n} casilla${n === 1 ? '' : 's'} hasta la <b>${p.pos}</b>${e.bounces.length ? ' (rebotó)' : ''}`);
+    this.ui.toast(`🐸 ${arrow} ${n}`, `Cae en la casilla ${p.pos}`);
+    const special = next && next.p === e.p && ['ladder', 'snake', 'pipe'].includes(next.t);
+    if (!special) await this.layoutCell(p.pos);
   }
 
   /** Mueve volando a varias fichas a la vez (eventos misteriosos). */

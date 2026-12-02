@@ -355,6 +355,32 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
 .draw-row.out { opacity: .75; }
 .draw-row.first { background: rgba(46, 194, 126, .3); box-shadow: 0 0 0 2px #2ec27e; animation: pop .35s ease-out; }
 
+/* ---------- Ranita ---------- */
+#frog {
+  position: fixed; top: calc(74px + var(--safe-t)); left: 50%; transform: translateX(-50%);
+  width: min(360px, calc(100% - 24px)); z-index: 12;
+  background: linear-gradient(160deg, rgba(16, 82, 40, .94), rgba(8, 34, 30, .94));
+  color: #fff; border-radius: 20px; padding: 14px 16px 16px; text-align: center;
+  box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 0 2px rgba(110, 230, 120, .6);
+  animation: pop .3s ease-out;
+}
+.frog-title { color: #c9ffb8; text-shadow: 0 0 14px rgba(70, 200, 80, .8); }
+.frog-who { margin-top: 4px; font-size: .9rem; opacity: .9; }
+.frog-body { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 10px; }
+.frog-grid { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); gap: 5px; }
+.frog-grid .fc {
+  display: flex; align-items: center; justify-content: center; border-radius: 12px;
+  background: rgba(255,255,255,.1); font-size: 1.5rem; transition: background .08s, transform .08s;
+}
+.frog-grid .fc.center { background: rgba(70, 190, 80, .35); font-size: 1.7rem; }
+.frog-grid .fc.on { background: rgba(255, 179, 71, .55); transform: scale(1.08); }
+.frog-grid .fc.locked { background: var(--accent2); box-shadow: 0 0 0 2px #fff, 0 0 20px rgba(255,179,71,.7); animation: pop .35s ease-out; }
+.frog-jumps { min-width: 70px; }
+.frog-n { font-size: 2.6rem; font-weight: 700; line-height: 1.1; }
+.frog-n.rolling { animation: shake .3s infinite; opacity: .75; }
+.frog-n.locked { color: var(--accent2); animation: pop .35s ease-out; }
+.frog-result { margin-top: 10px; font-weight: 700; color: var(--accent2); min-height: 1.2em; }
+
 @keyframes shake { 50% { transform: rotate(8deg) scale(1.1); } }
 @keyframes pulse { 50% { transform: scale(1.05); } }
 
@@ -381,9 +407,12 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   #toast { font-size: 1.5rem; top: 30%; }
   .banner { top: auto; bottom: calc(118px + var(--safe-b)); }
   #toast small { font-size: .9rem; }
-  #duel, #mystery, #draw { top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
+  #duel, #mystery, #draw, #frog { top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
   .draw-row { padding: 3px 8px; }
   .draw-row .v { font-size: 1.1rem; }
+  .frog-grid { grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 38px); }
+  .frog-grid .fc { font-size: 1.25rem; }
+  .frog-n { font-size: 2rem; }
   .mys-pick { font-size: 1.15rem; padding: 8px; }
   .duel-title { font-size: 1.1rem; }
   .stake { padding: 8px 10px; gap: 8px; margin-top: 6px; }
@@ -399,8 +428,10 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   #players-panel { max-height: calc(100dvh - 30px); width: 190px; }
   #roll-area { left: auto; right: calc(12px + var(--safe-r)); transform: none; width: 200px; bottom: calc(10px + var(--safe-b)); }
   #turn-label { font-size: .9rem; }
-  #duel, #mystery, #draw { top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
+  #duel, #mystery, #draw, #frog { top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
   #draw { max-height: calc(100dvh - 16px); overflow-y: auto; }
+  .frog-grid { grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(3, 30px); gap: 3px; }
+  .frog-grid .fc { font-size: 1rem; border-radius: 8px; }
   .stake-desc { display: none; }
   #toast { top: 40%; }
 }
@@ -483,7 +514,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
         </select>
       </div>
       <p class="note" id="duel-mode-desc"></p>
-      <p class="note">🎲 Serpientes, escaleras y tuberías se acomodan al azar en cada partida. 🟢 Las tuberías te mandan a otra tubería al azar. ❓ Las casillas misteriosas activan una ruleta de eventos. 🏁 Justo antes de la meta hay una tubería, una cabeza de serpiente y el final de una escalera.</p>
+      <p class="note">🎲 Serpientes, escaleras y tuberías se acomodan al azar en cada partida. 🟢 Las tuberías te mandan a otra tubería al azar. ❓ Las casillas misteriosas activan una ruleta de eventos. 🐸 En las casillas de ranita brincas de 1 a 6 casillas en una dirección al azar. 🏁 Justo antes de la meta hay una tubería, una cabeza de serpiente y el final de una escalera.</p>
 
       <label class="section-label">Velocidad de animación</label>
       <div id="speed" class="segmented">
@@ -654,6 +685,19 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
     <div class="mys-result"></div>
   </div>
 
+  <div id="frog" class="hidden">
+    <div class="duel-title frog-title">🐸 ¡RANITA! 🐸</div>
+    <div class="frog-who"></div>
+    <div class="frog-body">
+      <div class="frog-grid"></div>
+      <div class="frog-jumps">
+        <div class="stake-label">Brincos</div>
+        <div class="frog-n">?</div>
+      </div>
+    </div>
+    <div class="frog-result"></div>
+  </div>
+
   <div id="draw" class="hidden">
     <div class="duel-title draw-title">🎲 ¿QUIÉN EMPIEZA? 🎲</div>
     <div class="draw-status">Todos tiran un dado: el más alto empieza</div>
@@ -730,7 +774,8 @@ const shuffle = arr => {
 
 /**
  * Genera una distribución aleatoria del tablero (cambia en cada partida).
- * - Por cada 100 casillas: 10 escaleras, 10 serpientes, 5 tuberías y 5 casillas misteriosas ❓.
+ * - Por cada 100 casillas: 10 escaleras, 10 serpientes, 5 tuberías, 5 casillas misteriosas ❓
+ *   y 5 casillas de ranita 🐸.
  * - Zona final (extra): meta | vacía | tubería, cabeza de serpiente y final de escalera
  *   (orden al azar). Esas 3 son adicionales: en 100 hay 11 escaleras, 11 serpientes y 6 tuberías.
  */
@@ -808,7 +853,19 @@ function generateLayout(total) {
   }
   mystery.sort((a, b) => a - b);
 
-  return { total, cols: COLS, rows, ladders, snakes, pipes, mystery };
+  // ---- casillas de ranita 🐸 ----
+  const frogs = [];
+  const nFrogs = 5 * per100;
+  tries = 0;
+  while (frogs.length < nFrogs && tries++ < 8000) {
+    const c = rnd(5, total - 6);
+    if (used.has(c) || frogs.some(f => Math.abs(f - c) < 3)) continue;
+    frogs.push(c);
+    used.add(c);
+  }
+  frogs.sort((a, b) => a - b);
+
+  return { total, cols: COLS, rows, ladders, snakes, pipes, mystery, frogs };
 }
 
 // Consecuencias posibles de un duelo
@@ -837,7 +894,27 @@ const MYSTERY_EVENTS = {
   swapMe: { icon: '🎯', title: 'El destino elige', desc: 'Una ruleta elige a un jugador y tú intercambias tu lugar con él.' },
   allTo: { icon: '🌋', title: '¡Todos a…!', desc: 'Todos los jugadores van a la salida, a la mitad o casi a la meta.' },
   rocket: { icon: '🚀', title: 'Cohete', desc: 'Sales disparado hasta quedar justo detrás del líder. Si tú vas primero, avanzas 10.' },
+  frog: { icon: '🐸', title: '¡Ranita!', desc: 'Brincas como ranita: una ruleta elige la dirección y cuántas casillas (1 a 6).' },
+  forward: { icon: '⏩', title: '¡Adelante!', desc: 'Una ruleta elige a un jugador y avanza lo que salga en el dado.' },
+  back: { icon: '⏪', title: '¡Para atrás!', desc: 'Una ruleta elige a un jugador y retrocede lo que salga en el dado.' },
 };
+
+/**
+ * Direcciones del brinco de la ranita, en el orden de la ruleta (sentido del reloj).
+ * dr: +1 = hacia la meta (fila de arriba); dc: +1 = a la derecha.
+ * grid: posición en la cuadrícula de 3x3 del panel (0..8, el 4 es la ranita).
+ */
+const FROG_DIRS = [
+  { dr: 1, dc: -1, arrow: '↖', grid: 0 },
+  { dr: 1, dc: 0, arrow: '⬆', grid: 1 },
+  { dr: 1, dc: 1, arrow: '↗', grid: 2 },
+  { dr: 0, dc: 1, arrow: '➡', grid: 5 },
+  { dr: -1, dc: 1, arrow: '↘', grid: 8 },
+  { dr: -1, dc: 0, arrow: '⬇', grid: 7 },
+  { dr: -1, dc: -1, arrow: '↙', grid: 6 },
+  { dr: 0, dc: -1, arrow: '⬅', grid: 3 },
+];
+const FROG_MAX_JUMPS = 6;
 
 const MYSTERY_ZONES = ['🏁 Salida', '⛰️ Mitad', '🏆 Casi meta'];
 
@@ -865,7 +942,8 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'frozenSkip', p, unfreeze }
   { t:'extra', p, multi }
   { t:'win', p, stats }
-  { t:'mystery', p, cell, key, moves:[{p, from, to}], target?, pair?, zone?, cell? }
+  { t:'mystery', p, cell, key, moves:[{p, from, to}], target?, pair?, zone?, cell?, roll? }
+  { t:'frog', p, at, dir, jumps, path:[...], bounces:[índices de path donde rebotó], special }
 */
 
 class Engine {
@@ -879,12 +957,13 @@ class Engine {
     this.total = layout.total;
     this.pipeSet = new Set(layout.pipes);
     this.mysterySet = new Set(layout.mystery || []);
+    this.frogSet = new Set(layout.frogs || []);
     this.options = { bounce: true, sixExtra: true, duels: true, duelMode: 'random', dice: 1, ...options };
     this.rng = rng;
     this.players = players.map((p, i) => ({
       id: p.id ?? null, name: p.name, color: p.color, cpu: !!p.cpu,
       index: i, pos: 0, frozen: 0,
-      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, duelsWon: 0, duelsLost: 0 },
+      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, duelsWon: 0, duelsLost: 0 },
     }));
     this.order = this.players.map((_, i) => i);   // orden de turnos (lo decide el sorteo)
     this.current = 0;
@@ -1004,8 +1083,11 @@ class Engine {
     return ev;
   }
 
-  /** Mueve `steps` casillas (negativo = atrás) y aplica escalera/serpiente/tubería. */
-  move(p, steps, ev) {
+  /**
+   * Mueve `steps` casillas (negativo = atrás) y aplica escalera/serpiente/tubería/ranita/❓.
+   * Con special=false sólo camina (lo usan los eventos de la casilla misteriosa).
+   */
+  move(p, steps, ev, special = true) {
     const total = this.total;
     const start = p.pos;
     const forward = steps >= 0;
@@ -1030,8 +1112,17 @@ class Engine {
 
     ev.push({ t: 'move', p: p.index, from: start, path, bounced: forward && target > total });
     p.pos = path[path.length - 1];
-    if (p.pos === 0) return true;
+    if (p.pos === 0 || !special) return true;
+    this.land(p, ev, true);
+    return true;
+  }
 
+  /**
+   * Aplica lo que haya en la casilla donde quedó p.
+   * chain=false: sólo escaleras, serpientes y tuberías (al caer de un brinco de ranita).
+   */
+  land(p, ev, chain) {
+    if (p.pos <= 0 || p.pos >= this.total) return;
     const L = this.layout;
     const ladder = L.ladders[p.pos];
     const snake = L.snakes[p.pos];
@@ -1051,10 +1142,52 @@ class Engine {
         ev.push({ t: 'pipe', p: p.index, from: p.pos, to });
         p.pos = to;
       }
-    } else if (this.mysterySet.has(p.pos)) {
+    } else if (chain && this.frogSet.has(p.pos)) {
+      this.frog(p, ev, true);
+    } else if (chain && this.mysterySet.has(p.pos)) {
       this.mystery(p, ev);
     }
-    return true;
+  }
+
+  /* ---------- Ranita 🐸 ---------- */
+  rowCol(n) {
+    const cols = this.layout.cols;
+    const row = Math.floor((n - 1) / cols);
+    let col = (n - 1) % cols;
+    if (row % 2 === 1) col = cols - 1 - col;
+    return { row, col };
+  }
+
+  cellAt(row, col) {
+    const cols = this.layout.cols;
+    return row * cols + (row % 2 === 1 ? cols - 1 - col : col) + 1;
+  }
+
+  /**
+   * Brinco de ranita: una ruleta elige la dirección (8 posibles) y cuántas casillas (1 a 6).
+   * Brinca de una en una; si topa con la orilla del tablero rebota (como al pasarse de la meta).
+   * special=true (casilla de ranita): al caer aplica escalera/serpiente/tubería.
+   */
+  frog(p, ev, special) {
+    const dirIdx = this.rint(0, FROG_DIRS.length - 1);
+    const jumps = this.rint(1, FROG_MAX_JUMPS);
+    let { dr, dc } = FROG_DIRS[dirIdx];
+    let { row, col } = this.rowCol(p.pos);
+    const rows = this.layout.rows, cols = this.layout.cols;
+    const path = [], bounces = [];
+    for (let k = 0; k < jumps; k++) {
+      let bounced = false;
+      if (col + dc < 0 || col + dc >= cols) { dc = -dc; bounced = true; }
+      if (row + dr < 0 || row + dr >= rows) { dr = -dr; bounced = true; }
+      if (bounced) bounces.push(k);
+      row += dr;
+      col += dc;
+      path.push(this.cellAt(row, col));
+    }
+    p.stats.frogs++;
+    ev.push({ t: 'frog', p: p.index, at: p.pos, dir: dirIdx, jumps, path, bounces, special });
+    p.pos = path[path.length - 1];
+    if (special) this.land(p, ev, false);
   }
 
   /** Casilla misteriosa ❓: ruleta de eventos. No activa escaleras, serpientes, tuberías ni duelos. */
@@ -1097,6 +1230,19 @@ class Engine {
       e.zone = this.rint(0, 2);
       e.cell = [0, Math.round(this.total / 2), this.total - 10][e.zone];
       players.forEach((x, i) => target.set(i, e.cell));
+    } else if (key === 'frog') {
+      p.stats.mysteries = (p.stats.mysteries || 0) + 1;
+      ev.push(e);
+      this.frog(p, ev, false);
+      return;
+    } else if (key === 'forward' || key === 'back') {
+      const t = players[this.rint(0, players.length - 1)];
+      e.target = t.index;
+      e.roll = this.rint(1, 6);
+      p.stats.mysteries = (p.stats.mysteries || 0) + 1;
+      ev.push(e);
+      this.move(t, key === 'forward' ? e.roll : -e.roll, ev, false);
+      return;
     } else {
       // rocket: justo detrás del líder (o +10 si ya eres el líder)
       const leader = players.filter(o => o !== p).reduce((m, o) => (o.pos > m.pos ? o : m));
@@ -1289,6 +1435,10 @@ Object.assign(sfx, {
 });
 
 Object.assign(sfx, {
+  frog() {
+    tone(320, 0.12, { type: 'square', vol: 0.06, slideTo: 180 });
+    tone(360, 0.14, { type: 'square', vol: 0.06, slideTo: 200, when: 0.16 });
+  },
   mystery() {
     [523, 784, 659, 988, 784, 1175].forEach((f, i) => tone(f, 0.12, { type: 'triangle', vol: 0.08, when: i * 0.07 }));
   },
@@ -1345,6 +1495,8 @@ class Board {
     this.pipeSet = new Set(layout.pipes);
     this.mysterySet = new Set(layout.mystery || []);
     this.mysterySprites = [];
+    this.frogSet = new Set(layout.frogs || []);
+    this.frogs = {};        // casilla -> grupo 3D de la ranita
     this.tongues = [];
 
     this.buildBase();
@@ -1354,6 +1506,7 @@ class Board {
     Object.entries(layout.snakes).forEach(([a, b], i) => this.buildSnake(+a, +b, i));
     layout.pipes.forEach(n => this.buildPipe(n));
     (layout.mystery || []).forEach(n => this.buildMystery(n));
+    (layout.frogs || []).forEach(n => this.buildFrog(n));
   }
 
   /* ---------------- Coordenadas ---------------- */
@@ -1444,6 +1597,27 @@ class Board {
       g.font = 'bold 20px Fredoka, sans-serif';
       g.textAlign = 'left';
       g.fillText(String(n), 10, 18);
+    } else if (this.frogSet.has(n)) {
+      // casilla de ranita: agua con un nenúfar
+      g.fillStyle = '#2b9fd6';
+      g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = 'rgba(255,255,255,0.35)';
+      g.lineWidth = 3;
+      [[30, 30, 14], [98, 100, 12], [100, 28, 9]].forEach(([x, y, r]) => {
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+      });
+      g.fillStyle = '#3fbf4f';
+      g.beginPath();
+      g.moveTo(64, 64);
+      g.arc(64, 64, 50, -Math.PI / 2 + 0.35, Math.PI * 1.5 - 0.05);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = '#2a8a37';
+      g.lineWidth = 3;
+      g.stroke();
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 30px Fredoka, sans-serif';
+      g.fillText(String(n), 64, 98);
     } else if (n === this.total) {
       g.font = 'bold 64px Fredoka, sans-serif';
       g.fillText('★', 64, 50);
@@ -1794,6 +1968,61 @@ class Board {
     this.mysterySprites.push({ sprite, phase: n });
   }
 
+  /* ---------------- Ranita 🐸 ---------------- */
+  buildFrog(n) {
+    if (!this.frogMat) {
+      this.frogMat = {
+        skin: new THREE.MeshStandardMaterial({ color: 0x46c44f, roughness: 0.45 }),
+        belly: new THREE.MeshStandardMaterial({ color: 0xc9f27a, roughness: 0.6 }),
+        eye: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 }),
+        pupil: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.1 }),
+        mouth: new THREE.MeshStandardMaterial({ color: 0x1f5a24, roughness: 0.6 }),
+      };
+    }
+    const M = this.frogMat;
+    const frog = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 14), M.skin);
+    body.scale.set(1.1, 0.75, 1);
+    body.position.y = 0.11;
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), M.belly);
+    belly.scale.set(1, 0.6, 0.6);
+    belly.position.set(0, 0.08, 0.08);
+    frog.add(body, belly);
+    [-1, 1].forEach(s => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), M.skin);
+      eye.position.set(s * 0.08, 0.22, 0.06);
+      const white = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), M.eye);
+      white.position.set(0, 0.01, 0.025);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), M.pupil);
+      pupil.position.set(0, 0.012, 0.05);
+      eye.add(white, pupil);
+      const leg = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), M.skin);
+      leg.scale.set(0.7, 0.55, 1.3);
+      leg.position.set(s * 0.15, 0.05, -0.03);
+      frog.add(eye, leg);
+    });
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.008, 6, 16, Math.PI), M.mouth);
+    mouth.rotation.set(0, 0, Math.PI);
+    mouth.position.set(0, 0.13, 0.145);
+    frog.add(mouth);
+    frog.traverse(o => { if (o.isMesh) o.castShadow = true; });
+
+    // en una esquina de la casilla, mirando al centro, para no tapar las fichas
+    const p = this.tilePosition(n);
+    frog.position.set(p.x + 0.3, TILE_TOP, p.z - 0.3);
+    frog.rotation.y = -Math.PI / 4;
+    frog.scale.setScalar(0.9);
+    this.group.add(frog);
+    this.frogs[n] = { group: frog, hop: 0, phase: n * 1.7 };
+  }
+
+  /** La ranita de la casilla n da un brinco (cuando alguien cae ahí). */
+  frogHop(n) {
+    const f = this.frogs[n];
+    if (!f) return Promise.resolve();
+    return tween(0.45, t => { f.hop = Math.sin(t * Math.PI); });
+  }
+
   /* ---------------- Efectos ---------------- */
   flashTile(n, color = 0xffffff) {
     const mat = this.tileMats[n];
@@ -1812,6 +2041,13 @@ class Board {
       m.sprite.position.y = 1.05 + Math.sin(time * 2 + m.phase) * 0.08;
       const s = 0.6 + Math.sin(time * 3 + m.phase) * 0.04;
       m.sprite.scale.set(s, s, 1);
+    }
+    // las ranitas respiran y brincan
+    for (const n in this.frogs) {
+      const f = this.frogs[n];
+      const breathe = 1 + Math.sin(time * 4 + f.phase) * 0.04;
+      f.group.scale.set(0.9 * breathe, 0.9 / breathe, 0.9 * breathe);
+      f.group.position.y = TILE_TOP + f.hop * 0.45;
     }
     // las tuberías "respiran" un poquito
     for (const n in this.pipes) {
@@ -2371,6 +2607,50 @@ function createUI({ onTurnColor }) {
       hide() { $('#duel').classList.add('hidden'); },
     },
 
+    /** Ranita: ruleta de dirección (3x3) y de cuántos brincos. */
+    frog: {
+      show(p) {
+        const box = $('#frog');
+        box.querySelector('.frog-who').innerHTML = `<span style="color:${p.color.css}">●</span> ${esc(p.name)} va a brincar como ranita`;
+        const cells = Array.from({ length: 9 }, (_, g) => {
+          if (g === 4) return '<div class="fc center">🐸</div>';
+          const d = FROG_DIRS.find(x => x.grid === g);
+          return `<div class="fc" data-g="${g}">${d.arrow}</div>`;
+        });
+        box.querySelector('.frog-grid').innerHTML = cells.join('');
+        const n = box.querySelector('.frog-n');
+        n.textContent = '?';
+        n.className = 'frog-n';
+        box.querySelector('.frog-result').textContent = '';
+        box.classList.remove('hidden');
+      },
+      async spin(dirIdx, jumps) {
+        const box = $('#frog');
+        const cell = i => box.querySelector(`.fc[data-g="${FROG_DIRS[i].grid}"]`);
+        // la luz da vueltas por las 8 direcciones y se frena en la elegida
+        await spinRoulette(FROG_DIRS.map((_, i) => i), dirIdx, i => {
+          box.querySelectorAll('.fc.on').forEach(el => el.classList.remove('on'));
+          cell(i).classList.add('on');
+        }, 10);
+        cell(dirIdx).classList.remove('on');
+        cell(dirIdx).classList.add('locked');
+        sfx.stake();
+        await wait(0.5);
+        // cuántos brincos
+        const n = box.querySelector('.frog-n');
+        n.classList.add('rolling');
+        const nums = Array.from({ length: FROG_MAX_JUMPS }, (_, i) => i + 1);
+        await spinRoulette(nums, jumps, v => { n.textContent = v; }, 8);
+        n.classList.remove('rolling');
+        n.classList.add('locked');
+        sfx.clash();
+        box.querySelector('.frog-result').textContent =
+          `${FROG_DIRS[dirIdx].arrow} ${jumps} brinco${jumps === 1 ? '' : 's'}`;
+        await wait(1);
+      },
+      hide() { $('#frog').classList.add('hidden'); },
+    },
+
     /** Sorteo del orden de turnos al empezar la partida. */
     draw: {
       async play(players, rounds, order) {
@@ -2398,6 +2678,7 @@ function createUI({ onTurnColor }) {
           if (r > 0) {
             list.querySelectorAll('.draw-row').forEach(el => el.classList.remove('tie'));
             status.innerHTML = `¡Empate! Desempatan ${names(group)}`;
+            players.forEach(p => row(p.index).classList.toggle('out', !group.includes(p.index)));
             group.forEach(i => row(i).classList.add('tie'));
             sfx.bounce();
             await wait(1);
@@ -2420,7 +2701,7 @@ function createUI({ onTurnColor }) {
         }
 
         // orden final
-        list.querySelectorAll('.draw-row').forEach(el => el.classList.remove('tie'));
+        list.querySelectorAll('.draw-row').forEach(el => el.classList.remove('tie', 'out'));
         order.forEach((i, k) => {
           const el = row(i);
           el.querySelector('.ord').textContent = `${k + 1}°`;
@@ -2511,6 +2792,7 @@ class Presenter {
     this.ui.duel.hide();
     this.ui.mystery.hide();
     this.ui.draw.hide();
+    this.ui.frog.hide();
     this.focus = null;
   }
 
@@ -2776,6 +3058,9 @@ class Presenter {
       case 'mystery':
         await this.mystery(p, e);
         break;
+      case 'frog':
+        await this.frogJump(p, e, next);
+        break;
       case 'win':
         await this.win(p, e.stats);
         break;
@@ -2803,18 +3088,61 @@ class Presenter {
       detail = e.cell === 0 ? 'Todos regresan a la salida' : `Todos a la casilla ${e.cell}`;
     } else if (e.key === 'swap') {
       detail = `${nm(e.pair[0])} ⇄ ${nm(e.pair[1])}`;
+    } else if (e.key === 'frog') {
+      detail = `${nm(e.p)} brinca como ranita`;
+    } else if (e.key === 'forward' || e.key === 'back') {
+      await this.ui.mystery.pick(this.players.map(o => o.name), nm(e.target));
+      await this.ui.mystery.pick([1, 2, 3, 4, 5, 6].map(v => `🎲 ${v}`), `🎲 ${e.roll}`);
+      const t = this.players[e.target];
+      const fwd = e.key === 'forward';
+      detail = `${nm(e.target)} ${fwd ? 'avanza' : 'retrocede'} ${e.roll}`;
+      if (!fwd && t.pos === 0) detail += ' (ya está en la salida)';
     } else if (e.key === 'rocket') {
       detail = `${nm(e.p)} vuela a la casilla ${e.moves[0]?.to ?? p.pos}`;
     } else {
       detail = 'Todos a un lugar nuevo';
     }
-    if (!e.moves.length) detail += ' (nadie se movió)';
+    if (!e.moves.length && !['frog', 'forward', 'back'].includes(e.key)) detail += ' (nadie se movió)';
     this.ui.mystery.result(detail);
     await wait(1.6);
     this.ui.mystery.hide();
     this.ui.log(`${M.icon} <b>${M.title}</b>: ${esc(detail)}`);
     this.ui.toast(`${M.icon} ${M.title}`, esc(detail));
     await this.applyMoves(e.moves);
+  }
+
+  /** Ranita: ruleta de dirección y número de brincos, luego brinca casilla por casilla. */
+  async frogJump(p, e, next) {
+    this.focus = p.pawn.group;
+    if (e.special) {
+      this.ui.log(`🐸 ${this.name(e.p)} cayó en una ranita…`);
+      this.board.flashTile(e.at, 0x9cff9c);
+      this.board.frogHop(e.at);
+    }
+    sfx.frog();
+    this.ui.frog.show(p);
+    await this.ui.frog.spin(e.dir, e.jumps);
+    this.ui.frog.hide();
+
+    this.layoutCell(e.at, false, p);
+    for (let k = 0; k < e.path.length; k++) {
+      if (e.bounces.includes(k)) {
+        sfx.bounce();
+        this.ui.toast('¡Rebote!', '🐸 La ranita topó con la orilla');
+      }
+      sfx.hop();
+      await p.pawn.hopTo(this.board.cellPosition(e.path[k]), 0.32, 0.9);
+      p.pos = e.path[k];
+      this.refresh();
+    }
+    sfx.land();
+    this.board.flashTile(p.pos, 0x9cff9c);
+    const arrow = FROG_DIRS[e.dir].arrow;
+    const n = e.jumps;
+    this.ui.log(`🐸 ${this.name(e.p)} brincó ${arrow} ${n} casilla${n === 1 ? '' : 's'} hasta la <b>${p.pos}</b>${e.bounces.length ? ' (rebotó)' : ''}`);
+    this.ui.toast(`🐸 ${arrow} ${n}`, `Cae en la casilla ${p.pos}`);
+    const special = next && next.p === e.p && ['ladder', 'snake', 'pipe'].includes(next.t);
+    if (!special) await this.layoutCell(p.pos);
   }
 
   /** Mueve volando a varias fichas a la vez (eventos misteriosos). */

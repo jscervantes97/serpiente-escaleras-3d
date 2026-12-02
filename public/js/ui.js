@@ -1,6 +1,6 @@
 // Interfaz HTML: ranking, turno, bitácora, avisos, duelo y pantalla de victoria.
 import { $, esc, wait, randInt } from './utils.js';
-import { DUEL_MODES, MYSTERY_EVENTS } from './config.js';
+import { DUEL_MODES, MYSTERY_EVENTS, FROG_DIRS, FROG_MAX_JUMPS } from './config.js';
 import { sfx } from './audio.js';
 
 const duelSide = i => document.querySelector(`#duel .side[data-side="${i}"]`);
@@ -170,6 +170,50 @@ export function createUI({ onTurnColor }) {
       hide() { $('#duel').classList.add('hidden'); },
     },
 
+    /** Ranita: ruleta de dirección (3x3) y de cuántos brincos. */
+    frog: {
+      show(p) {
+        const box = $('#frog');
+        box.querySelector('.frog-who').innerHTML = `<span style="color:${p.color.css}">●</span> ${esc(p.name)} va a brincar como ranita`;
+        const cells = Array.from({ length: 9 }, (_, g) => {
+          if (g === 4) return '<div class="fc center">🐸</div>';
+          const d = FROG_DIRS.find(x => x.grid === g);
+          return `<div class="fc" data-g="${g}">${d.arrow}</div>`;
+        });
+        box.querySelector('.frog-grid').innerHTML = cells.join('');
+        const n = box.querySelector('.frog-n');
+        n.textContent = '?';
+        n.className = 'frog-n';
+        box.querySelector('.frog-result').textContent = '';
+        box.classList.remove('hidden');
+      },
+      async spin(dirIdx, jumps) {
+        const box = $('#frog');
+        const cell = i => box.querySelector(`.fc[data-g="${FROG_DIRS[i].grid}"]`);
+        // la luz da vueltas por las 8 direcciones y se frena en la elegida
+        await spinRoulette(FROG_DIRS.map((_, i) => i), dirIdx, i => {
+          box.querySelectorAll('.fc.on').forEach(el => el.classList.remove('on'));
+          cell(i).classList.add('on');
+        }, 10);
+        cell(dirIdx).classList.remove('on');
+        cell(dirIdx).classList.add('locked');
+        sfx.stake();
+        await wait(0.5);
+        // cuántos brincos
+        const n = box.querySelector('.frog-n');
+        n.classList.add('rolling');
+        const nums = Array.from({ length: FROG_MAX_JUMPS }, (_, i) => i + 1);
+        await spinRoulette(nums, jumps, v => { n.textContent = v; }, 8);
+        n.classList.remove('rolling');
+        n.classList.add('locked');
+        sfx.clash();
+        box.querySelector('.frog-result').textContent =
+          `${FROG_DIRS[dirIdx].arrow} ${jumps} brinco${jumps === 1 ? '' : 's'}`;
+        await wait(1);
+      },
+      hide() { $('#frog').classList.add('hidden'); },
+    },
+
     /** Sorteo del orden de turnos al empezar la partida. */
     draw: {
       async play(players, rounds, order) {
@@ -197,6 +241,7 @@ export function createUI({ onTurnColor }) {
           if (r > 0) {
             list.querySelectorAll('.draw-row').forEach(el => el.classList.remove('tie'));
             status.innerHTML = `¡Empate! Desempatan ${names(group)}`;
+            players.forEach(p => row(p.index).classList.toggle('out', !group.includes(p.index)));
             group.forEach(i => row(i).classList.add('tie'));
             sfx.bounce();
             await wait(1);
@@ -219,7 +264,7 @@ export function createUI({ onTurnColor }) {
         }
 
         // orden final
-        list.querySelectorAll('.draw-row').forEach(el => el.classList.remove('tie'));
+        list.querySelectorAll('.draw-row').forEach(el => el.classList.remove('tie', 'out'));
         order.forEach((i, k) => {
           const el = row(i);
           el.querySelector('.ord').textContent = `${k + 1}°`;

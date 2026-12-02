@@ -76,6 +76,10 @@ Object.assign(sfx, {
 });
 
 Object.assign(sfx, {
+  frog() {
+    tone(320, 0.12, { type: 'square', vol: 0.06, slideTo: 180 });
+    tone(360, 0.14, { type: 'square', vol: 0.06, slideTo: 200, when: 0.16 });
+  },
   mystery() {
     [523, 784, 659, 988, 784, 1175].forEach((f, i) => tone(f, 0.12, { type: 'triangle', vol: 0.08, when: i * 0.07 }));
   },

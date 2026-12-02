@@ -51,6 +51,8 @@ export class Board {
     this.pipeSet = new Set(layout.pipes);
     this.mysterySet = new Set(layout.mystery || []);
     this.mysterySprites = [];
+    this.frogSet = new Set(layout.frogs || []);
+    this.frogs = {};        // casilla -> grupo 3D de la ranita
     this.tongues = [];
 
     this.buildBase();
@@ -60,6 +62,7 @@ export class Board {
     Object.entries(layout.snakes).forEach(([a, b], i) => this.buildSnake(+a, +b, i));
     layout.pipes.forEach(n => this.buildPipe(n));
     (layout.mystery || []).forEach(n => this.buildMystery(n));
+    (layout.frogs || []).forEach(n => this.buildFrog(n));
   }
 
   /* ---------------- Coordenadas ---------------- */
@@ -150,6 +153,27 @@ export class Board {
       g.font = 'bold 20px Fredoka, sans-serif';
       g.textAlign = 'left';
       g.fillText(String(n), 10, 18);
+    } else if (this.frogSet.has(n)) {
+      // casilla de ranita: agua con un nenúfar
+      g.fillStyle = '#2b9fd6';
+      g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = 'rgba(255,255,255,0.35)';
+      g.lineWidth = 3;
+      [[30, 30, 14], [98, 100, 12], [100, 28, 9]].forEach(([x, y, r]) => {
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+      });
+      g.fillStyle = '#3fbf4f';
+      g.beginPath();
+      g.moveTo(64, 64);
+      g.arc(64, 64, 50, -Math.PI / 2 + 0.35, Math.PI * 1.5 - 0.05);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = '#2a8a37';
+      g.lineWidth = 3;
+      g.stroke();
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 30px Fredoka, sans-serif';
+      g.fillText(String(n), 64, 98);
     } else if (n === this.total) {
       g.font = 'bold 64px Fredoka, sans-serif';
       g.fillText('★', 64, 50);
@@ -500,6 +524,61 @@ export class Board {
     this.mysterySprites.push({ sprite, phase: n });
   }
 
+  /* ---------------- Ranita 🐸 ---------------- */
+  buildFrog(n) {
+    if (!this.frogMat) {
+      this.frogMat = {
+        skin: new THREE.MeshStandardMaterial({ color: 0x46c44f, roughness: 0.45 }),
+        belly: new THREE.MeshStandardMaterial({ color: 0xc9f27a, roughness: 0.6 }),
+        eye: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 }),
+        pupil: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.1 }),
+        mouth: new THREE.MeshStandardMaterial({ color: 0x1f5a24, roughness: 0.6 }),
+      };
+    }
+    const M = this.frogMat;
+    const frog = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 14), M.skin);
+    body.scale.set(1.1, 0.75, 1);
+    body.position.y = 0.11;
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), M.belly);
+    belly.scale.set(1, 0.6, 0.6);
+    belly.position.set(0, 0.08, 0.08);
+    frog.add(body, belly);
+    [-1, 1].forEach(s => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), M.skin);
+      eye.position.set(s * 0.08, 0.22, 0.06);
+      const white = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), M.eye);
+      white.position.set(0, 0.01, 0.025);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), M.pupil);
+      pupil.position.set(0, 0.012, 0.05);
+      eye.add(white, pupil);
+      const leg = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), M.skin);
+      leg.scale.set(0.7, 0.55, 1.3);
+      leg.position.set(s * 0.15, 0.05, -0.03);
+      frog.add(eye, leg);
+    });
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.008, 6, 16, Math.PI), M.mouth);
+    mouth.rotation.set(0, 0, Math.PI);
+    mouth.position.set(0, 0.13, 0.145);
+    frog.add(mouth);
+    frog.traverse(o => { if (o.isMesh) o.castShadow = true; });
+
+    // en una esquina de la casilla, mirando al centro, para no tapar las fichas
+    const p = this.tilePosition(n);
+    frog.position.set(p.x + 0.3, TILE_TOP, p.z - 0.3);
+    frog.rotation.y = -Math.PI / 4;
+    frog.scale.setScalar(0.9);
+    this.group.add(frog);
+    this.frogs[n] = { group: frog, hop: 0, phase: n * 1.7 };
+  }
+
+  /** La ranita de la casilla n da un brinco (cuando alguien cae ahí). */
+  frogHop(n) {
+    const f = this.frogs[n];
+    if (!f) return Promise.resolve();
+    return tween(0.45, t => { f.hop = Math.sin(t * Math.PI); });
+  }
+
   /* ---------------- Efectos ---------------- */
   flashTile(n, color = 0xffffff) {
     const mat = this.tileMats[n];
@@ -518,6 +597,13 @@ export class Board {
       m.sprite.position.y = 1.05 + Math.sin(time * 2 + m.phase) * 0.08;
       const s = 0.6 + Math.sin(time * 3 + m.phase) * 0.04;
       m.sprite.scale.set(s, s, 1);
+    }
+    // las ranitas respiran y brincan
+    for (const n in this.frogs) {
+      const f = this.frogs[n];
+      const breathe = 1 + Math.sin(time * 4 + f.phase) * 0.04;
+      f.group.scale.set(0.9 * breathe, 0.9 / breathe, 0.9 * breathe);
+      f.group.position.y = TILE_TOP + f.hop * 0.45;
     }
     // las tuberías "respiran" un poquito
     for (const n in this.pipes) {

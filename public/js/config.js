@@ -40,7 +40,8 @@ const shuffle = arr => {
 
 /**
  * Genera una distribución aleatoria del tablero (cambia en cada partida).
- * - Por cada 100 casillas: 10 escaleras, 10 serpientes, 5 tuberías y 5 casillas misteriosas ❓.
+ * - Por cada 100 casillas: 10 escaleras, 10 serpientes, 5 tuberías, 5 casillas misteriosas ❓
+ *   y 5 casillas de ranita 🐸.
  * - Zona final (extra): meta | vacía | tubería, cabeza de serpiente y final de escalera
  *   (orden al azar). Esas 3 son adicionales: en 100 hay 11 escaleras, 11 serpientes y 6 tuberías.
  */
@@ -118,7 +119,19 @@ export function generateLayout(total) {
   }
   mystery.sort((a, b) => a - b);
 
-  return { total, cols: COLS, rows, ladders, snakes, pipes, mystery };
+  // ---- casillas de ranita 🐸 ----
+  const frogs = [];
+  const nFrogs = 5 * per100;
+  tries = 0;
+  while (frogs.length < nFrogs && tries++ < 8000) {
+    const c = rnd(5, total - 6);
+    if (used.has(c) || frogs.some(f => Math.abs(f - c) < 3)) continue;
+    frogs.push(c);
+    used.add(c);
+  }
+  frogs.sort((a, b) => a - b);
+
+  return { total, cols: COLS, rows, ladders, snakes, pipes, mystery, frogs };
 }
 
 // Consecuencias posibles de un duelo
@@ -147,6 +160,26 @@ export const MYSTERY_EVENTS = {
   swapMe: { icon: '🎯', title: 'El destino elige', desc: 'Una ruleta elige a un jugador y tú intercambias tu lugar con él.' },
   allTo: { icon: '🌋', title: '¡Todos a…!', desc: 'Todos los jugadores van a la salida, a la mitad o casi a la meta.' },
   rocket: { icon: '🚀', title: 'Cohete', desc: 'Sales disparado hasta quedar justo detrás del líder. Si tú vas primero, avanzas 10.' },
+  frog: { icon: '🐸', title: '¡Ranita!', desc: 'Brincas como ranita: una ruleta elige la dirección y cuántas casillas (1 a 6).' },
+  forward: { icon: '⏩', title: '¡Adelante!', desc: 'Una ruleta elige a un jugador y avanza lo que salga en el dado.' },
+  back: { icon: '⏪', title: '¡Para atrás!', desc: 'Una ruleta elige a un jugador y retrocede lo que salga en el dado.' },
 };
+
+/**
+ * Direcciones del brinco de la ranita, en el orden de la ruleta (sentido del reloj).
+ * dr: +1 = hacia la meta (fila de arriba); dc: +1 = a la derecha.
+ * grid: posición en la cuadrícula de 3x3 del panel (0..8, el 4 es la ranita).
+ */
+export const FROG_DIRS = [
+  { dr: 1, dc: -1, arrow: '↖', grid: 0 },
+  { dr: 1, dc: 0, arrow: '⬆', grid: 1 },
+  { dr: 1, dc: 1, arrow: '↗', grid: 2 },
+  { dr: 0, dc: 1, arrow: '➡', grid: 5 },
+  { dr: -1, dc: 1, arrow: '↘', grid: 8 },
+  { dr: -1, dc: 0, arrow: '⬇', grid: 7 },
+  { dr: -1, dc: -1, arrow: '↙', grid: 6 },
+  { dr: 0, dc: -1, arrow: '⬅', grid: 3 },
+];
+export const FROG_MAX_JUMPS = 6;
 
 export const MYSTERY_ZONES = ['🏁 Salida', '⛰️ Mitad', '🏆 Casi meta'];
