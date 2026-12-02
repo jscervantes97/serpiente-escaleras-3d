@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Board } from './board.js';
 import { Dice } from './dice.js';
+import { DiceView } from './diceview.js';
 import { Confetti } from './confetti.js';
 import { Presenter } from './presenter.js';
 import { LocalMatch } from './local.js';
@@ -47,11 +48,15 @@ const rim = new THREE.DirectionalLight(0x8fb8ff, 0.6);
 rim.position.set(8, 6, -10);
 scene.add(rim);
 
-const dice = new Dice(scene);
+// el dado se lanza al centro de la pantalla (vista aparte), no al final del tablero
+const diceView = new DiceView($('#dice-view'));
+const dice = new Dice(diceView.scene);
+dice.onRollStart = () => diceView.show();
+dice.onRollEnd = () => diceView.hideSoon(950);
 const confetti = new Confetti(scene);
 
 const ring = new THREE.Mesh(
-  new THREE.TorusGeometry(0.33, 0.035, 12, 48),
+  new THREE.TorusGeometry(0.44, 0.045, 12, 48),
   new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })
 );
 ring.rotation.x = -Math.PI / 2;
@@ -65,16 +70,25 @@ const presenter = new Presenter({ scene, dice, confetti, ui });
    Tablero
    ========================================================= */
 let board = null;
-const HOME_OFFSET = new THREE.Vector3(0, 12, 10.5);
+// dirección desde la que mira la cámara (de frente y desde arriba)
+const VIEW_DIR = new THREE.Vector3(0, 12, 9).normalize();
 const isPhone = () => Math.min(window.innerWidth, window.innerHeight) < 600;
 
-function homeTarget() { return new THREE.Vector3(0.8, 0, board && board.rows > 10 ? 0 : 0.6); }
+function homeTarget() { return new THREE.Vector3(0, 0, board && board.rows > 10 ? 0 : 0.3); }
+
+/** Distancia para que el tablero (10 de ancho, y hasta 10 filas de fondo) llene la pantalla. */
 function homeCameraPosition() {
   const aspect = window.innerWidth / window.innerHeight;
-  let k = aspect < 1 ? 1.3 / aspect : aspect < 1.4 ? 1.15 : 1;
-  if (board) k *= Math.pow(board.rows / 10, 0.8);
-  return homeTarget().add(HOME_OFFSET.clone().multiplyScalar(k));
+  const vfov = THREE.MathUtils.degToRad(camera.fov);
+  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
+  const halfW = (board ? board.cols : 10) / 2 + 0.9;                     // ancho + marco y salida
+  const halfD = (Math.min(board ? board.rows : 10, 10) / 2 + 0.5) * 0.82; // el fondo se ve en perspectiva
+  const dist = Math.max(halfW / Math.tan(hfov / 2), halfD / Math.tan(vfov / 2));
+  return homeTarget().addScaledVector(VIEW_DIR, dist);
 }
+
+/** Vista cercana para seguir a la ficha del turno. */
+const followOffset = () => VIEW_DIR.clone().multiplyScalar(isPhone() ? 8.2 : 8.8);
 
 function fitShadows() {
   const h = Math.max(board.cols, board.rows) / 2 + 4;
@@ -142,7 +156,7 @@ function enterGame(b, resumed = false) {
   if (b.rows > 10 || isPhone()) {
     setFollow(true);
     const from = resumed && presenter.focus ? presenter.focus.position.clone().setY(0) : b.cellPosition(0).setY(0);
-    flyCamera(from, new THREE.Vector3(0, isPhone() ? 10 : 8.5, isPhone() ? 9.5 : 8));
+    flyCamera(from, followOffset());
   } else {
     resetView();
   }
@@ -447,7 +461,7 @@ function showReaction(p, text) {
   // posición: sobre la ficha (proyectada a la pantalla) o, si no se ve, abajo al centro
   let x = window.innerWidth / 2, y = window.innerHeight * 0.62;
   if (pl) {
-    const v = pl.pawn.position.clone().add(new THREE.Vector3(0, pl.pawn.height + 0.35, 0)).project(camera);
+    const v = pl.pawn.position.clone().add(new THREE.Vector3(0, pl.pawn.worldHeight + 0.3, 0)).project(camera);
     if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) {
       x = (v.x + 1) / 2 * window.innerWidth;
       y = (1 - v.y) / 2 * window.innerHeight;
@@ -569,6 +583,7 @@ function animate() {
 
   controls.update();
   renderer.render(scene, camera);
+  diceView.render();
   requestAnimationFrame(animate);
 }
 

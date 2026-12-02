@@ -58,7 +58,7 @@ const LAYOUTS = {
 export class Dice {
   constructor(scene) {
     this.size = 0.9;
-    this.group = new THREE.Group();   // bandeja + dados (se mueve junto al tablero)
+    this.group = new THREE.Group();   // bandeja + dados (viven en la vista central del dado)
     scene.add(this.group);
     this.minZ = -100; this.maxZ = 100; this.mobile = false;
 
@@ -109,21 +109,10 @@ export class Dice {
     });
   }
 
-  /** Coloca la bandeja a la derecha del tablero, cerca de la salida. */
-  placeFor(board) {
-    this.minZ = -board.halfZ + 1;
-    this.maxZ = board.halfZ - 1.9;
-    this.mobile = board.rows > 10;   // en tableros largos los dados acompañan a la ficha
-    this.group.position.set(board.halfX + 3.1, -0.42, this.maxZ);
-  }
+  /** El dado se ve en el centro de la pantalla: ya no se acomoda junto al tablero. */
+  placeFor() {}
 
-  moveToZ(z) {
-    if (!this.mobile) return Promise.resolve();
-    const tz = THREE.MathUtils.clamp(z, this.minZ, this.maxZ);
-    const from = this.group.position.z;
-    if (Math.abs(tz - from) < 0.05) return Promise.resolve();
-    return tween(0.5, e => { this.group.position.z = from + (tz - from) * e; }, ease.inOutCubic);
-  }
+  moveToZ() { return Promise.resolve(); }
 
   setFace(mesh, value, yaw = 0) {
     const [x, z] = FACE_UP[value];
@@ -138,9 +127,11 @@ export class Dice {
     if (values && values.length !== this.count) this.setCount(values.length);
     const vals = values || Array.from({ length: this.count }, () => randInt(1, 6));
     this.rolling = true;
+    this.onRollStart?.();
     const active = this.meshes.slice(0, this.count);
     await Promise.all(active.map((m, i) => this.rollOne(m, this.rests[i], i, vals[i])));
     this.rolling = false;
+    this.onRollEnd?.(vals);
     return vals;
   }
 

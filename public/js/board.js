@@ -16,13 +16,13 @@ export const IDLE_OPACITY = 0.3;
 export function slotOffset(index, count) {
   if (count <= 1) return new THREE.Vector3();
   if (count <= 4) {
-    const d = 0.2;
+    const d = 0.22;
     const slots = [[-d, -d], [d, d], [d, -d], [-d, d]];
     const [x, z] = slots[index % 4];
     return new THREE.Vector3(x, 0, z);
   }
   // 5 a 8 fichas: rejilla de 3x3 (se enciman un poquito)
-  const d = 0.27;
+  const d = 0.29;
   const slots = [[-d, -d], [0, -d], [d, -d], [-d, 0], [d, 0], [-d, d], [0, d], [d, d]];
   const [x, z] = slots[index % 8];
   return new THREE.Vector3(x, 0, z);
@@ -31,7 +31,7 @@ export function slotOffset(index, count) {
 /** Lugar fijo de cada jugador en la zona de salida (círculo de 8). */
 export function startSlot(index) {
   const a = (index / 8) * Math.PI * 2 + Math.PI / 8;
-  return new THREE.Vector3(Math.cos(a) * 0.62, 0, Math.sin(a) * 0.62);
+  return new THREE.Vector3(Math.cos(a) * 0.82, 0, Math.sin(a) * 0.82);
 }
 
 /**
@@ -85,7 +85,7 @@ export class Board {
 
   /** Centro de la casilla sobre la loseta (la 0 es la zona de salida). */
   tilePosition(n) {
-    if (n <= 0) return new THREE.Vector3((-this.halfX - 2) * CELL, 0.06, this.halfZ * CELL);
+    if (n <= 0) return new THREE.Vector3((-this.halfX - 2.35) * CELL, 0.06, this.halfZ * CELL);
     const { row, col } = this.cellToRowCol(n);
     return new THREE.Vector3((col - this.halfX) * CELL, TILE_TOP, (this.halfZ - row) * CELL);
   }
@@ -204,12 +204,12 @@ export class Board {
       g.font = 'bold 26px Fredoka, sans-serif';
       g.fillText('META', 64, 100);
     } else if (n === 1) {
-      g.font = 'bold 54px Fredoka, sans-serif';
-      g.fillText('1', 64, 54);
-      g.font = 'bold 22px Fredoka, sans-serif';
+      g.font = 'bold 62px Fredoka, sans-serif';
+      g.fillText('1', 64, 52);
+      g.font = 'bold 26px Fredoka, sans-serif';
       g.fillText('INICIO', 64, 102);
     } else {
-      g.font = `bold ${n >= 100 ? 46 : 56}px Fredoka, sans-serif`;
+      g.font = `bold ${n >= 100 ? 56 : 70}px Fredoka, sans-serif`;
       g.fillText(String(n), 64, 68);
     }
     const tex = new THREE.CanvasTexture(c);
@@ -243,7 +243,7 @@ export class Board {
   buildStartPad() {
     const p = this.tilePosition(0);
     const pad = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.98, 1.08, 0.56, 48),
+      new THREE.CylinderGeometry(1.26, 1.36, 0.56, 48),
       new THREE.MeshStandardMaterial({ color: 0xfff1d6, roughness: 0.5 })
     );
     pad.position.set(p.x, -0.22, p.z);
@@ -266,7 +266,7 @@ export class Board {
       new THREE.MeshBasicMaterial({ map: tex, transparent: true })
     );
     label.rotation.x = -Math.PI / 2;
-    label.position.set(p.x, -0.49, p.z + 1.4);
+    label.position.set(p.x, -0.49, p.z + 1.7);
     this.group.add(label);
   }
 
@@ -482,9 +482,9 @@ export class Board {
   buildPipe(n) {
     if (!this.pipeGeo) {
       this.pipeGeo = {
-        body: new THREE.CylinderGeometry(0.3, 0.3, PIPE_H - 0.14, 32),
-        lip: new THREE.CylinderGeometry(0.38, 0.38, 0.14, 32),
-        hole: new THREE.CircleGeometry(0.29, 32),
+        body: new THREE.CylinderGeometry(0.37, 0.37, PIPE_H - 0.14, 32),
+        lip: new THREE.CylinderGeometry(0.46, 0.46, 0.14, 32),
+        hole: new THREE.CircleGeometry(0.36, 32),
         shine: new THREE.BoxGeometry(0.05, PIPE_H - 0.18, 0.02),
         lipShine: new THREE.BoxGeometry(0.06, 0.1, 0.02),
       };
@@ -507,10 +507,10 @@ export class Board {
     hole.rotation.x = -Math.PI / 2;
     hole.position.y = PIPE_H + 0.002;
     const shine = new THREE.Mesh(G.shine, M.shine);
-    shine.position.set(-0.13, (PIPE_H - 0.14) / 2, 0.26);
+    shine.position.set(-0.16, (PIPE_H - 0.14) / 2, 0.32);
     shine.rotation.y = -0.45;
     const lipShine = new THREE.Mesh(G.lipShine, M.shine);
-    lipShine.position.set(-0.17, PIPE_H - 0.07, 0.34);
+    lipShine.position.set(-0.21, PIPE_H - 0.07, 0.41);
     lipShine.rotation.y = -0.45;
     [body, lip].forEach(m => { m.castShadow = true; m.receiveShadow = true; });
     g.add(body, lip, hole, shine, lipShine);

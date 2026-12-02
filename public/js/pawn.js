@@ -101,6 +101,9 @@ function buildPiece(kind, mat) {
   return { parts, height };
 }
 
+/** Tamaño de las fichas (más grandes para que se distingan bien, sobre todo en celular). */
+export const PAWN_SCALE = 1.32;
+
 export class Pawn {
   /** piece: 'pawn' | 'rook' | 'knight' | 'bishop' | 'queen' | 'king' */
   constructor(scene, color, piece = 'pawn') {
@@ -109,10 +112,11 @@ export class Pawn {
     const { parts, height } = buildPiece(piece, mat);
     this.piece = piece;
     this.height = height;
+    this.worldHeight = height * PAWN_SCALE;   // altura real en el tablero
     this.inner = new THREE.Group();   // para squash & stretch
     this.inner.add(...parts);
     this.group.add(this.inner);
-    this.group.scale.setScalar(0.95);
+    this.group.scale.setScalar(PAWN_SCALE);
     scene.add(this.group);
   }
 
@@ -172,7 +176,7 @@ export class Pawn {
     const from = this.group.position.clone();
     await tween(0.6, e => {
       this.group.position.y = from.y - e * 0.85;
-      this.group.scale.setScalar(0.95 * (1 - 0.5 * e));
+      this.group.scale.setScalar(PAWN_SCALE * (1 - 0.5 * e));
       this.group.rotation.y = e * Math.PI * 4;
     }, ease.inOutCubic);
     this.group.visible = false;
@@ -185,11 +189,11 @@ export class Pawn {
     this.group.position.set(top.x, top.y - 0.85, top.z);
     await tween(0.35, e => {
       this.group.position.y = top.y - 0.85 + e * 2.0;
-      this.group.scale.setScalar(0.95 * (0.5 + 0.5 * e));
+      this.group.scale.setScalar(PAWN_SCALE * (0.5 + 0.5 * e));
     }, ease.outCubic);
     await tween(0.3, e => { this.group.position.y = top.y + 1.15 * (1 - e); }, t => t * t);
     this.group.position.copy(top);
-    this.group.scale.setScalar(0.95);
+    this.group.scale.setScalar(PAWN_SCALE);
     await this.squash();
   }
 

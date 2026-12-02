@@ -88,12 +88,12 @@ h2 { margin: 0; font-size: 1.35rem; }
 .player-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .player-row .dot { width: 22px; height: 22px; border-radius: 50%; flex: none; box-shadow: inset 0 -3px 0 rgba(0,0,0,.2); }
 .player-row input, .text-input {
-  flex: 1; width: 100%; border: 2px solid #e2e5f1; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 16px;
+  flex: 1; width: 100%; border: 2px solid #e2e5f1; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 17px;
   background: #fff; color: var(--ink);
 }
 .player-row input:focus, .text-input:focus { outline: none; border-color: var(--accent2); }
 .player-row select, .opt-row select {
-  border: 2px solid #e2e5f1; border-radius: 10px; padding: 8px; font: inherit; font-size: 15px; background: #fff; color: var(--ink);
+  border: 2px solid #e2e5f1; border-radius: 10px; padding: 8px; font: inherit; font-size: 16px; background: #fff; color: var(--ink);
 }
 #player-rows { max-height: 34vh; overflow-y: auto; padding-right: 4px; }
 
@@ -171,7 +171,7 @@ h2 { margin: 0; font-size: 1.35rem; }
 
 #players-panel {
   position: fixed; top: calc(var(--gap) + var(--safe-t)); left: calc(var(--gap) + var(--safe-l));
-  width: 260px; max-height: calc(100dvh - 220px); overflow-y: auto; z-index: 5;
+  width: 300px; max-height: calc(100dvh - 240px); overflow-y: auto; z-index: 5;
 }
 .rank-title {
   display: flex; width: 100%; align-items: center; justify-content: space-between; background: none; border: 0; color: #fff;
@@ -207,7 +207,7 @@ h2 { margin: 0; font-size: 1.35rem; }
 
 #log {
   position: fixed; left: calc(var(--gap) + var(--safe-l)); bottom: calc(var(--gap) + var(--safe-b));
-  width: 300px; font-size: .85rem; z-index: 5;
+  width: 340px; font-size: .85rem; z-index: 5;
 }
 #log:empty { display: none; }
 #log div { padding: 2px 0; opacity: .55; }
@@ -468,7 +468,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   :root { --gap: 10px; }
   .card { padding: 18px 16px; border-radius: 18px; }
   #log { display: none; }
-  #players-panel { width: 200px; padding: 8px; font-size: .86rem; }
+  #players-panel { width: 230px; padding: 8px; font-size: .9rem; }
   .pl { padding: 4px; gap: 6px; }
   .pl .medal { width: 20px; font-size: .95rem; }
   .pl .bar { height: 4px; }
@@ -497,7 +497,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
 
 /* móvil en horizontal: pantallas muy bajitas */
 @media (max-height: 500px) {
-  #players-panel { max-height: calc(100dvh - 30px); width: 190px; }
+  #players-panel { max-height: calc(100dvh - 30px); width: 220px; }
   #roll-area { left: auto; right: calc(12px + var(--safe-r)); transform: none; width: 200px; bottom: calc(10px + var(--safe-b)); }
   #turn-label { font-size: .9rem; }
   #duel, #mystery, #draw, #frog { top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
@@ -589,3 +589,23 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   .player-row .type-sel { margin-left: 0; }
   .piece-grid button small { display: none; }
 }
+
+/* ---------- Texto más grande en toda la interfaz ----------
+   Todo el CSS usa rem, así que basta con subir el tamaño base (antes 16px). */
+html { font-size: 18px; }
+@media (max-width: 760px) { html { font-size: 17px; } }
+@media (max-height: 500px) { html { font-size: 16px; } }   /* celular en horizontal: hay poco alto */
+
+/* ---------- Dado al centro de la pantalla ---------- */
+.dice-view {
+  position: fixed; left: 50%; top: 50%; z-index: 13; pointer-events: none;
+  transform: translate(-50%, -50%) scale(.55); opacity: 0;
+  transition: opacity .25s ease, transform .3s cubic-bezier(.2, 1.4, .4, 1);
+}
+.dice-view.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.dice-view::before {
+  content: ''; position: absolute; inset: 6%; border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle, rgba(8, 12, 30, .55) 0%, rgba(8, 12, 30, .35) 45%, rgba(8, 12, 30, 0) 70%);
+}
+.dice-view canvas { display: block; width: 100% !important; height: 100% !important; }
+@media (max-width: 760px) { .dice-view { top: 46%; } }
