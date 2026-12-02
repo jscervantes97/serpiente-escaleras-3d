@@ -30,6 +30,7 @@ npm run build:standalone   # regenera jugar.html después de modificar el códig
 - El **servidor decide todo** (dados, tablero, tuberías, ruleta de duelos); los navegadores sólo animan. Así nadie puede hacer trampa.
 - Si alguien se desconecta, la CPU juega por él. Si un jugador no tira en 45 s, el servidor tira por él.
 - Si el anfitrión sale, otro jugador pasa a ser anfitrión.
+- Con 💬 mandas reacciones a la sala: emojis, frases rápidas o un mensaje de hasta 40 letras. Aparecen como globo encima de tu ficha (máximo una cada 1.2 s).
 
 ## Subir a Railway
 
@@ -64,6 +65,7 @@ Revisión de salud: `GET /health` → `{ ok, online, rooms }`.
 | Vista general | 🗺️ o `V` |
 | Velocidad de animación | `1x` / `2x` / `3x` |
 | Silenciar | 🔊 o `M` |
+| Reacciones (emojis, frases o mensaje escrito) | 💬 o `R` |
 
 ## Reglas
 

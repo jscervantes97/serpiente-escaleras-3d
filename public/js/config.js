@@ -183,3 +183,8 @@ export const FROG_DIRS = [
 export const FROG_MAX_JUMPS = 6;
 
 export const MYSTERY_ZONES = ['🏁 Salida', '⛰️ Mitad', '🏆 Casi meta'];
+
+// Reacciones rápidas durante la partida
+export const REACTION_EMOJIS = ['😂', '😡', '😭', '😎', '🥄', '❓'];
+export const REACTION_PHRASES = ['Chingadamadre contigo', 'CALAJO', 'JIJIJIJA'];
+export const REACTION_MAX = 40;

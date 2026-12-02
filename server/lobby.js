@@ -15,6 +15,9 @@ const AFK_TIMEOUT = Number(process.env.AFK_MS) || 45000;        // inactividad �
 const EMPTY_TTL = Number(process.env.EMPTY_TTL_MS) || 10 * 60 * 1000; // partida sin nadie conectado
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+const REACT_GAP = 1200;                                         // ms mínimos entre reacciones de un jugador
+const REACT_MAX = 40;                                           // largo máximo de un mensaje escrito
+const cleanReact = t => String(t ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, REACT_MAX);
 const cleanName = n => String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || 'Jugador';
 const pubId = pid => crypto.createHash('sha256').update('sye3d:' + pid).digest('hex').slice(0, 16);
 const validPid = pid => typeof pid === 'string' && /^[A-Za-z0-9-]{16,64}$/.test(pid);
@@ -296,6 +299,9 @@ class Room {
       case 'resume':
         if (this.status === 'playing') this.wakeUp(client);
         break;
+      case 'react':
+        this.react(client, msg.text);
+        break;
       case 'ack':
         if (this.status === 'playing' && msg.seq === this.seq) {
           this.pendingAcks.delete(client.pid);
@@ -429,6 +435,18 @@ class Room {
     if (i < 0) return;
     if (this.seats[i].away) this.wakeUp(client);
     if (this.engine.actor === i) this.doAct(i);
+  }
+
+  /** Reacción (emoji o mensaje) de un jugador: se reenvía a toda la sala. */
+  react(client, raw) {
+    if (!this.seats || this.status === 'waiting' || typeof raw !== 'string') return;
+    const p = this.seatOf(client);
+    const text = cleanReact(raw);
+    if (p < 0 || !text) return;
+    const now = Date.now();
+    if (now - (client.lastReact || 0) < REACT_GAP) return;
+    client.lastReact = now;
+    this.broadcast({ t: 'react', p, text });
   }
 
   doAct(a) {

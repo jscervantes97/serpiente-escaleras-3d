@@ -379,7 +379,7 @@ export class Presenter {
       p.pos = e.path[k];
       this.refresh();
     }
-    sfx.land();
+    sfx.ribbit();
     this.board.flashTile(p.pos, 0x9cff9c);
     const arrow = FROG_DIRS[e.dir].arrow;
     const n = e.jumps;

@@ -194,6 +194,9 @@ export class OnlineClient {
         }
         break;
       }
+      case 'react':
+        if (this.players) this.h.onReact?.(msg.p, msg.text);
+        break;
       case 'events': {
         if (!this.players) return;
         this.actor = msg.actor;
@@ -225,6 +228,13 @@ export class OnlineClient {
     if (!p || p.id !== this.myId) return;
     this.sentAct = true;
     this.send({ t: 'act' });
+  }
+
+  /** Manda una reacción a la sala (el servidor la reenvía a todos, incluido uno mismo). */
+  sendReact(text) {
+    if (!this.players || this.mySeat < 0) return false;
+    this.send({ t: 'react', text });
+    return true;
   }
 
   isHost() { return this.room && this.room.hostId === this.myId; }

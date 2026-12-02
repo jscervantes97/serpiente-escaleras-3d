@@ -9,7 +9,10 @@ import { OnlineClient } from './online.js';
 import { createUI } from './ui.js';
 import { sfx } from './audio.js';
 import { settings, tween, ease, $, esc } from './utils.js';
-import { PLAYER_COLORS, BOARD_SIZES, DUEL_MODES, generateLayout, maxDiceFor } from './config.js';
+import {
+  PLAYER_COLORS, BOARD_SIZES, DUEL_MODES, generateLayout, maxDiceFor,
+  REACTION_EMOJIS, REACTION_PHRASES, REACTION_MAX,
+} from './config.js';
 
 /* =========================================================
    Escena, cámara, luces
@@ -114,6 +117,7 @@ function showScreen(name) {
   SCREENS.forEach(s => $('#' + s).classList.toggle('hidden', s !== name));
   $('#hud').classList.toggle('hidden', name !== 'game');
   if (name !== 'game') {
+    toggleReactPanel(false);
     $('#win').classList.add('hidden');
     ui.duel.hide();
     ring.visible = false;
@@ -281,6 +285,7 @@ const online = new OnlineClient({
   buildBoard: layout => buildBoard(layout),
   showScreen,
   currentScreen: () => screen,
+  onReact: (p, text) => showReaction(p, text),
   enterGame: (b, resumed) => {
     mode = 'online';
     online.updateWinButtons();
@@ -330,6 +335,84 @@ $('#btn-menu').addEventListener('click', () => {
 
 $('#rank-toggle').addEventListener('click', () => $('#players-panel').classList.toggle('collapsed'));
 
+/* ---------- Reacciones ---------- */
+const reactPanel = $('#react-panel');
+const REACT_COOLDOWN = 1300;
+let lastReact = 0;
+
+$('.react-emojis').innerHTML = REACTION_EMOJIS.map(e => `<button type="button" data-r="${e}">${e}</button>`).join('');
+$('.react-phrases').innerHTML = REACTION_PHRASES.map(t => `<button type="button" data-r="${esc(t)}">${esc(t)}</button>`).join('');
+
+function toggleReactPanel(show = reactPanel.classList.contains('hidden')) {
+  reactPanel.classList.toggle('hidden', !show);
+  $('#btn-react').classList.toggle('on', show);
+  $('#btn-react').setAttribute('aria-expanded', String(show));
+}
+
+function sendReaction(raw) {
+  const text = String(raw).replace(/\s+/g, ' ').trim().slice(0, REACTION_MAX);
+  if (!text || screen !== 'game') return;
+  if (Date.now() - lastReact < REACT_COOLDOWN) return;
+  lastReact = Date.now();
+  sfx.unlock();
+  if (mode === 'online') {
+    if (!online.sendReact(text)) return;
+  } else {
+    showReaction(null, text);    // en local todos comparten el dispositivo: sin nombre
+  }
+  toggleReactPanel(false);
+  $('#react-input').value = '';
+  reactPanel.classList.add('cooldown');
+  setTimeout(() => reactPanel.classList.remove('cooldown'), REACT_COOLDOWN);
+}
+
+$('#btn-react').addEventListener('click', e => { e.stopPropagation(); toggleReactPanel(); });
+reactPanel.addEventListener('click', e => {
+  const b = e.target.closest('button[data-r]');
+  if (b) sendReaction(b.dataset.r);
+});
+$('#react-form').addEventListener('submit', e => {
+  e.preventDefault();
+  sendReaction($('#react-input').value);
+});
+// cerrar al tocar fuera del panel
+document.addEventListener('pointerdown', e => {
+  if (!reactPanel.classList.contains('hidden') && !reactPanel.contains(e.target) && e.target !== $('#btn-react')) {
+    toggleReactPanel(false);
+  }
+});
+
+const isEmojiOnly = t => /^(\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|[❓?!¡¿]|\s)+$/u.test(t) && [...t].length <= 6;
+
+/** Muestra una reacción como globo encima de la ficha de quien la manda (p = índice o null). */
+function showReaction(p, text) {
+  const pl = p != null ? presenter.players[p] : null;
+  const el = document.createElement('div');
+  const big = isEmojiOnly(text);
+  el.className = `reaction${big ? ' big' : ''}`;
+  el.innerHTML = `${pl ? `<span class="who" style="color:${big ? '#fff' : pl.color.css}">${esc(pl.name)}</span>` : ''}<span class="txt">${esc(text)}</span>`;
+
+  // posición: sobre la ficha (proyectada a la pantalla) o, si no se ve, abajo al centro
+  let x = window.innerWidth / 2, y = window.innerHeight * 0.62;
+  if (pl) {
+    const v = pl.pawn.position.clone().add(new THREE.Vector3(0, 0.9, 0)).project(camera);
+    if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) {
+      x = (v.x + 1) / 2 * window.innerWidth;
+      y = (1 - v.y) / 2 * window.innerHeight;
+    }
+  }
+  // que no se salga de la pantalla ni se encime con otros globos recientes
+  x = Math.min(Math.max(x, 90), window.innerWidth - 90);
+  y = Math.min(Math.max(y, 120), window.innerHeight - 40);
+  const recent = $('#reactions').children.length;
+  el.style.left = `${x + (recent % 3) * 14 - 14}px`;
+  el.style.top = `${y - (recent % 4) * 18}px`;
+  $('#reactions').appendChild(el);
+  setTimeout(() => el.remove(), 3300);
+  sfx.pop();
+  ui.log(`💬 ${pl ? `<span style="color:${pl.color.css}">●</span> <b>${esc(pl.name)}</b>: ` : ''}${esc(text)}`);
+}
+
 /* ---------- Cámara ---------- */
 let follow = false;
 function setFollow(v) {
@@ -367,6 +450,8 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyF') setFollow(!follow);
   if (e.code === 'KeyV') resetView();
   if (e.code === 'KeyM') $('#btn-sound').click();
+  if (e.code === 'KeyR') toggleReactPanel();
+  if (e.code === 'Escape') toggleReactPanel(false);
 });
 
 /* ---------- Tooltip (sólo con mouse) ---------- */
@@ -385,6 +470,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (board.snakes[n]) txt += ` · 🐍 baja a ${board.snakes[n].to}`;
   if (board.pipeSet.has(n)) txt += ' · 🟢 tubería sorpresa';
   if (board.mysterySet.has(n)) txt += ' · ❓ casilla misteriosa';
+  if (board.frogSet.has(n)) txt += ' · 🐸 ranita';
   if (n === board.total - 1) txt += ' · zona final';
   const here = presenter.players.filter(p => p.pos === n).map(p => p.name);
   if (here.length) txt += ` · ${here.join(', ')}`;

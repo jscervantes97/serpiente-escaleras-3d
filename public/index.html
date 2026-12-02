@@ -194,6 +194,7 @@
     </div>
 
     <div id="top-actions">
+      <button id="btn-react" class="icon-btn" title="Reacciones (R)" aria-expanded="false">💬</button>
       <button id="btn-speed" class="icon-btn" title="Velocidad de animación">1x</button>
       <button id="btn-follow" class="icon-btn" title="Seguir ficha (F)">🎯</button>
       <button id="btn-view" class="icon-btn" title="Vista general (V)">🗺️</button>
@@ -202,6 +203,16 @@
     </div>
 
     <div id="log" class="panel"></div>
+
+    <div id="react-panel" class="hidden" role="dialog" aria-label="Reacciones">
+      <div class="react-emojis"></div>
+      <div class="react-phrases"></div>
+      <form id="react-form" autocomplete="off">
+        <input id="react-input" maxlength="40" placeholder="Escribe un mensaje…" aria-label="Mensaje" />
+        <button class="btn primary small" type="submit">Enviar</button>
+      </form>
+    </div>
+    <div id="reactions" aria-live="polite"></div>
 
     <div id="roll-area">
       <div id="turn-label"></div>

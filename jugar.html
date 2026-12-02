@@ -355,6 +355,60 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
 .draw-row.out { opacity: .75; }
 .draw-row.first { background: rgba(46, 194, 126, .3); box-shadow: 0 0 0 2px #2ec27e; animation: pop .35s ease-out; }
 
+/* ---------- Reacciones ---------- */
+#react-panel {
+  position: fixed; top: calc(var(--gap) + var(--safe-t) + 54px); right: calc(var(--gap) + var(--safe-r));
+  width: min(290px, calc(100vw - 24px)); z-index: 16; padding: 10px;
+  background: var(--panel); backdrop-filter: blur(6px); color: #fff; border-radius: 16px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.45); animation: pop .2s ease-out;
+}
+.react-emojis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.react-emojis button {
+  font-size: 1.55rem; padding: 4px 0; border: 0; border-radius: 10px; background: rgba(255,255,255,.08);
+  cursor: pointer; transition: transform .1s, background .15s;
+}
+.react-emojis button:hover { background: rgba(255,255,255,.2); transform: scale(1.12); }
+.react-phrases { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.react-phrases button {
+  font: inherit; font-size: .85rem; font-weight: 600; color: #fff; padding: 6px 10px; border: 0; border-radius: 999px;
+  background: rgba(255, 179, 71, .22); cursor: pointer;
+}
+.react-phrases button:hover { background: rgba(255, 179, 71, .45); }
+#react-form { display: flex; gap: 6px; margin-top: 8px; }
+#react-input {
+  flex: 1; min-width: 0; border: 2px solid rgba(255,255,255,.2); border-radius: 10px; padding: 7px 9px;
+  font: inherit; font-size: 15px; background: rgba(255,255,255,.1); color: #fff;
+}
+#react-input:focus { outline: none; border-color: var(--accent2); }
+#react-input::placeholder { color: rgba(255,255,255,.55); }
+#react-form .btn { padding: 7px 12px; }
+#react-panel.cooldown .react-emojis button, #react-panel.cooldown .react-phrases button, #react-panel.cooldown #react-form .btn { opacity: .45; pointer-events: none; }
+
+#reactions { position: fixed; inset: 0; pointer-events: none; z-index: 13; overflow: hidden; }
+.reaction {
+  position: absolute; transform: translate(-50%, -100%); max-width: min(260px, 70vw);
+  background: #fff; color: var(--ink); border-radius: 16px; padding: 6px 12px 8px; text-align: center;
+  box-shadow: 0 8px 22px rgba(0,0,0,.4); animation: react-float 3.2s ease-out forwards;
+  font-weight: 700; line-height: 1.2; word-wrap: break-word;
+}
+.reaction::after {
+  content: ''; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%);
+  border: 8px solid transparent; border-top-color: #fff; border-bottom: 0;
+}
+.reaction .who { display: block; font-size: .72rem; font-weight: 700; opacity: .9; }
+.reaction .txt { font-size: 1.05rem; }
+.reaction.big { background: transparent; box-shadow: none; padding: 0; }
+.reaction.big::after { display: none; }
+.reaction.big .txt { font-size: 3rem; filter: drop-shadow(0 4px 8px rgba(0,0,0,.45)); }
+.reaction.big .who { background: rgba(12,18,40,.8); color: #fff; border-radius: 999px; padding: 1px 8px; }
+@keyframes react-float {
+  0% { opacity: 0; transform: translate(-50%, -80%) scale(.5); }
+  12% { opacity: 1; transform: translate(-50%, -100%) scale(1.08); }
+  20% { transform: translate(-50%, -100%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -100%) translateY(-60px); }
+}
+
 /* ---------- Ranita ---------- */
 #frog {
   position: fixed; top: calc(74px + var(--safe-t)); left: 50%; transform: translateX(-50%);
@@ -403,6 +457,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   .pl .medal { width: 20px; font-size: .95rem; }
   .pl .bar { height: 4px; }
   #top-actions { gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 132px; }
+  #react-panel { top: calc(var(--gap) + var(--safe-t) + 92px); }
   .icon-btn { width: 40px; height: 40px; font-size: 1rem; }
   #toast { font-size: 1.5rem; top: 30%; }
   .banner { top: auto; bottom: calc(118px + var(--safe-b)); }
@@ -622,6 +677,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
     </div>
 
     <div id="top-actions">
+      <button id="btn-react" class="icon-btn" title="Reacciones (R)" aria-expanded="false">💬</button>
       <button id="btn-speed" class="icon-btn" title="Velocidad de animación">1x</button>
       <button id="btn-follow" class="icon-btn" title="Seguir ficha (F)">🎯</button>
       <button id="btn-view" class="icon-btn" title="Vista general (V)">🗺️</button>
@@ -630,6 +686,16 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
     </div>
 
     <div id="log" class="panel"></div>
+
+    <div id="react-panel" class="hidden" role="dialog" aria-label="Reacciones">
+      <div class="react-emojis"></div>
+      <div class="react-phrases"></div>
+      <form id="react-form" autocomplete="off">
+        <input id="react-input" maxlength="40" placeholder="Escribe un mensaje…" aria-label="Mensaje" />
+        <button class="btn primary small" type="submit">Enviar</button>
+      </form>
+    </div>
+    <div id="reactions" aria-live="polite"></div>
 
     <div id="roll-area">
       <div id="turn-label"></div>
@@ -917,6 +983,11 @@ const FROG_DIRS = [
 const FROG_MAX_JUMPS = 6;
 
 const MYSTERY_ZONES = ['🏁 Salida', '⛰️ Mitad', '🏆 Casi meta'];
+
+// Reacciones rápidas durante la partida
+const REACTION_EMOJIS = ['😂', '😡', '😭', '😎', '🥄', '❓'];
+const REACTION_PHRASES = ['Chingadamadre contigo', 'CALAJO', 'JIJIJIJA'];
+const REACTION_MAX = 40;
 
 // ===== engine.js =====
 // Motor de reglas puro (sin Three.js ni DOM): se usa igual en el navegador (modo local)
@@ -1385,6 +1456,48 @@ function tone(freq, dur, { type = 'sine', vol = 0.15, when = 0, slideTo = null }
   osc.stop(t0 + dur + 0.05);
 }
 
+/**
+ * Croar sintetizado: diente de sierra grave, filtrado como garganta de rana y
+ * "tartamudeado" muy rápido (la vibración del saco vocal).
+ */
+function croak(when, dur, pitch = 1, vol = 0.22) {
+  if (muted) return;
+  const a = ac();
+  const t0 = a.currentTime + when;
+  const osc = a.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(95 * pitch, t0);
+  osc.frequency.linearRampToValueAtTime(140 * pitch, t0 + dur * 0.35);
+  osc.frequency.linearRampToValueAtTime(80 * pitch, t0 + dur);
+
+  const filter = a.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.Q.value = 4;
+  filter.frequency.setValueAtTime(420 * pitch, t0);
+  filter.frequency.linearRampToValueAtTime(900 * pitch, t0 + dur * 0.4);
+  filter.frequency.linearRampToValueAtTime(380 * pitch, t0 + dur);
+
+  // pulsos rápidos de volumen (~32 por segundo)
+  const pulse = a.createGain();
+  pulse.gain.value = 0.5;
+  const lfo = a.createOscillator();
+  lfo.type = 'square';
+  lfo.frequency.value = 32;
+  const lfoDepth = a.createGain();
+  lfoDepth.gain.value = 0.5;
+  lfo.connect(lfoDepth).connect(pulse.gain);
+
+  const env = a.createGain();
+  env.gain.setValueAtTime(0.0001, t0);
+  env.gain.exponentialRampToValueAtTime(vol, t0 + 0.03);
+  env.gain.setValueAtTime(vol, t0 + dur * 0.7);
+  env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+  osc.connect(filter).connect(pulse).connect(env).connect(a.destination);
+  osc.start(t0); lfo.start(t0);
+  osc.stop(t0 + dur + 0.05); lfo.stop(t0 + dur + 0.05);
+}
+
 const sfx = {
   roll() {
     for (let i = 0; i < 9; i++) tone(180 + Math.random() * 380, 0.045, { type: 'square', vol: 0.04, when: i * 0.075 });
@@ -1435,10 +1548,15 @@ Object.assign(sfx, {
 });
 
 Object.assign(sfx, {
+  /** Croar de rana: "crooac-crooac" (dos croares graves y rasposos). */
   frog() {
-    tone(320, 0.12, { type: 'square', vol: 0.06, slideTo: 180 });
-    tone(360, 0.14, { type: 'square', vol: 0.06, slideTo: 200, when: 0.16 });
+    croak(0, 0.32, 1);
+    croak(0.42, 0.26, 1.08);
   },
+  /** Globito de reacción. */
+  pop() { tone(620, 0.07, { type: 'sine', vol: 0.1, slideTo: 980 }); },
+  /** Croar cortito (cuando la ficha cae del último brinco). */
+  ribbit() { croak(0, 0.18, 1.15, 0.12); },
   mystery() {
     [523, 784, 659, 988, 784, 1175].forEach((f, i) => tone(f, 0.12, { type: 'triangle', vol: 0.08, when: i * 0.07 }));
   },
@@ -3135,7 +3253,7 @@ class Presenter {
       p.pos = e.path[k];
       this.refresh();
     }
-    sfx.land();
+    sfx.ribbit();
     this.board.flashTile(p.pos, 0x9cff9c);
     const arrow = FROG_DIRS[e.dir].arrow;
     const n = e.jumps;
@@ -3456,6 +3574,9 @@ class OnlineClient {
         }
         break;
       }
+      case 'react':
+        if (this.players) this.h.onReact?.(msg.p, msg.text);
+        break;
       case 'events': {
         if (!this.players) return;
         this.actor = msg.actor;
@@ -3487,6 +3608,13 @@ class OnlineClient {
     if (!p || p.id !== this.myId) return;
     this.sentAct = true;
     this.send({ t: 'act' });
+  }
+
+  /** Manda una reacción a la sala (el servidor la reenvía a todos, incluido uno mismo). */
+  sendReact(text) {
+    if (!this.players || this.mySeat < 0) return false;
+    this.send({ t: 'react', text });
+    return true;
   }
 
   isHost() { return this.room && this.room.hostId === this.myId; }
@@ -3677,6 +3805,9 @@ class OnlineClient {
 }
 
 // ===== main.js =====
+  PLAYER_COLORS, BOARD_SIZES, DUEL_MODES, generateLayout, maxDiceFor,
+  REACTION_EMOJIS, REACTION_PHRASES, REACTION_MAX,
+} from './config.js';
 
 /* =========================================================
    Escena, cámara, luces
@@ -3781,6 +3912,7 @@ function showScreen(name) {
   SCREENS.forEach(s => $('#' + s).classList.toggle('hidden', s !== name));
   $('#hud').classList.toggle('hidden', name !== 'game');
   if (name !== 'game') {
+    toggleReactPanel(false);
     $('#win').classList.add('hidden');
     ui.duel.hide();
     ring.visible = false;
@@ -3948,6 +4080,7 @@ const online = new OnlineClient({
   buildBoard: layout => buildBoard(layout),
   showScreen,
   currentScreen: () => screen,
+  onReact: (p, text) => showReaction(p, text),
   enterGame: (b, resumed) => {
     mode = 'online';
     online.updateWinButtons();
@@ -3997,6 +4130,84 @@ $('#btn-menu').addEventListener('click', () => {
 
 $('#rank-toggle').addEventListener('click', () => $('#players-panel').classList.toggle('collapsed'));
 
+/* ---------- Reacciones ---------- */
+const reactPanel = $('#react-panel');
+const REACT_COOLDOWN = 1300;
+let lastReact = 0;
+
+$('.react-emojis').innerHTML = REACTION_EMOJIS.map(e => `<button type="button" data-r="${e}">${e}</button>`).join('');
+$('.react-phrases').innerHTML = REACTION_PHRASES.map(t => `<button type="button" data-r="${esc(t)}">${esc(t)}</button>`).join('');
+
+function toggleReactPanel(show = reactPanel.classList.contains('hidden')) {
+  reactPanel.classList.toggle('hidden', !show);
+  $('#btn-react').classList.toggle('on', show);
+  $('#btn-react').setAttribute('aria-expanded', String(show));
+}
+
+function sendReaction(raw) {
+  const text = String(raw).replace(/\s+/g, ' ').trim().slice(0, REACTION_MAX);
+  if (!text || screen !== 'game') return;
+  if (Date.now() - lastReact < REACT_COOLDOWN) return;
+  lastReact = Date.now();
+  sfx.unlock();
+  if (mode === 'online') {
+    if (!online.sendReact(text)) return;
+  } else {
+    showReaction(null, text);    // en local todos comparten el dispositivo: sin nombre
+  }
+  toggleReactPanel(false);
+  $('#react-input').value = '';
+  reactPanel.classList.add('cooldown');
+  setTimeout(() => reactPanel.classList.remove('cooldown'), REACT_COOLDOWN);
+}
+
+$('#btn-react').addEventListener('click', e => { e.stopPropagation(); toggleReactPanel(); });
+reactPanel.addEventListener('click', e => {
+  const b = e.target.closest('button[data-r]');
+  if (b) sendReaction(b.dataset.r);
+});
+$('#react-form').addEventListener('submit', e => {
+  e.preventDefault();
+  sendReaction($('#react-input').value);
+});
+// cerrar al tocar fuera del panel
+document.addEventListener('pointerdown', e => {
+  if (!reactPanel.classList.contains('hidden') && !reactPanel.contains(e.target) && e.target !== $('#btn-react')) {
+    toggleReactPanel(false);
+  }
+});
+
+const isEmojiOnly = t => /^(\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|[❓?!¡¿]|\s)+$/u.test(t) && [...t].length <= 6;
+
+/** Muestra una reacción como globo encima de la ficha de quien la manda (p = índice o null). */
+function showReaction(p, text) {
+  const pl = p != null ? presenter.players[p] : null;
+  const el = document.createElement('div');
+  const big = isEmojiOnly(text);
+  el.className = `reaction${big ? ' big' : ''}`;
+  el.innerHTML = `${pl ? `<span class="who" style="color:${big ? '#fff' : pl.color.css}">${esc(pl.name)}</span>` : ''}<span class="txt">${esc(text)}</span>`;
+
+  // posición: sobre la ficha (proyectada a la pantalla) o, si no se ve, abajo al centro
+  let x = window.innerWidth / 2, y = window.innerHeight * 0.62;
+  if (pl) {
+    const v = pl.pawn.position.clone().add(new THREE.Vector3(0, 0.9, 0)).project(camera);
+    if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) {
+      x = (v.x + 1) / 2 * window.innerWidth;
+      y = (1 - v.y) / 2 * window.innerHeight;
+    }
+  }
+  // que no se salga de la pantalla ni se encime con otros globos recientes
+  x = Math.min(Math.max(x, 90), window.innerWidth - 90);
+  y = Math.min(Math.max(y, 120), window.innerHeight - 40);
+  const recent = $('#reactions').children.length;
+  el.style.left = `${x + (recent % 3) * 14 - 14}px`;
+  el.style.top = `${y - (recent % 4) * 18}px`;
+  $('#reactions').appendChild(el);
+  setTimeout(() => el.remove(), 3300);
+  sfx.pop();
+  ui.log(`💬 ${pl ? `<span style="color:${pl.color.css}">●</span> <b>${esc(pl.name)}</b>: ` : ''}${esc(text)}`);
+}
+
 /* ---------- Cámara ---------- */
 let follow = false;
 function setFollow(v) {
@@ -4034,6 +4245,8 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyF') setFollow(!follow);
   if (e.code === 'KeyV') resetView();
   if (e.code === 'KeyM') $('#btn-sound').click();
+  if (e.code === 'KeyR') toggleReactPanel();
+  if (e.code === 'Escape') toggleReactPanel(false);
 });
 
 /* ---------- Tooltip (sólo con mouse) ---------- */
@@ -4052,6 +4265,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (board.snakes[n]) txt += ` · 🐍 baja a ${board.snakes[n].to}`;
   if (board.pipeSet.has(n)) txt += ' · 🟢 tubería sorpresa';
   if (board.mysterySet.has(n)) txt += ' · ❓ casilla misteriosa';
+  if (board.frogSet.has(n)) txt += ' · 🐸 ranita';
   if (n === board.total - 1) txt += ' · zona final';
   const here = presenter.players.filter(p => p.pos === n).map(p => p.name);
   if (here.length) txt += ` · ${here.join(', ')}`;

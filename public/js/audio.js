@@ -26,6 +26,48 @@ function tone(freq, dur, { type = 'sine', vol = 0.15, when = 0, slideTo = null }
   osc.stop(t0 + dur + 0.05);
 }
 
+/**
+ * Croar sintetizado: diente de sierra grave, filtrado como garganta de rana y
+ * "tartamudeado" muy rápido (la vibración del saco vocal).
+ */
+function croak(when, dur, pitch = 1, vol = 0.22) {
+  if (muted) return;
+  const a = ac();
+  const t0 = a.currentTime + when;
+  const osc = a.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(95 * pitch, t0);
+  osc.frequency.linearRampToValueAtTime(140 * pitch, t0 + dur * 0.35);
+  osc.frequency.linearRampToValueAtTime(80 * pitch, t0 + dur);
+
+  const filter = a.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.Q.value = 4;
+  filter.frequency.setValueAtTime(420 * pitch, t0);
+  filter.frequency.linearRampToValueAtTime(900 * pitch, t0 + dur * 0.4);
+  filter.frequency.linearRampToValueAtTime(380 * pitch, t0 + dur);
+
+  // pulsos rápidos de volumen (~32 por segundo)
+  const pulse = a.createGain();
+  pulse.gain.value = 0.5;
+  const lfo = a.createOscillator();
+  lfo.type = 'square';
+  lfo.frequency.value = 32;
+  const lfoDepth = a.createGain();
+  lfoDepth.gain.value = 0.5;
+  lfo.connect(lfoDepth).connect(pulse.gain);
+
+  const env = a.createGain();
+  env.gain.setValueAtTime(0.0001, t0);
+  env.gain.exponentialRampToValueAtTime(vol, t0 + 0.03);
+  env.gain.setValueAtTime(vol, t0 + dur * 0.7);
+  env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+  osc.connect(filter).connect(pulse).connect(env).connect(a.destination);
+  osc.start(t0); lfo.start(t0);
+  osc.stop(t0 + dur + 0.05); lfo.stop(t0 + dur + 0.05);
+}
+
 export const sfx = {
   roll() {
     for (let i = 0; i < 9; i++) tone(180 + Math.random() * 380, 0.045, { type: 'square', vol: 0.04, when: i * 0.075 });
@@ -76,10 +118,15 @@ Object.assign(sfx, {
 });
 
 Object.assign(sfx, {
+  /** Croar de rana: "crooac-crooac" (dos croares graves y rasposos). */
   frog() {
-    tone(320, 0.12, { type: 'square', vol: 0.06, slideTo: 180 });
-    tone(360, 0.14, { type: 'square', vol: 0.06, slideTo: 200, when: 0.16 });
+    croak(0, 0.32, 1);
+    croak(0.42, 0.26, 1.08);
   },
+  /** Globito de reacción. */
+  pop() { tone(620, 0.07, { type: 'sine', vol: 0.1, slideTo: 980 }); },
+  /** Croar cortito (cuando la ficha cae del último brinco). */
+  ribbit() { croak(0, 0.18, 1.15, 0.12); },
   mystery() {
     [523, 784, 659, 988, 784, 1175].forEach((f, i) => tone(f, 0.12, { type: 'triangle', vol: 0.08, when: i * 0.07 }));
   },
