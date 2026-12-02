@@ -22,15 +22,29 @@ npm run build:standalone   # regenera jugar.html después de modificar el códig
 
 ## Jugar en línea
 
-1. Entra a **Jugar en línea**, escribe tu nombre y pulsa **Crear sala**.
+1. Entra a **Jugar en línea**, escribe tu nombre (la primera vez se crea tu perfil) y pulsa **Crear sala**.
 2. Comparte el código de 4 letras o el botón **🔗 Invitar** (el enlace abre la sala directamente).
 3. El anfitrión elige tablero, dados, reglas y cuántas CPU agregar, y pulsa **¡Iniciar partida!**
 
 - En la pantalla de inicio y en el lobby se ve cuánta gente está en línea, cuántos juegan y las salas abiertas.
 - El **servidor decide todo** (dados, tablero, tuberías, ruleta de duelos); los navegadores sólo animan. Así nadie puede hacer trampa.
-- Si alguien se desconecta, la CPU juega por él. Si un jugador no tira en 45 s, el servidor tira por él.
+- Si alguien se desconecta, su lugar se conserva y la CPU juega por él hasta que vuelva (aunque haya cerrado la pestaña: su sesión lo regresa a la partida). Si un jugador no tira en 45 s, pasa a modo automático hasta que toque la pantalla.
 - Si el anfitrión sale, otro jugador pasa a ser anfitrión.
 - Con 💬 mandas reacciones a la sala: emojis, frases rápidas o un mensaje de hasta 40 letras. Aparecen como globo encima de tu ficha (máximo una cada 1.2 s).
+
+## Perfiles (sin registro)
+
+- La primera vez que juegas en línea escribes tu nombre y se crea tu **perfil**, guardado en una cookie de sesión
+  (`HttpOnly`, dura 1 año) en ese dispositivo. No hay contraseña: ese dispositivo queda como tuyo.
+- Los nombres son únicos (no distingue mayúsculas ni espacios).
+- Cada perfil guarda **juegos jugados**, **ganados** y **puntos**. Empiezas con **🪙 100 puntos**.
+- Al terminar una partida en línea, cada jugador suma a sus puntos **el número de la casilla donde quedó**
+  (el ganador suma la meta). Al final de la partida se ve cuánto ganó cada quien.
+- En el lobby aparece el **🏆 Top jugadores**. También hay `GET /api/leaderboard`.
+- Las partidas locales no dan puntos (no pasan por el servidor).
+- Si abres tu sesión en otra pestaña, esa toma el control y la anterior se desconecta.
+
+Los perfiles se guardan en `DATA_DIR/profiles.json` (por defecto la carpeta `data/`, ignorada por git).
 
 ## Subir a Railway
 
@@ -47,11 +61,18 @@ npm run build:standalone   # regenera jugar.html después de modificar el códig
    Railway detecta Node.js por el `package.json` y ejecuta `npm start`.
 3. En el servicio → **Settings** → **Networking** → **Generate Domain** para obtener tu URL pública
    (`https://algo.up.railway.app`). Railway pone la variable `PORT` automáticamente.
-4. Listo: comparte la URL con tus amigos. Cada `git push` vuelve a desplegar.
+4. **Para que los perfiles no se borren en cada despliegue**, agrega un disco persistente:
+   en el servicio → clic derecho / **⌘K** → **Create Volume** (o **Settings → Volumes → Add Volume**),
+   móntalo en `/data` y en **Variables** agrega `DATA_DIR=/data`. Sin el Volume, el juego funciona igual,
+   pero los perfiles y puntos se reinician en cada deploy.
+5. Listo: comparte la URL con tus amigos. Cada `git push` vuelve a desplegar.
 
 > Alternativa con la CLI: `npm i -g @railway/cli`, luego `railway login`, `railway init` y `railway up` desde esta carpeta.
 
 Revisión de salud: `GET /health` → `{ ok, online, rooms }`.
+
+Variables de entorno opcionales: `DATA_DIR` (carpeta de perfiles), `AFK_MS` (inactividad antes del modo automático, 45000),
+`EMPTY_TTL_MS` (cuánto se conserva una partida sin nadie conectado, 600000), `CPU_DELAY_MS` (pausa antes de que tire la CPU, 700).
 
 ## Controles
 
@@ -103,6 +124,7 @@ server/
   index.js            HTTP (archivos de public/) + WebSocket en /ws
   ws.js               servidor WebSocket mínimo, sin dependencias
   lobby.js            conteo en línea, lobby, salas y partidas (el servidor corre el motor)
+  profiles.js         perfiles sin registro (cookie de sesión), puntos y top de jugadores
 public/
   index.html          pantallas: inicio, partida local, lobby, sala, juego, duelo, victoria
   css/styles.css      estilos responsivos

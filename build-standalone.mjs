@@ -10,8 +10,8 @@ const order = [
 let js = `window.__STANDALONE = true;\nimport * as THREE from 'three';\nimport { OrbitControls } from 'three/addons/controls/OrbitControls.js';\n`;
 for (const f of order) {
   const src = fs.readFileSync(`public/js/${f}.js`, 'utf8')
+    .replace(/^import\b[^;]*;[ \t]*\r?$/gm, '')   // quita imports, también los de varias líneas
     .split('\n')
-    .filter(l => !/^import /.test(l))
     .map(l => l.replace(/^export /, ''))
     .join('\n');
   js += `\n// ===== ${f}.js =====\n${src}`;

@@ -517,6 +517,40 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   .stake-desc { display: none; }
   #toast { top: 40%; }
 }
+
+/* ---------- Perfil (sesión) ---------- */
+.profile-chip {
+  display: inline-block; margin: -6px auto 4px; padding: 6px 12px; border-radius: 20px;
+  background: #f1f2f8; font-size: .88rem; color: var(--ink);
+}
+.profile-card {
+  margin-top: 12px; padding: 12px 14px; border-radius: 14px; color: #fff;
+  background: linear-gradient(135deg, #3a86ff, #7b5cff);
+}
+.profile-card .pc-name { font-weight: 700; font-size: 1.1rem; }
+.profile-card .pc-stats { display: flex; gap: 8px; margin-top: 8px; }
+.profile-card .pc-stats span {
+  flex: 1; text-align: center; background: rgba(255,255,255,.16); border-radius: 10px; padding: 6px 4px;
+}
+.profile-card .pc-stats b { display: block; font-size: 1.25rem; }
+.profile-card .pc-stats small { font-size: .72rem; opacity: .85; }
+
+#top-list { display: flex; flex-direction: column; gap: 4px; }
+#top-list .empty { color: var(--muted); font-size: .9rem; padding: 12px; text-align: center; background: #f6f7fb; border-radius: 12px; }
+.top-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: #f6f7fb; }
+.top-row.me { background: #fff1e0; box-shadow: inset 3px 0 0 var(--accent); }
+.top-row .m { width: 26px; text-align: center; }
+.top-row .n { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-row .s { font-size: .78rem; color: var(--muted); white-space: nowrap; }
+.top-row .pts { font-weight: 700; white-space: nowrap; }
+
+#win-points { margin-top: 12px; text-align: left; }
+#win-points .wp-title { font-weight: 700; font-size: .9rem; color: var(--muted); margin-bottom: 4px; }
+#win-points .wp { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: 10px; }
+#win-points .wp.me { background: #fff1e0; }
+#win-points .wp .n { flex: 1; font-weight: 600; }
+#win-points .wp .e { color: #1f9d5b; font-weight: 700; }
+#win-points .wp .t { color: var(--muted); font-size: .9rem; min-width: 70px; text-align: right; }
 </style>
   <script type="importmap">
     {
@@ -535,6 +569,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
     <div class="card center">
       <h1>🐍 Serpientes <span>&</span> Escaleras 🪜</h1>
       <p class="subtitle">Edición 3D</p>
+      <div id="profile-chip" class="profile-chip hidden"></div>
       <button id="btn-local" class="btn primary big">🎮 Jugar en este dispositivo</button>
       <button id="btn-online" class="btn big secondary">
         🌐 Jugar en línea
@@ -618,8 +653,15 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
       </div>
       <p class="lobby-online online-line">● conectando…</p>
 
-      <label class="section-label" for="lobby-name">Tu nombre</label>
-      <input id="lobby-name" class="text-input" maxlength="14" placeholder="¿Cómo te llamas?" autocomplete="nickname" />
+      <div id="profile-card" class="profile-card hidden"></div>
+      <div id="profile-form">
+        <label class="section-label" for="lobby-name">Tu nombre</label>
+        <div class="join-row">
+          <input id="lobby-name" class="text-input" maxlength="14" placeholder="¿Cómo te llamas?" autocomplete="nickname" />
+          <button id="btn-profile" class="btn primary">Crear perfil</button>
+        </div>
+        <p class="note">Sin registro: tu perfil se guarda en este dispositivo. Empiezas con 🪙 100 puntos y en cada partida en línea sumas el número de la casilla donde quedes.</p>
+      </div>
 
       <button id="btn-create" class="btn primary big">➕ Crear sala</button>
 
@@ -631,6 +673,9 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
 
       <label class="section-label">Salas abiertas</label>
       <div id="room-list"><div class="empty">Cargando salas…</div></div>
+
+      <label class="section-label">🏆 Top jugadores</label>
+      <div id="top-list"><div class="empty">Cargando…</div></div>
       <p id="lobby-msg" class="msg"></p>
     </div>
   </div>
@@ -815,6 +860,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
       <h2 id="win-title">¡Ganaste!</h2>
       <p id="win-sub"></p>
       <div id="win-rank"></div>
+      <div id="win-points" class="hidden"></div>
       <div class="row">
         <button id="btn-again" class="btn primary">Jugar de nuevo</button>
         <button id="btn-tomenu" class="btn">Menú</button>
@@ -1037,6 +1083,7 @@ const REACTION_MAX = 40;
 // Motor de reglas puro (sin Three.js ni DOM): se usa igual en el navegador (modo local)
 // y en el servidor (modo en línea). Cada acción devuelve una lista de eventos que el
 // cliente anima con el Presenter.
+
 
 const sum = a => a.reduce((x, y) => x + y, 0);
 
@@ -1636,6 +1683,9 @@ Object.assign(sfx, {
 });
 
 // ===== board.js =====
+
+
+
 
 // Cuchara-catapulta: altura del fulcro y ángulos del brazo (eje X; positivo = cucharón abajo)
 const SPOON_PIVOT_Y = 0.24;
@@ -2380,6 +2430,8 @@ class Board {
 
 // ===== dice.js =====
 
+
+
 // Orden de caras en BoxGeometry: +x, -x, +y, -y, +z, -z
 // Caras opuestas suman 7.
 const FACE_VALUES = [3, 4, 1, 6, 2, 5];
@@ -2555,6 +2607,8 @@ class Dice {
 
 // ===== pawn.js =====
 
+
+
 const PROFILE = [
   [0, 0], [0.24, 0], [0.25, 0.035], [0.22, 0.07], [0.14, 0.11], [0.1, 0.16],
   [0.085, 0.3], [0.13, 0.33], [0.13, 0.36], [0.07, 0.38], [0, 0.38],
@@ -2706,6 +2760,7 @@ class Pawn {
 
 // ===== confetti.js =====
 
+
 const COLORS = [0xe63946, 0x3a86ff, 0x2ec27e, 0xffc300, 0xff7a3d, 0xc77dff, 0xffffff];
 
 class Confetti {
@@ -2762,6 +2817,9 @@ class Confetti {
 
 // ===== ui.js =====
 // Interfaz HTML: ranking, turno, bitácora, avisos, duelo y pantalla de victoria.
+
+
+
 
 const duelSide = i => document.querySelector(`#duel .side[data-side="${i}"]`);
 
@@ -3104,6 +3162,12 @@ function createUI({ onTurnColor }) {
 
 // ===== presenter.js =====
 // Presenter: anima en 3D los eventos que produce el motor (local o servidor).
+
+
+
+
+
+
 
 const sumOf = a => a.reduce((x, y) => x + y, 0);
 const diceText = v => (v.length > 1 ? `${v.join(' + ')} = ${sumOf(v)}` : String(v[0]));
@@ -3588,6 +3652,8 @@ class Presenter {
 // ===== local.js =====
 // Partida en este dispositivo: el motor corre en el navegador.
 
+
+
 class LocalMatch {
   constructor(presenter) {
     this.presenter = presenter;
@@ -3643,6 +3709,9 @@ class LocalMatch {
 // ===== online.js =====
 // Cliente en línea: conexión WebSocket, lobby, salas y partida sincronizada.
 
+
+
+
 class OnlineClient {
   /**
    * hooks: {
@@ -3670,6 +3739,10 @@ class OnlineClient {
     // identidad de esta pestaña: sobrevive recargas y caídas de red, así puedes volver a tu partida
     this.pid = (() => { try { return sessionStorage.getItem('sye3d-pid') || ''; } catch { return ''; } })();
     this.lastRoom = null;        // { code, status } para volver a entrar tras una desconexión
+    this.profile = null;         // perfil de la cookie de sesión { name, gamesPlayed, wins, points }
+    this.pendingAction = null;   // acción a ejecutar cuando el perfil quede listo (crear/unirse a sala)
+    this.lastResults = null;     // puntos ganados en la última partida
+    this.replaced = false;       // la sesión se abrió en otra pestaña/dispositivo
     this.inGame = false;
     this.retryTimer = null;
     this.bindDom();
@@ -3678,7 +3751,7 @@ class OnlineClient {
 
     // al volver a la pestaña: reconectar de inmediato y retomar el control si estabas en automático
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState !== 'visible' || !this.available) return;
+      if (document.visibilityState !== 'visible' || !this.available || this.replaced) return;
       if (!this.connected && !this.ws) { clearTimeout(this.retryTimer); this.retry = 0; this.connect(); }
     });
     const wake = () => { if (this.inGame && this.amAway) this.resume(); };
@@ -3700,6 +3773,7 @@ class OnlineClient {
 
   /* ---------------- conexión ---------------- */
   connect() {
+    if (this.replaced) return;
     const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
     let ws;
     try { ws = new WebSocket(url); } catch { return this.scheduleRetry(); }
@@ -3721,6 +3795,7 @@ class OnlineClient {
       this.connected = false;
       this.ws = null;
       this.setStatus('offline');
+      if (this.replaced) return;   // otra pestaña tomó la sesión: no reconectar
       if (this.room) this.lastRoom = { code: this.room.code, status: this.room.status };
       this.room = null;
       if (this.inGame) {
@@ -3763,13 +3838,19 @@ class OnlineClient {
     switch (msg.t) {
       case 'welcome': {
         this.myId = msg.id;
+        this.profile = msg.profile || null;
+        this.renderProfile();
         this.pid = msg.pid;
         try { sessionStorage.setItem('sye3d-pid', msg.pid); } catch { /* sin almacenamiento */ }
         this.setBanner('#net-banner', false);
         if (msg.resumed) break;   // el servidor nos manda de vuelta a la partida ('start' con resume)
         const last = this.lastRoom;
         this.lastRoom = null;
-        if (this.pendingJoin && this.name) {
+        if (this.profile && this.pendingAction) {
+          const action = this.pendingAction;
+          this.pendingAction = null;
+          action();
+        } else if (this.pendingJoin && this.profile) {
           this.joinPending();
         } else if (last && (this.inGame || last.status === 'waiting')) {
           // estábamos en una sala o partida: intentar volver con el código
@@ -3791,7 +3872,24 @@ class OnlineClient {
       }
       case 'lobby':
         this.renderRooms(msg.rooms);
+        this.renderTop(msg.top || []);
         break;
+      case 'replaced':
+        // esta sesión se abrió en otra pestaña o dispositivo: ésta se desconecta
+        this.replaced = true;
+        this.inGame = false;
+        this.setBanner('#net-banner', true, '📱 Tu sesión se abrió en otra pestaña o ventana. <small>Recarga esta página para seguir jugando aquí.</small>');
+        break;
+      case 'results': {
+        this.lastResults = msg.results;
+        const mine = msg.results.find(r => r.p === this.mySeat);
+        if (mine) {
+          this.profile = mine.profile;
+          this.renderProfile();
+        }
+        if (!$('#win').classList.contains('hidden')) this.showResults();
+        break;
+      }
       case 'room': {
         const prev = this.room;
         this.room = msg;
@@ -3810,6 +3908,8 @@ class OnlineClient {
         this.flash(msg.msg);
         break;
       case 'start': {
+        this.lastResults = null;
+        $('#win-points').classList.add('hidden');
         clearTimeout(this.rejoinTimer);
         this.rejoinTimer = null;
         const board = this.h.buildBoard(msg.layout);
@@ -3905,18 +4005,96 @@ class OnlineClient {
     $('#btn-tomenu').textContent = 'Salir al lobby';
   }
 
-  /* ---------------- lobby ---------------- */
-  saveName() {
-    const n = $('#lobby-name').value.trim().slice(0, 14);
-    if (!n) {
-      this.flash('Escribe tu nombre para jugar.');
+  /* ---------------- perfil (sesión por cookie) ---------------- */
+
+  /**
+   * Ejecuta `action` cuando el jugador tenga perfil. Si no tiene, lo crea con el nombre escrito
+   * (el servidor guarda la cookie) y reconecta para que el WebSocket use la nueva sesión.
+   */
+  async withProfile(action) {
+    if (this.profile) return action();
+    const name = $('#lobby-name').value.trim();
+    if (name.length < 2) {
+      this.flash('Escribe tu nombre (al menos 2 letras) para crear tu perfil.');
       $('#lobby-name').focus();
-      return false;
+      return;
     }
-    this.name = n;
-    try { localStorage.setItem('sye3d-name', n); } catch { /* sin almacenamiento */ }
-    this.send({ t: 'hello', name: n });
-    return true;
+    const btn = $('#btn-profile');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ name }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.profile) {
+        this.flash(data.error || 'No se pudo crear tu perfil. Intenta de nuevo.');
+        return;
+      }
+      this.name = data.profile.name;
+      try { localStorage.setItem('sye3d-name', this.name); } catch { /* sin almacenamiento */ }
+      this.profile = data.profile;
+      this.renderProfile();
+      this.h.ui.toast(`👋 ¡Hola, ${esc(this.name)}!`, 'Empiezas con 🪙 100 puntos');
+      // reconectar para que el servidor lea la cookie nueva; al llegar 'welcome' se ejecuta la acción
+      if (action) this.pendingAction = action;
+      if (this.ws) this.ws.close();
+      else this.connect();
+    } catch {
+      this.flash('Sin conexión con el servidor.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  renderProfile() {
+    const p = this.profile;
+    const stats = p ? `🪙 <b>${p.points}</b> pts · 🎮 ${p.gamesPlayed} · 🏆 ${p.wins}` : '';
+    $('#profile-chip').classList.toggle('hidden', !p);
+    if (p) $('#profile-chip').innerHTML = `👤 <b>${esc(p.name)}</b> · ${stats}`;
+    $('#profile-card').classList.toggle('hidden', !p);
+    $('#profile-form').classList.toggle('hidden', !!p);
+    if (p) {
+      $('#profile-card').innerHTML = `
+        <div class="pc-name">👤 ${esc(p.name)}</div>
+        <div class="pc-stats">
+          <span><b>${p.points}</b><small>puntos</small></span>
+          <span><b>${p.gamesPlayed}</b><small>jugados</small></span>
+          <span><b>${p.wins}</b><small>ganados</small></span>
+        </div>`;
+    }
+  }
+
+  renderTop(top) {
+    const el = $('#top-list');
+    if (!top.length) {
+      el.innerHTML = '<div class="empty">Todavía nadie ha jugado. ¡Sé el primero!</div>';
+      return;
+    }
+    el.innerHTML = top.map((p, i) => `
+      <div class="top-row ${this.profile && p.name === this.profile.name ? 'me' : ''}">
+        <span class="m">${['🥇', '🥈', '🥉'][i] || `${i + 1}°`}</span>
+        <span class="n">${esc(p.name)}</span>
+        <span class="s">🏆 ${p.wins} · 🎮 ${p.gamesPlayed}</span>
+        <span class="pts">🪙 ${p.points}</span>
+      </div>`).join('');
+  }
+
+  /** Puntos que ganó cada quien en la partida que acaba de terminar (pantalla de victoria). */
+  showResults() {
+    const res = this.lastResults;
+    if (!res || !this.players) return;
+    this.lastResults = null;
+    const rows = [...res].sort((a, b) => b.earned - a.earned).map(r => `
+      <div class="wp ${r.p === this.mySeat ? 'me' : ''}">
+        <span class="n">${esc(this.players[r.p]?.name ?? r.profile.name)}</span>
+        <span class="e">+${r.earned}</span>
+        <span class="t">🪙 ${r.profile.points}</span>
+      </div>`).join('');
+    $('#win-points').innerHTML = `<div class="wp-title">🪙 Puntos de esta partida</div>${rows}`;
+    $('#win-points').classList.remove('hidden');
   }
 
   joinPending() {
@@ -4017,18 +4195,19 @@ class OnlineClient {
 
   bindDom() {
     $('#lobby-name').value = this.name;
-    $('#lobby-name').addEventListener('keydown', e => { if (e.key === 'Enter') this.saveName(); });
-    $('#lobby-name').addEventListener('change', () => { if ($('#lobby-name').value.trim()) this.saveName(); });
+    $('#lobby-name').addEventListener('keydown', e => { if (e.key === 'Enter') this.withProfile(null); });
+    $('#btn-profile').addEventListener('click', () => { sfx.unlock(); this.withProfile(null); });
+    this.h.presenter.onWin = () => this.showResults();
     $('#btn-create').addEventListener('click', () => {
       sfx.unlock();
       if (!this.connected) return this.flash('Sin conexión con el servidor.');
-      if (this.saveName()) this.send({ t: 'createRoom' });
+      this.withProfile(() => this.send({ t: 'createRoom' }));
     });
     const join = code => {
       sfx.unlock();
       if (!this.connected) return this.flash('Sin conexión con el servidor.');
       if (!code) return this.flash('Escribe el código de la sala.');
-      if (this.saveName()) this.send({ t: 'joinRoom', code });
+      this.withProfile(() => this.send({ t: 'joinRoom', code }));
     };
     $('#btn-join').addEventListener('click', () => join($('#join-code').value.trim().toUpperCase()));
     $('#join-code').addEventListener('keydown', e => { if (e.key === 'Enter') join($('#join-code').value.trim().toUpperCase()); });
@@ -4065,9 +4244,18 @@ class OnlineClient {
 }
 
 // ===== main.js =====
-  PLAYER_COLORS, BOARD_SIZES, DUEL_MODES, generateLayout, maxDiceFor,
-  REACTION_EMOJIS, REACTION_PHRASES, REACTION_MAX,
-} from './config.js';
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* =========================================================
    Escena, cámara, luces

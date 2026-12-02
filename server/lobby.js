@@ -4,9 +4,14 @@
 // Reconexión: cada navegador manda un identificador persistente (pid). Si un jugador se
 // desconecta a media partida, su asiento se conserva y la CPU juega por él; al volver
 // (mismo pid, o mismo nombre + código de sala) recupera su lugar.
+//
+// Perfiles: cada jugador en línea tiene un perfil (cookie de sesión). Su id es el pid, así que
+// también puede volver a su partida aunque cierre la pestaña. Al terminar una partida, cada
+// jugador humano suma a sus puntos el número de la casilla donde quedó.
 import crypto from 'node:crypto';
 import { generateLayout, maxDiceFor, BOARD_SIZES, PLAYER_COLORS, DUEL_MODES } from '../public/js/config.js';
 import { Engine } from '../public/js/engine.js';
+import { publicProfile } from './profiles.js';
 
 const MAX_PLAYERS = PLAYER_COLORS.length;                       // 8
 const CPU_DELAY = Number(process.env.CPU_DELAY_MS) || 700;      // ms antes de que tire la CPU
@@ -23,14 +28,16 @@ const pubId = pid => crypto.createHash('sha256').update('sye3d:' + pid).digest('
 const validPid = pid => typeof pid === 'string' && /^[A-Za-z0-9-]{16,64}$/.test(pid);
 
 export class Lobby {
-  constructor() {
+  constructor(profiles) {
+    this.profiles = profiles;   // ProfileStore
     this.clients = new Map();   // id de conexión -> client
     this.rooms = new Map();     // código -> Room
   }
 
-  connect(ws) {
+  connect(ws, profile = null) {
     // pid: identidad persistente (secreta); pub: identificador público que ven los demás
-    const client = { id: crypto.randomUUID(), pid: null, pub: null, ws, name: 'Jugador', room: null };
+    // profile: perfil de la cookie de sesión (null si todavía no tiene)
+    const client = { id: crypto.randomUUID(), pid: null, pub: null, ws, name: 'Jugador', room: null, profile };
     this.clients.set(client.id, client);
     ws.on('message', raw => {
       let msg;
@@ -56,6 +63,9 @@ export class Lobby {
     if (msg.t === 'hello') return this.hello(client, msg);
     if (!client.pid) return;   // primero hay que presentarse
     const room = client.room;
+    if ((msg.t === 'createRoom' || msg.t === 'joinRoom') && !client.profile) {
+      return this.send(client, { t: 'error', msg: 'Primero escribe tu nombre para crear tu perfil.' });
+    }
     switch (msg.t) {
       case 'createRoom': {
         if (room) room.leave(client);
@@ -91,21 +101,38 @@ export class Lobby {
   }
 
   hello(client, msg) {
-    client.name = cleanName(msg.name);
+    client.name = client.profile ? client.profile.name : cleanName(msg.name);
     if (client.pid) {
       // ya se había presentado: sólo cambió su nombre
       this.send(client, this.lobbyState());
       if (client.room && client.room.status !== 'playing') client.room.broadcastState();
       return;
     }
-    let pid = validPid(msg.pid) ? msg.pid : null;
-    // pestaña duplicada con el mismo pid: se le da uno nuevo
-    if (pid && [...this.clients.values()].some(c => c !== client && c.pid === pid)) pid = null;
+    let pid;
+    if (client.profile) {
+      // con perfil, la identidad es el perfil: si ya estaba abierto en otra pestaña, ésta toma el control
+      pid = client.profile.id;
+      for (const other of [...this.clients.values()]) {
+        if (other !== client && other.pid === pid) {
+          this.send(other, { t: 'replaced' });
+          other.ws.close();
+          this.disconnect(other);
+        }
+      }
+      this.profiles.touch(client.profile);
+    } else {
+      pid = validPid(msg.pid) ? msg.pid : null;
+      // pestaña duplicada con el mismo pid: se le da uno nuevo
+      if (pid && [...this.clients.values()].some(c => c !== client && c.pid === pid)) pid = null;
+    }
     client.pid = pid || crypto.randomUUID();
     client.pub = pubId(client.pid);
 
     const found = this.findSeat(client.pid);
-    this.send(client, { t: 'welcome', id: client.pub, pid: client.pid, resumed: !!found });
+    this.send(client, {
+      t: 'welcome', id: client.pub, pid: client.pid, resumed: !!found,
+      profile: client.profile ? publicProfile(client.profile) : null,
+    });
     if (found) found.room.rejoin(client, found.seat);
     else this.send(client, this.lobbyState());
   }
@@ -139,6 +166,7 @@ export class Lobby {
         status: r.status,
         size: r.settings.size,
       })),
+      top: this.profiles.leaderboard(5),
     };
   }
 
@@ -234,7 +262,10 @@ class Room {
     if (!this.seats) return -1;
     const free = s => s.human && !this.isConnected(s.pid);
     let i = this.seats.findIndex(s => free(s) && s.pid === client.pid);
-    if (i < 0) i = this.seats.findIndex(s => free(s) && s.name.toLowerCase() === client.name.toLowerCase());
+    if (i < 0) {
+      i = this.seats.findIndex(s => free(s) && s.name.toLowerCase() === client.name.toLowerCase()
+        && (!s.profileId || s.profileId === client.profile?.id));
+    }
     return i;
   }
 
@@ -246,6 +277,7 @@ class Room {
       // recuperado por nombre: el asiento pasa a la nueva identidad
       seat.pid = client.pid;
       seat.pub = client.pub;
+      seat.profileId = client.profile?.id ?? seat.profileId;
       this.players[i].id = client.pub;
       this.engine.players[i].id = client.pub;
     }
@@ -360,7 +392,7 @@ class Room {
       return;
     }
     this.seats = [
-      ...this.members.map(m => ({ pid: m.pid, pub: m.pub, name: m.name, human: true, away: false, left: false })),
+      ...this.members.map(m => ({ pid: m.pid, pub: m.pub, profileId: m.profile?.id ?? null, name: m.name, human: true, away: false, left: false })),
       ...Array.from({ length: st.cpus }, (_, i) => ({ pid: null, pub: null, name: `CPU ${i + 1}`, human: false, away: false, left: false })),
     ];
     this.players = this.seats.map((s, i) => ({ id: s.pub, name: s.name, color: i, cpu: !s.human }));
@@ -370,6 +402,7 @@ class Room {
     this.status = 'playing';
     this.seq = 0;
     this.paused = false;
+    this.recorded = false;
     this.broadcast({ t: 'start', layout: this.layout, players: this.players, options: this.options });
     this.broadcastState();
     this.lobby.broadcastOnline();
@@ -382,6 +415,7 @@ class Room {
     this.broadcast({ t: 'events', seq: this.seq, events, actor: this.engine.actor });
     if (this.engine.phase === 'over') {
       this.status = 'finished';
+      this.recordResults();
       this.broadcastState();
       this.lobby.broadcastOnline();
       if (!this.members.length) this.lobby.removeRoom(this);
@@ -392,6 +426,21 @@ class Room {
     this.pendingAcks = new Set(this.members.map(m => m.pid));
     this.timers.ack = setTimeout(() => this.afterAnimations(), ACK_TIMEOUT);
     if (!this.pendingAcks.size) this.afterAnimations();
+  }
+
+  /** Suma puntos y estadísticas a los perfiles: puntos = casilla donde quedó cada quien. */
+  recordResults() {
+    if (this.recorded) return;
+    this.recorded = true;
+    const e = this.engine;
+    const results = [];
+    this.seats.forEach((s, i) => {
+      if (s.human && s.profileId) results.push({ seat: i, profileId: s.profileId, finalPos: e.players[i].pos, won: i === e.winner });
+    });
+    const saved = this.lobby.profiles.recordGame(results);
+    const bySeat = saved.map(r => ({ p: results.find(x => x.profileId === r.profileId).seat, earned: r.earned, profile: r.profile }));
+    this.broadcast({ t: 'results', results: bySeat });
+    this.lobby.broadcastLobby();   // el top de jugadores cambió
   }
 
   /** ¿La CPU juega por este asiento? */

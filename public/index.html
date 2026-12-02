@@ -25,6 +25,7 @@
     <div class="card center">
       <h1>🐍 Serpientes <span>&</span> Escaleras 🪜</h1>
       <p class="subtitle">Edición 3D</p>
+      <div id="profile-chip" class="profile-chip hidden"></div>
       <button id="btn-local" class="btn primary big">🎮 Jugar en este dispositivo</button>
       <button id="btn-online" class="btn big secondary">
         🌐 Jugar en línea
@@ -108,8 +109,15 @@
       </div>
       <p class="lobby-online online-line">● conectando…</p>
 
-      <label class="section-label" for="lobby-name">Tu nombre</label>
-      <input id="lobby-name" class="text-input" maxlength="14" placeholder="¿Cómo te llamas?" autocomplete="nickname" />
+      <div id="profile-card" class="profile-card hidden"></div>
+      <div id="profile-form">
+        <label class="section-label" for="lobby-name">Tu nombre</label>
+        <div class="join-row">
+          <input id="lobby-name" class="text-input" maxlength="14" placeholder="¿Cómo te llamas?" autocomplete="nickname" />
+          <button id="btn-profile" class="btn primary">Crear perfil</button>
+        </div>
+        <p class="note">Sin registro: tu perfil se guarda en este dispositivo. Empiezas con 🪙 100 puntos y en cada partida en línea sumas el número de la casilla donde quedes.</p>
+      </div>
 
       <button id="btn-create" class="btn primary big">➕ Crear sala</button>
 
@@ -121,6 +129,9 @@
 
       <label class="section-label">Salas abiertas</label>
       <div id="room-list"><div class="empty">Cargando salas…</div></div>
+
+      <label class="section-label">🏆 Top jugadores</label>
+      <div id="top-list"><div class="empty">Cargando…</div></div>
       <p id="lobby-msg" class="msg"></p>
     </div>
   </div>
@@ -305,6 +316,7 @@
       <h2 id="win-title">¡Ganaste!</h2>
       <p id="win-sub"></p>
       <div id="win-rank"></div>
+      <div id="win-points" class="hidden"></div>
       <div class="row">
         <button id="btn-again" class="btn primary">Jugar de nuevo</button>
         <button id="btn-tomenu" class="btn">Menú</button>

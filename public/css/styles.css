@@ -507,3 +507,37 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   .stake-desc { display: none; }
   #toast { top: 40%; }
 }
+
+/* ---------- Perfil (sesión) ---------- */
+.profile-chip {
+  display: inline-block; margin: -6px auto 4px; padding: 6px 12px; border-radius: 20px;
+  background: #f1f2f8; font-size: .88rem; color: var(--ink);
+}
+.profile-card {
+  margin-top: 12px; padding: 12px 14px; border-radius: 14px; color: #fff;
+  background: linear-gradient(135deg, #3a86ff, #7b5cff);
+}
+.profile-card .pc-name { font-weight: 700; font-size: 1.1rem; }
+.profile-card .pc-stats { display: flex; gap: 8px; margin-top: 8px; }
+.profile-card .pc-stats span {
+  flex: 1; text-align: center; background: rgba(255,255,255,.16); border-radius: 10px; padding: 6px 4px;
+}
+.profile-card .pc-stats b { display: block; font-size: 1.25rem; }
+.profile-card .pc-stats small { font-size: .72rem; opacity: .85; }
+
+#top-list { display: flex; flex-direction: column; gap: 4px; }
+#top-list .empty { color: var(--muted); font-size: .9rem; padding: 12px; text-align: center; background: #f6f7fb; border-radius: 12px; }
+.top-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: #f6f7fb; }
+.top-row.me { background: #fff1e0; box-shadow: inset 3px 0 0 var(--accent); }
+.top-row .m { width: 26px; text-align: center; }
+.top-row .n { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-row .s { font-size: .78rem; color: var(--muted); white-space: nowrap; }
+.top-row .pts { font-weight: 700; white-space: nowrap; }
+
+#win-points { margin-top: 12px; text-align: left; }
+#win-points .wp-title { font-weight: 700; font-size: .9rem; color: var(--muted); margin-bottom: 4px; }
+#win-points .wp { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: 10px; }
+#win-points .wp.me { background: #fff1e0; }
+#win-points .wp .n { flex: 1; font-weight: 600; }
+#win-points .wp .e { color: #1f9d5b; font-weight: 700; }
+#win-points .wp .t { color: var(--muted); font-size: .9rem; min-width: 70px; text-align: right; }
