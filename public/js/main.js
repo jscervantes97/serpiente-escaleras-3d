@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Board } from './board.js';
 import { Dice } from './dice.js';
 import { DiceView } from './diceview.js';
+import { renderBoardConfig } from './boardconfig.js';
 import { Confetti } from './confetti.js';
 import { Presenter } from './presenter.js';
 import { LocalMatch } from './local.js';
@@ -174,6 +175,16 @@ const saved = (() => { try { return JSON.parse(localStorage.getItem('sye3d') || 
 let playerCount = Math.min(saved?.count || 2, MAX_PLAYERS);
 let boardSize = BOARD_SIZES.includes(saved?.size) ? saved.size : 100;
 let diceCount = Math.min(saved?.dice || 1, maxDiceFor(boardSize));
+// contenido del tablero: null = predeterminado, objeto = personalizado (se guarda por tamaño)
+let boardCounts = saved?.countsBySize?.[boardSize] || null;
+const countsBySize = { ...(saved?.countsBySize || {}) };
+function renderBoardContent() {
+  renderBoardConfig($('#board-config'), {
+    total: boardSize, counts: boardCounts, editable: true,
+    onChange: c => { boardCounts = c; countsBySize[boardSize] = c; renderBoardContent(); },
+  });
+}
+renderBoardContent();
 const playerDraft = Array.from({ length: MAX_PLAYERS }, (_, i) => ({
   name: saved?.players?.[i]?.name || `Jugador ${i + 1}`,
   cpu: saved?.players?.[i]?.cpu ?? i > 0,
@@ -309,8 +320,10 @@ $('#board-size').addEventListener('click', e => {
   const t = e.target.dataset.t;
   if (!t || +t === boardSize) return;
   boardSize = +t;
+  boardCounts = countsBySize[boardSize] || null;
+  renderBoardContent();
   renderSetupRows();
-  buildBoard(generateLayout(boardSize));   // vista previa detrás del menú
+  buildBoard(generateLayout(boardSize, boardCounts));   // vista previa detrás del menú
   renderDice();
 });
 
@@ -338,7 +351,7 @@ function startLocal() {
   };
   try {
     localStorage.setItem('sye3d', JSON.stringify({
-      count: playerCount, size: boardSize, players: playerDraft, dice: diceCount,
+      count: playerCount, size: boardSize, players: playerDraft, dice: diceCount, countsBySize,
       bounce: options.bounce, six: options.sixExtra, duel: options.duels, duelMode: options.duelMode,
     }));
   } catch { /* sin almacenamiento */ }
@@ -348,7 +361,7 @@ function startLocal() {
 
 function launchLocal() {
   mode = 'local';
-  buildBoard(generateLayout(boardSize));   // reparto nuevo al azar en cada partida
+  buildBoard(generateLayout(boardSize, boardCounts));   // reparto nuevo al azar en cada partida
   local = new LocalMatch(presenter);
   local.start(board, lastLocal.configs, lastLocal.options);
   $('#btn-again').disabled = false;
@@ -660,7 +673,7 @@ await Promise.race([
   document.fonts?.load('bold 56px Fredoka').catch(() => {}),
   new Promise(r => setTimeout(r, 2000)),
 ]);
-buildBoard(generateLayout(boardSize));
+buildBoard(generateLayout(boardSize, boardCounts));
 renderSetupRows();
 renderDice();
 renderDuelMode();

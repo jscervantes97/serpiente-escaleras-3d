@@ -5,7 +5,7 @@ import fs from 'node:fs';
 
 const order = [
   'config', 'engine', 'utils', 'audio', 'board', 'dice', 'diceview', 'pawn', 'confetti',
-  'ui', 'presenter', 'local', 'online', 'main',
+  'ui', 'boardconfig', 'presenter', 'local', 'online', 'main',
 ];
 let js = `window.__STANDALONE = true;\nimport * as THREE from 'three';\nimport { OrbitControls } from 'three/addons/controls/OrbitControls.js';\n`;
 for (const f of order) {

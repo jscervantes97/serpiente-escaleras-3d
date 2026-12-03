@@ -82,7 +82,51 @@ const shuffle = arr => {
  * - Zona final (extra): meta | vacía | tubería, cabeza de serpiente y final de escalera
  *   (orden al azar). Esas 3 son adicionales: en 100 hay 11 escaleras, 11 serpientes y 6 tuberías.
  */
-export function generateLayout(total) {
+/* =========================================================
+   Contenido del tablero (predeterminado o personalizado)
+   ========================================================= */
+// per100: cantidad predeterminada por cada 100 casillas · max100: tope por cada 100
+// cells: casillas que ocupa cada una · extra: las que agrega la zona final (siempre)
+export const BOARD_ITEMS = [
+  { key: 'snakes',  icon: '🐍', name: 'Serpientes',    per100: 10, max100: 15, cells: 2, extra: 1 },
+  { key: 'ladders', icon: '🪜', name: 'Escaleras',     per100: 10, max100: 15, cells: 2, extra: 1 },
+  { key: 'pipes',   icon: '🟢', name: 'Tuberías',      per100: 10, max100: 15, cells: 1, extra: 1 },
+  { key: 'mystery', icon: '❓', name: 'Misteriosas',   per100: 5,  max100: 10, cells: 1, extra: 0 },
+  { key: 'frogs',   icon: '🐸', name: 'Ranitas',       per100: 5,  max100: 10, cells: 1, extra: 0 },
+  { key: 'robots',  icon: '🤖', name: 'Ranitas robot', per100: 2,  max100: 5,  cells: 1, extra: 0 },
+  { key: 'spoons',  icon: '🥄', name: 'Cucharas',      per100: 5,  max100: 10, cells: 1, extra: 0 },
+  { key: 'cannons', icon: '💣', name: 'Cañones',       per100: 2,  max100: 5,  cells: 1, extra: 0 },
+];
+
+/** Cantidades predeterminadas para un tablero (sin contar los extra de la zona final). */
+export const defaultCounts = total =>
+  Object.fromEntries(BOARD_ITEMS.map(i => [i.key, Math.round(i.per100 * total / 100)]));
+
+export const itemMax = (item, total) => Math.round(item.max100 * total / 100);
+
+/** Casillas que ocuparía ese contenido (incluye la zona final, la casilla 1 y la meta). */
+export const cellsNeeded = counts =>
+  BOARD_ITEMS.reduce((s, i) => s + i.cells * ((counts[i.key] ?? 0) + i.extra), 0) + 3;
+
+/** Máximo de casillas especiales que caben (deja aire para que el generador las acomode). */
+export const cellsAvailable = total => Math.floor(total * 0.82);
+
+/** Limpia unas cantidades personalizadas: enteros entre 1 y el tope de cada tipo. */
+export function sanitizeCounts(total, counts) {
+  const def = defaultCounts(total);
+  return Object.fromEntries(BOARD_ITEMS.map(i => {
+    const v = Math.round(Number(counts?.[i.key]));
+    return [i.key, Number.isFinite(v) ? Math.min(Math.max(1, v), itemMax(i, total)) : def[i.key]];
+  }));
+}
+
+/**
+ * Genera una distribución aleatoria del tablero.
+ * counts (opcional): cantidades personalizadas { snakes, ladders, pipes, mystery, frogs, robots, spoons, cannons };
+ * a cada una se le suman las de la zona final.
+ */
+export function generateLayout(total, counts = null) {
+  const N = counts ? sanitizeCounts(total, counts) : defaultCounts(total);
   const rows = total / COLS;
   const rowOf = n => Math.floor((n - 1) / COLS);
   const used = new Set([1, total, total - 1]);   // la penúltima siempre queda vacía
@@ -114,9 +158,8 @@ export function generateLayout(total) {
   });
 
   // ---- escaleras y serpientes al azar ----
-  const per100 = total / 100;
-  const nLadders = 10 * per100 + 1;   // +1 = la de la zona final
-  const nSnakes = 10 * per100 + 1;
+  const nLadders = N.ladders + 1;   // +1 = la de la zona final
+  const nSnakes = N.snakes + 1;
   let tries = 0;
   while (Object.keys(ladders).length < nLadders && tries++ < 5000) {
     const a = rnd(2, total - COLS - 1);
@@ -159,39 +202,35 @@ export function generateLayout(total) {
     };
     let missing = 0;
     blocks.forEach(([a, b], i) => { missing += place(a, b, quota[i]); });
-    if (missing) place(lo, hi, missing);   // si un bloque se llenó, van a donde quepan
+    if (missing) missing = place(lo, hi, missing);   // si un bloque se llenó, van a donde quepan
+    // tablero muy lleno: se ignora la separación entre casillas del mismo tipo
+    for (let c = lo; missing > 0 && c <= hi; c++) {
+      if (!used.has(c)) { list.push(c); used.add(c); missing--; }
+    }
     list.sort((x, y) => x - y);
   };
 
   // ---- tuberías: 10 por cada 100 (+1 de la zona final) ----
-  spread(pipes, 10 * per100, 4, total - 5);
+  spread(pipes, N.pipes, 4, total - 5);
 
   // ---- casillas misteriosas ❓ ----
-  spread(mystery, 5 * per100, 5, total - 6);
+  spread(mystery, N.mystery, 5, total - 6);
 
   // ---- casillas de ranita 🐸 ----
   const frogs = [];
-  spread(frogs, 5 * per100, 5, total - 6);
+  spread(frogs, N.frogs, 5, total - 6);
 
   // ---- ranitas robot 🤖: 2 por cada 5 ranitas (tú eliges a dónde brincar) ----
   const robots = [];
-  spread(robots, 2 * per100, 5, total - 6);
+  spread(robots, N.robots, 5, total - 6);
 
   // ---- casillas de cuchara 🥄 (catapulta) ----
   const spoons = [];
-  const nSpoons = 5 * per100;
-  tries = 0;
-  while (spoons.length < nSpoons && tries++ < 8000) {
-    const c = rnd(5, total - 6);
-    if (used.has(c) || spoons.some(f => Math.abs(f - c) < 3)) continue;
-    spoons.push(c);
-    used.add(c);
-  }
-  spoons.sort((a, b) => a - b);
+  spread(spoons, N.spoons, 5, total - 6);
 
   // ---- cañones 💣: 2 por cada 5 cucharas ----
   const cannons = [];
-  spread(cannons, 2 * per100, 5, total - 6);
+  spread(cannons, N.cannons, 5, total - 6);
 
   return { total, cols: COLS, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons };
 }
@@ -255,7 +294,7 @@ export const CANNON_FREEZE = 2;      // turnos que queda aturdido a quien le peg
 export const CANNON_AIM = 0.55;      // probabilidad de que el último rebote vaya hacia un jugador
 
 // Bomba escondida 💣: en casillas sin efecto, a veces hay una bomba
-export const BOMB_CHANCE = 0.1;      // 10% al caer en una casilla normal
+export const BOMB_CHANCE = 0.3;      // 30% al caer en una casilla normal
 export const BOMB_MAX_JUMPS = 3;     // te lanza de 1 a 3 casillas a la redonda
 export const BOMB_STUN = [2, 4];     // y quedas aturdido de 2 a 4 turnos
 

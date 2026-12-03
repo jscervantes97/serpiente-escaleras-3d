@@ -24,7 +24,7 @@ npm run build:standalone   # regenera jugar.html después de modificar el códig
 
 1. Entra a **Jugar en línea**, escribe tu nombre (la primera vez se crea tu perfil) y pulsa **Crear sala**.
 2. Comparte el código de 4 letras o el botón **🔗 Invitar** (el enlace abre la sala directamente).
-3. El anfitrión elige tablero, dados, reglas y cuántas CPU agregar, y pulsa **¡Iniciar partida!**
+3. El anfitrión elige tablero, contenido del tablero, dados, reglas y cuántas CPU agregar, y pulsa **¡Iniciar partida!** (los demás sólo ven la configuración).
 
 - En la pantalla de inicio y en el lobby se ve cuánta gente está en línea, cuántos juegan y las salas abiertas.
 - El **servidor decide todo** (dados, tablero, tuberías, ruleta de duelos); los navegadores sólo animan. Así nadie puede hacer trampa.
@@ -96,6 +96,8 @@ Variables de entorno opcionales: `DATA_DIR` (carpeta de perfiles), `AFK_MS` (ina
 - **Sorteo inicial**: antes de empezar, todos tiran un dado y el más alto empieza; los demás siguen en orden de su tiro. Si hay empate, sólo los empatados vuelven a tirar.
 - **Dados**: 1 en el tablero de 100; hasta 2 en el de 200 y hasta 3 en el de 300. Se suman.
 - **Ranking** en vivo ordenado por cercanía a la meta.
+- **Contenido del tablero**: en *Predeterminado* se muestra lo que trae cada tamaño (por cada 100 casillas: 10 serpientes, 10 escaleras, 10 tuberías, 5 misteriosas, 5 ranitas, 2 ranitas robot, 5 cucharas y 2 cañones). En *Personalizado* aparecen esos mismos valores para cambiarlos: mínimo 1 de cada uno, con un tope por tipo y por el espacio del tablero. La zona final siempre agrega 1 serpiente, 1 escalera y 1 tubería más, así que con el mínimo habrá 2 de esas. En línea sólo el anfitrión lo cambia.
+- **¡Pal lobby!** 🏠: cuando a alguien lo regresan a la salida aparece al azar *Pal lobby pa*, *Pal lobby* o *Pal Lobby Crack*; y si una casilla misteriosa manda a todos al inicio: *¡Órale todos, a chingar a su madre pa' allá!*
 - **Tuberías** 🟢: al caer en una entras y sales por otra al azar — puedes avanzar o retroceder.
 - **Zona final**: `meta | vacía | X | X | X`, donde las tres X son una tubería, una cabeza de serpiente y el **final de una escalera** (la escalera sube hasta ahí desde más abajo), en orden al azar.
 - **Ranitas** 🐸 (5 por cada 100): una ruleta elige una de las 8 direcciones (arriba, abajo, lados y diagonales) y otra cuántos brincos (1 a 6). La ficha brinca casilla por casilla; si topa con la orilla del tablero, rebota. Donde caiga se activa lo que haya ahí: escaleras, serpientes, tuberías, otra ranita, cuchara, cañón, casilla misteriosa… (hasta 6 casillas especiales encadenadas por jugada).
@@ -104,7 +106,7 @@ Variables de entorno opcionales: `DATA_DIR` (carpeta de perfiles), `AFK_MS` (ina
   - 🎯 **Disparo al rival**: te dispara a la casilla de otro jugador y se arma un duelo.
   - 💣 **Bala rebotadora**: rebota 5 veces por el tablero; a quien le pegue en el último rebote queda **aturdido 2 turnos**.
   - 💥 **Bala directa**: le dispara a un jugador al azar, que queda **aturdido 2 turnos**.
-- **Bomba escondida** 💣: al caer en una casilla sin efecto hay un 10% de que explote una bomba. Te lanza de 1 a 3 casillas en una dirección al azar y quedas **aturdido de 2 a 4 turnos** (no te puedes mover; se ven estrellitas 💫 sobre tu ficha).
+- **Bomba escondida** 💣: al caer en una casilla sin efecto hay un 30% de que explote una bomba. Te lanza de 1 a 3 casillas en una dirección al azar y quedas **aturdido de 2 a 4 turnos** (no te puedes mover; se ven estrellitas 💫 sobre tu ficha).
 - **Cuchara** 🥄 (5 por cada 100): aparece el letrero *¿Cuchara? 😎* y la cuchara te lanza como catapulta a una casilla al azar de todo el tablero (nunca a la meta). Donde caigas se activan escaleras, serpientes y tuberías.
 - **Casillas misteriosas** ❓ (5 por cada 100): una ruleta elige un evento. Lo que pase ahí no activa escaleras, serpientes, tuberías ni duelos.
   - 🔀 **Revolución**: todos cambian de lugar al azar.

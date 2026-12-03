@@ -18,6 +18,11 @@ function tweenArc(duration, obj, from, to, h) {
 
 const CHAINED = ['ladder', 'snake', 'pipe', 'frog', 'spoon', 'mystery', 'cannon', 'robotStart', 'bomb'];
 
+// Mensajes cuando alguien regresa a la salida (se elige uno "al azar", igual para todos los jugadores)
+const PAL_LOBBY = ['Pal lobby pa', 'Pal lobby', 'Pal Lobby Crack'];
+const palLobby = seed => PAL_LOBBY[Math.abs(Math.round(seed)) % PAL_LOBBY.length];
+const TODOS_AL_INICIO = "¡Órale todos, a chingar a su madre pa' allá!";
+
 /** Bala de cañón (esfera de hierro). */
 function makeBall() {
   const ball = new THREE.Mesh(
@@ -317,7 +322,7 @@ export class Presenter {
       case 'duelResult': {
         const W = this.name(e.winner), L = this.name(e.loser);
         const outcome = {
-          home: `🏆 <b>${W}</b> se queda · 🏠 <b>${L}</b> vuelve a la salida`,
+          home: `🏆 <b>${W}</b> se queda · 🏠 <b>${L}</b>: ¡${(this.lobbyMsg = palLobby(e.loser + e.wSum * 3 + e.lSum))}!`,
           swing: `🏆 <b>${W}</b> avanza ${e.wSum} · ⬇️ <b>${L}</b> retrocede ${e.lSum}`,
           freeze: `🏆 <b>${W}</b> avanza ${e.wSum - e.lSum} · ❄️ <b>${L}</b> queda congelado`,
         }[e.mode];
@@ -329,15 +334,20 @@ export class Presenter {
         this.ui.toast(`${DUEL_MODES[e.mode].icon} ¡${W} gana el duelo!`, outcome.replace(/<\/?b>/g, ''));
         break;
       }
-      case 'toStart':
+      case 'toStart': {
         this.focus = p.pawn.group;
         p.pos = 0;
         sfx.fly();
         this.layoutCell(e.from);
+        const msg = this.lobbyMsg || palLobby(e.p + e.from);
+        this.lobbyMsg = null;
         await p.pawn.flyTo(this.board.cellPosition(0).add(startSlot(p.index)));
+        this.ui.toast(`🏠 ¡${msg}!`, this.name(e.p));
+        this.ui.log(`🏠 ${this.name(e.p)} regresa a la salida: ¡${msg}!`);
         this.refresh();
-        await wait(0.3);
+        await wait(0.9);
         break;
+      }
       case 'freeze':
         p.frozen = e.turns || 1;
         p.frozenKind = 'ice';
@@ -415,7 +425,7 @@ export class Presenter {
       detail = `${nm(e.p)} ⇄ ${nm(e.target)}`;
     } else if (e.key === 'allTo') {
       await this.ui.mystery.pick(MYSTERY_ZONES, MYSTERY_ZONES[e.zone]);
-      detail = e.cell === 0 ? 'Todos regresan a la salida' : `Todos a la casilla ${e.cell}`;
+      detail = e.cell === 0 ? TODOS_AL_INICIO : `Todos a la casilla ${e.cell}`;
     } else if (e.key === 'swap') {
       detail = `${nm(e.pair[0])} ⇄ ${nm(e.pair[1])}`;
     } else if (e.key === 'frog') {
@@ -427,6 +437,7 @@ export class Presenter {
       const fwd = e.key === 'forward';
       detail = `${nm(e.target)} ${fwd ? 'avanza' : 'retrocede'} ${e.roll}`;
       if (!fwd && t.pos === 0) detail += ' (ya está en la salida)';
+      else if (!fwd && e.moves?.some(m => m.p === e.target && m.to === 0)) detail += ` · ¡${palLobby(e.target + e.roll)}!`;
     } else if (e.key === 'rocket') {
       detail = `${nm(e.p)} vuela a la casilla ${e.moves[0]?.to ?? p.pos}`;
     } else {
@@ -765,6 +776,12 @@ export class Presenter {
     sfx.land();
     if (p.pos > 0) this.board.flashTile(p.pos);
     if (e.bounced) this.ui.log(`↩️ ${this.name(p.index)} rebotó hasta la casilla ${p.pos}`);
+    if (p.pos === 0 && e.from > 0) {
+      // retrocedió hasta la salida (duelo de avance y retroceso)
+      const msg = palLobby(p.index + e.from);
+      this.ui.toast(`🏠 ¡${msg}!`, this.name(p.index));
+      this.ui.log(`🏠 ${this.name(p.index)} regresó a la salida: ¡${msg}!`);
+    }
   }
 
   async win(p, s) {

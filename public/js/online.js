@@ -2,6 +2,7 @@
 import { $, esc } from './utils.js';
 import { PLAYER_COLORS, DUEL_MODES, maxDiceFor, PIECES, pieceBadge } from './config.js';
 import { sfx } from './audio.js';
+import { renderBoardConfig } from './boardconfig.js';
 
 export class OnlineClient {
   /**
@@ -520,6 +521,11 @@ export class OnlineClient {
       b.classList.toggle('active', +b.dataset.t === st.size);
       b.disabled = !host;
     });
+    renderBoardConfig($('#r-board-config'), {
+      total: st.size, counts: st.counts || null, editable: host && r.status === 'waiting',
+      onChange: counts => this.sendSettings({ counts }),
+    });
+    $('#r-bc-host').textContent = host ? '' : '(solo el anfitrión lo cambia)';
     const maxD = maxDiceFor(st.size);
     $('#r-dice-block').classList.toggle('hidden', maxD <= 1);
     document.querySelectorAll('#r-dice button').forEach(b => {
