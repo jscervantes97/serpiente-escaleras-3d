@@ -684,6 +684,18 @@ html { font-size: 18px; }
 @media (max-height: 500px) {
   #robot { top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
 }
+
+/* ---------- Cambiar nombre del perfil ---------- */
+.profile-card .pc-name { display: flex; align-items: center; gap: 8px; }
+.pc-edit {
+  margin-left: auto; width: 36px; height: 36px; border-radius: 10px; border: 0; cursor: pointer;
+  background: rgba(255,255,255,.2); font-size: 1rem;
+}
+.pc-edit:hover { background: rgba(255,255,255,.32); }
+.pc-rename { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.pc-rename .text-input { flex: 1 1 140px; padding: 8px 10px; }
+.pc-rename .btn.small { min-height: 40px; }
+.pc-note { margin: 6px 0 0; font-size: .8rem; opacity: .85; }
 </style>
   <script type="importmap">
     {
@@ -5042,6 +5054,12 @@ class OnlineClient {
         this.renderRooms(msg.rooms);
         this.renderTop(msg.top || []);
         break;
+      case 'profile':
+        // el nombre cambió (desde ésta u otra pestaña)
+        this.profile = msg.profile;
+        this.name = msg.profile.name;
+        if (!this.renaming) this.renderProfile();
+        break;
       case 'replaced':
         // esta sesión se abrió en otra pestaña o dispositivo: ésta se desconecta
         this.replaced = true;
@@ -5229,14 +5247,59 @@ class OnlineClient {
     if (p) $('#profile-chip').innerHTML = `👤 <b>${esc(p.name)}</b> · ${stats}`;
     $('#profile-card').classList.toggle('hidden', !p);
     $('#profile-form').classList.toggle('hidden', !!p);
-    if (p) {
+    if (p && this.renaming) {
       $('#profile-card').innerHTML = `
-        <div class="pc-name">👤 ${esc(p.name)}</div>
+        <div class="pc-name">✏️ Cambiar nombre</div>
+        <div class="pc-rename">
+          <input id="rename-input" class="text-input" maxlength="14" value="${esc(p.name)}" aria-label="Nuevo nombre" autocomplete="nickname" />
+          <button id="rename-save" class="btn small primary">Guardar</button>
+          <button id="rename-cancel" class="btn small">Cancelar</button>
+        </div>
+        <p class="pc-note">Conservas tus puntos, juegos y ganadas.</p>`;
+      const inp = $('#rename-input');
+      inp.focus();
+      inp.select();
+    } else if (p) {
+      $('#profile-card').innerHTML = `
+        <div class="pc-name">👤 ${esc(p.name)}
+          <button id="rename-open" class="pc-edit" title="Cambiar nombre" aria-label="Cambiar nombre">✏️</button>
+        </div>
         <div class="pc-stats">
           <span><b>${p.points}</b><small>puntos</small></span>
           <span><b>${p.gamesPlayed}</b><small>jugados</small></span>
           <span><b>${p.wins}</b><small>ganados</small></span>
         </div>`;
+    }
+  }
+
+  /** Guarda el nombre nuevo del perfil (el servidor revisa que no esté ocupado). */
+  async rename() {
+    const name = $('#rename-input').value.trim();
+    if (name === this.profile.name) { this.renaming = false; this.renderProfile(); return; }
+    const btn = $('#rename-save');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/session', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ name }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.profile) {
+        this.flash(data.error || 'No se pudo cambiar el nombre.');
+        btn.disabled = false;
+        return;
+      }
+      this.profile = data.profile;
+      this.name = data.profile.name;
+      try { localStorage.setItem('sye3d-name', this.name); } catch { /* sin almacenamiento */ }
+      this.renaming = false;
+      this.renderProfile();
+      this.h.ui.toast(`✏️ ¡Ahora te llamas ${esc(this.name)}!`);
+    } catch {
+      this.flash('Sin conexión con el servidor.');
+      btn.disabled = false;
     }
   }
 
@@ -5384,6 +5447,17 @@ class OnlineClient {
     $('#lobby-name').value = this.name;
     $('#lobby-name').addEventListener('keydown', e => { if (e.key === 'Enter') this.withProfile(null); });
     $('#btn-profile').addEventListener('click', () => { sfx.unlock(); this.withProfile(null); });
+    // cambiar nombre desde la tarjeta del perfil
+    $('#profile-card').addEventListener('click', e => {
+      if (e.target.closest('#rename-open')) { this.renaming = true; this.renderProfile(); }
+      else if (e.target.closest('#rename-cancel')) { this.renaming = false; this.renderProfile(); }
+      else if (e.target.closest('#rename-save')) this.rename();
+    });
+    $('#profile-card').addEventListener('keydown', e => {
+      if (e.target.id !== 'rename-input') return;
+      if (e.key === 'Enter') this.rename();
+      if (e.key === 'Escape') { this.renaming = false; this.renderProfile(); }
+    });
     this.h.presenter.onWin = () => this.showResults();
     $('#btn-create').addEventListener('click', () => {
       sfx.unlock();

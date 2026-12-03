@@ -139,6 +139,20 @@ export class Lobby {
     else this.send(client, this.lobbyState());
   }
 
+  /**
+   * Un perfil cambió de nombre: se actualiza en sus conexiones, en la sala donde espera
+   * y en el top. En una partida en curso se verá a partir de la siguiente.
+   */
+  profileRenamed(profile) {
+    for (const c of this.clients.values()) {
+      if (c.profile !== profile) continue;
+      c.name = profile.name;
+      this.send(c, { t: 'profile', profile: publicProfile(profile) });
+      if (c.room && c.room.status !== 'playing') c.room.broadcastState();
+    }
+    this.broadcastLobby();
+  }
+
   /** Asiento de una partida en curso que dejó este pid por desconexión. */
   findSeat(pid) {
     for (const room of this.rooms.values()) {

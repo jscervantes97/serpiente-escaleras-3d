@@ -37,6 +37,7 @@ npm run build:standalone   # regenera jugar.html después de modificar el códig
 - La primera vez que juegas en línea escribes tu nombre y se crea tu **perfil**, guardado en una cookie de sesión
   (`HttpOnly`, dura 1 año) en ese dispositivo. No hay contraseña: ese dispositivo queda como tuyo.
 - Los nombres son únicos (no distingue mayúsculas ni espacios).
+- Puedes **cambiar tu nombre** con el botón ✏️ de tu tarjeta de perfil en el lobby; conservas tus puntos, juegos y ganadas.
 - Cada perfil guarda **juegos jugados**, **ganados** y **puntos**. Empiezas con **🪙 100 puntos**.
 - Al terminar una partida en línea, cada jugador suma a sus puntos **el número de la casilla donde quedó**
   (el ganador suma la meta). Al final de la partida se ve cuánto ganó cada quien.

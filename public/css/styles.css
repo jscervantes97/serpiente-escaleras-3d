@@ -674,3 +674,15 @@ html { font-size: 18px; }
 @media (max-height: 500px) {
   #robot { top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
 }
+
+/* ---------- Cambiar nombre del perfil ---------- */
+.profile-card .pc-name { display: flex; align-items: center; gap: 8px; }
+.pc-edit {
+  margin-left: auto; width: 36px; height: 36px; border-radius: 10px; border: 0; cursor: pointer;
+  background: rgba(255,255,255,.2); font-size: 1rem;
+}
+.pc-edit:hover { background: rgba(255,255,255,.32); }
+.pc-rename { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.pc-rename .text-input { flex: 1 1 140px; padding: 8px 10px; }
+.pc-rename .btn.small { min-height: 40px; }
+.pc-note { margin: 6px 0 0; font-size: .8rem; opacity: .85; }

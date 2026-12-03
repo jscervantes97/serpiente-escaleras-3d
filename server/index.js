@@ -64,7 +64,7 @@ function sessionCookie(req, token) {
   return `${COOKIE}=${encodeURIComponent(token)}; Path=/; Max-Age=${COOKIE_MAX_AGE}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
 }
 
-/** /api/session → GET: perfil de esta cookie · POST {name}: crear perfil y cookie */
+/** /api/session → GET: perfil de esta cookie · POST {name}: crear perfil y cookie · PATCH {name}: cambiar nombre */
 async function handleSession(req, res) {
   if (!sameOrigin(req)) return json(res, 403, { error: 'Origen no permitido' });
   const current = profiles.fromCookieHeader(req.headers.cookie);
@@ -80,6 +80,18 @@ async function handleSession(req, res) {
     if (r.error) return json(res, 409, { error: r.error });
     console.log(`👤 nuevo perfil: ${r.profile.name}`);
     return json(res, 201, { profile: publicProfile(r.profile) }, { 'Set-Cookie': sessionCookie(req, r.token) });
+  }
+  if (req.method === 'PATCH') {
+    // cambiar el nombre del perfil de esta cookie
+    if (!current) return json(res, 401, { error: 'No tienes perfil en este dispositivo.' });
+    let body;
+    try { body = await readJson(req); } catch (e) { return json(res, 400, { error: e.message }); }
+    const before = current.name;
+    const r = profiles.rename(current, body.name);
+    if (r.error) return json(res, 409, { error: r.error });
+    if (before !== current.name) console.log(`👤 ${before} ahora se llama ${current.name}`);
+    lobby.profileRenamed(current);
+    return json(res, 200, { profile: publicProfile(current) });
   }
   return json(res, 405, { error: 'Método no permitido' });
 }

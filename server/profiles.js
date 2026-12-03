@@ -69,12 +69,33 @@ export class ProfileStore {
     return this.fromToken(parseCookies(header)[COOKIE]);
   }
 
-  /** Crea un perfil nuevo. Devuelve { profile, token } o { error }. */
-  create(rawName) {
+  /** Valida un nombre. `self`: el perfil que lo quiere (puede conservar el suyo). Devuelve { name } o { error }. */
+  checkName(rawName, self = null) {
     const name = cleanProfileName(rawName);
     if (name.length < 2) return { error: 'El nombre debe tener al menos 2 letras.' };
     if (/^(cpu|bot)\b/i.test(name)) return { error: 'Ese nombre está reservado para los bots.' };
-    if (this.byName.has(nameKey(name))) return { error: `El nombre "${name}" ya está en uso. Elige otro.` };
+    const owner = this.byName.get(nameKey(name));
+    if (owner && owner !== self) return { error: `El nombre "${name}" ya está en uso. Elige otro.` };
+    return { name };
+  }
+
+  /** Cambia el nombre de un perfil (conserva puntos, juegos y ganadas). */
+  rename(profile, rawName) {
+    const r = this.checkName(rawName, profile);
+    if (r.error) return r;
+    if (r.name === profile.name) return { profile };
+    this.byName.delete(nameKey(profile.name));
+    profile.name = r.name;
+    this.byName.set(nameKey(r.name), profile);
+    this.save();
+    return { profile };
+  }
+
+  /** Crea un perfil nuevo. Devuelve { profile, token } o { error }. */
+  create(rawName) {
+    const check = this.checkName(rawName);
+    if (check.error) return check;
+    const { name } = check;
     const token = crypto.randomBytes(32).toString('base64url');
     const now = Date.now();
     const profile = {
