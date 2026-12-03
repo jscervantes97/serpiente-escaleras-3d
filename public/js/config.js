@@ -294,7 +294,7 @@ export const CANNON_FREEZE = 2;      // turnos que queda aturdido a quien le peg
 export const CANNON_AIM = 0.55;      // probabilidad de que el último rebote vaya hacia un jugador
 
 // Bomba escondida 💣: en casillas sin efecto, a veces hay una bomba
-export const BOMB_CHANCE = 0.3;      // 30% al caer en una casilla normal
+export const BOMB_CHANCE = 0.1;      // 10% al caer en una casilla normal
 export const BOMB_MAX_JUMPS = 3;     // te lanza de 1 a 3 casillas a la redonda
 export const BOMB_STUN = [2, 4];     // y quedas aturdido de 2 a 4 turnos
 
@@ -302,5 +302,7 @@ export const MYSTERY_ZONES = ['🏁 Salida', '⛰️ Mitad', '🏆 Casi meta'];
 
 // Reacciones rápidas durante la partida
 export const REACTION_EMOJIS = ['😂', '😡', '😭', '😎', '🥄', '❓'];
-export const REACTION_PHRASES = ['Chingadamadre contigo', 'CALAJO', 'JIJIJIJA'];
+export const REACTION_PHRASES = ['Chingadamadre contigo', 'CALAJO', 'JIJIJIJA', 'ahhhh te mamaste',
+  'SPTM' , 'NOOOMBREEEEE LOCO', 'APOCOSI MUI BRGA'
+];
 export const REACTION_MAX = 40;
