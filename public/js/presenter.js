@@ -3,8 +3,20 @@ import * as THREE from 'three';
 import { slotOffset, startSlot } from './board.js';
 import { Pawn } from './pawn.js';
 import { sfx } from './audio.js';
-import { wait, esc } from './utils.js';
-import { DUEL_MODES, PLAYER_COLORS, MYSTERY_EVENTS, MYSTERY_ZONES, FROG_DIRS } from './config.js';
+import { wait, esc, tween } from './utils.js';
+import { DUEL_MODES, PLAYER_COLORS, MYSTERY_EVENTS, MYSTERY_ZONES, FROG_DIRS, CANNON_MODES } from './config.js';
+import { frogPath } from './engine.js';
+
+// eventos que siguen a un movimiento en la misma casilla (la ficha no se reacomoda antes de ellos)
+/** Mueve `obj` en un arco (parábola) de `from` a `to` con altura `h`. */
+function tweenArc(duration, obj, from, to, h) {
+  return tween(duration, (e, t) => {
+    obj.position.lerpVectors(from, to, t);
+    obj.position.y = from.y + (to.y - from.y) * t + Math.sin(Math.PI * t) * h;
+  });
+}
+
+const CHAINED = ['ladder', 'snake', 'pipe', 'frog', 'spoon', 'mystery', 'cannon', 'robotStart'];
 
 const sumOf = a => a.reduce((x, y) => x + y, 0);
 const diceText = v => (v.length > 1 ? `${v.join(' + ')} = ${sumOf(v)}` : String(v[0]));
@@ -38,6 +50,8 @@ export class Presenter {
     this.ui.draw.hide();
     this.ui.frog.hide();
     this.ui.spoon.hide();
+    this.ui.robot.hide();
+    this.board?.clearPreview();
     this.focus = null;
   }
 
@@ -85,6 +99,8 @@ export class Presenter {
       const side = d.ra == null ? 0 : 1;
       this.ui.duel.prompt(side, this.canAct(snap.actor), actor.cpu);
       this.ui.setTurn(this.players[snap.current], false);
+    } else if (snap.phase === 'robot' && snap.robot) {
+      this.robotAwait(this.players[snap.robot.p], snap.robot);
     } else {
       this.ui.setTurn(actor, this.canAct(snap.actor));
     }
@@ -110,11 +126,31 @@ export class Presenter {
     const run = this.queue.then(async () => {
       for (let i = 0; i < events.length; i++) {
         if (token !== this.token) return;
-        await this.handle(events[i], events[i + 1]);
+        try {
+          await this.handle(events[i], events[i + 1]);
+        } catch (err) {
+          // si una animación falla, se sigue con los demás eventos (si no, no llegaría el
+          // siguiente turno y la partida se quedaría trabada)
+          console.error('Error al animar el evento', events[i].t, err);
+          this.recover(events[i]);
+        }
       }
     }).catch(err => console.error(err)).finally(() => { this.pending--; });
     this.queue = run;
     return run;
+  }
+
+  /** Tras un error de animación: deja la ficha donde debe quedar según el evento. */
+  recover(e) {
+    const p = e.p != null ? this.players[e.p] : null;
+    if (!p) return;
+    const to = e.to ?? (e.path ? e.path[e.path.length - 1] : null);
+    if (to == null) return;
+    p.pos = to;
+    p.pawn.group.visible = true;
+    p.pawn.group.rotation.set(0, 0, 0);
+    this.layoutCell(to, true);
+    this.refresh();
   }
 
   layoutCell(cell, instant = false, exclude = null) {
@@ -175,7 +211,7 @@ export class Presenter {
         break;
       case 'move': {
         await this.walk(p, e);
-        const special = next && next.p === e.p && ['ladder', 'snake', 'pipe'].includes(next.t);
+        const special = next && next.p === e.p && CHAINED.includes(next.t);
         if (!special) await this.layoutCell(p.pos);
         break;
       }
@@ -244,7 +280,20 @@ export class Presenter {
       }
       case 'await':
         this.focus = p.pawn.group;
-        this.ui.duel.prompt(e.side, this.canAct(e.p), p.cpu);
+        if (e.ctx === 'robot') this.robotAwait(p, e);
+        else this.ui.duel.prompt(e.side, this.canAct(e.p), p.cpu);
+        break;
+      case 'robotStart':
+        this.focus = p.pawn.group;
+        this.ui.log(`🤖 ${this.name(e.p)} cayó en una ranita robot: ¡elige a dónde brincar!`);
+        this.board.flashTile(e.at, 0x5dffb0);
+        this.board.frogHop(e.at);
+        sfx.robot();
+        this.ui.toast('🤖 ¡Ranita robot!', 'Elige dirección y brincos');
+        await this.layoutCell(p.pos);
+        break;
+      case 'cannon':
+        await this.cannon(p, e, next);
         break;
       case 'duelTie':
         this.ui.duel.tie();
@@ -277,7 +326,7 @@ export class Presenter {
         await wait(0.3);
         break;
       case 'freeze':
-        p.frozen = 1;
+        p.frozen = e.turns || 1;
         p.pawn.setFrozen(true);
         sfx.freeze();
         await wait(0.6);
@@ -384,24 +433,40 @@ export class Presenter {
     B.flashTile(e.to, 0xffd08a);
     this.refresh();
     const dir = e.to > e.at ? '⬆️' : '⬇️';
-    this.ui.toast('🥄 ¡Catapultazo!', `${e.at} → ${e.to}`);
+    this.ui.toast('🥄 ¿Cuchara? 😎', `${e.at} → ${e.to}`);
     this.ui.log(`🥄 ${this.name(e.p)} salió volando de la ${e.at} a la <b>${e.to}</b> ${dir}`);
-    const special = next && next.p === e.p && ['ladder', 'snake', 'pipe'].includes(next.t);
+    const special = next && next.p === e.p && CHAINED.includes(next.t);
     if (!special) await this.layoutCell(p.pos);
   }
 
   /** Ranita: ruleta de dirección y número de brincos, luego brinca casilla por casilla. */
   async frogJump(p, e, next) {
     this.focus = p.pawn.group;
-    if (e.special) {
-      this.ui.log(`🐸 ${this.name(e.p)} cayó en una ranita…`);
-      this.board.flashTile(e.at, 0x9cff9c);
-      this.board.frogHop(e.at);
+    if (e.robot) {
+      this.ui.robot.hide();
+      this.board.clearPreview();
+      if (e.auto) {
+        // la CPU (o alguien en automático): la ranita robot "calcula" con su ruleta
+        sfx.robot();
+        this.ui.frog.show(p, true);
+        await this.ui.frog.spin(e.dir, e.jumps);
+        this.ui.frog.hide();
+      } else {
+        sfx.robot();
+        this.ui.toast(`🤖 ${FROG_DIRS[e.dir].arrow} ${e.jumps}`, `${this.name(e.p)} eligió su brinco`);
+        await wait(0.6);
+      }
+    } else {
+      if (e.special) {
+        this.ui.log(`🐸 ${this.name(e.p)} cayó en una ranita…`);
+        this.board.flashTile(e.at, 0x9cff9c);
+        this.board.frogHop(e.at);
+      }
+      sfx.frog();
+      this.ui.frog.show(p);
+      await this.ui.frog.spin(e.dir, e.jumps);
+      this.ui.frog.hide();
     }
-    sfx.frog();
-    this.ui.frog.show(p);
-    await this.ui.frog.spin(e.dir, e.jumps);
-    this.ui.frog.hide();
 
     this.layoutCell(e.at, false, p);
     for (let k = 0; k < e.path.length; k++) {
@@ -418,10 +483,116 @@ export class Presenter {
     this.board.flashTile(p.pos, 0x9cff9c);
     const arrow = FROG_DIRS[e.dir].arrow;
     const n = e.jumps;
-    this.ui.log(`🐸 ${this.name(e.p)} brincó ${arrow} ${n} casilla${n === 1 ? '' : 's'} hasta la <b>${p.pos}</b>${e.bounces.length ? ' (rebotó)' : ''}`);
-    this.ui.toast(`🐸 ${arrow} ${n}`, `Cae en la casilla ${p.pos}`);
-    const special = next && next.p === e.p && ['ladder', 'snake', 'pipe'].includes(next.t);
+    this.ui.log(`${e.robot ? '🤖' : '🐸'} ${this.name(e.p)} brincó ${arrow} ${n} casilla${n === 1 ? '' : 's'} hasta la <b>${p.pos}</b>${e.bounces.length ? ' (rebotó)' : ''}`);
+    this.ui.toast(`${e.robot ? '🤖' : '🐸'} ${arrow} ${n}`, `Cae en la casilla ${p.pos}`);
+    const special = next && next.p === e.p && CHAINED.includes(next.t);
     if (!special) await this.layoutCell(p.pos);
+  }
+
+  /** Ranita robot: abre el panel para elegir (o muestra que otro está eligiendo). */
+  robotAwait(p, e) {
+    const canChoose = this.canAct(e.p);
+    this.ui.setTurn(p, false);
+    this.ui.robot.open(p, {
+      canChoose,
+      isCpu: p.cpu,
+      onPreview: (dir, jumps) => {
+        const { path } = frogPath(this.board.layout, e.at, dir, jumps);
+        this.board.showPreview(path);
+        const cell = path[path.length - 1];
+        return { cell, desc: this.board.describeCell(cell) };
+      },
+      onChoose: choice => this.onRobotChoose?.(choice),
+    });
+  }
+
+  /** Cañón: ruleta de disparo y luego la animación del que salió. */
+  async cannon(p, e, next) {
+    const B = this.board;
+    const name = this.name(e.p);
+    this.focus = p.pawn.group;
+    this.ui.log(`💣 ${name} cayó en un cañón…`);
+    B.flashTile(e.at, 0xff9f5a);
+    sfx.mystery();
+    this.ui.mystery.show(p, { title: '💣 ¡CAÑÓN! 💣', who: 'cayó en un cañón', label: 'Disparo', icon: '💣', theme: 'cannon' });
+    await this.ui.mystery.spin(e.mode, CANNON_MODES, 10);
+
+    if (e.mode === 'launch') {
+      const rival = this.players[e.target];
+      this.ui.mystery.result(`🎯 ¡Directo a ${rival.name}!`);
+      await wait(1.3);
+      this.ui.mystery.hide();
+      const target = B.cellPosition(e.to);
+      await B.cannonAim(e.at, target);
+      this.layoutCell(e.at, false, p);
+      await p.pawn.hopTo(B.cannonMuzzle(e.at), 0.3, 0.45);
+      await wait(0.2);
+      sfx.boom();
+      B.cannonRecoil(e.at);
+      await p.pawn.launchTo(target);
+      sfx.land();
+      B.cannonReset(e.at);
+      p.pos = e.to;
+      B.flashTile(e.to, 0xff9f5a);
+      this.refresh();
+      this.ui.toast(`🎯 ¡PUM! Directo a ${esc(rival.name)}`, '¡Se arma el duelo!');
+      this.ui.log(`🎯 El cañón disparó a ${name} hasta la casilla de ${this.name(e.target)} (<b>${e.to}</b>)`);
+      const special = next && next.p === e.p && CHAINED.includes(next.t);
+      if (!special) await this.layoutCell(p.pos);
+      return;
+    }
+
+    // ---- bala de cañón que rebota ----
+    this.ui.mystery.result('💣 ¡Fuego!');
+    await wait(1);
+    this.ui.mystery.hide();
+    const first = B.cellPosition(e.bounces[0]);
+    await B.cannonAim(e.at, first);
+    const ball = new THREE.Mesh(
+      new THREE.SphereGeometry(0.17, 20, 14),
+      new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: 0.3, metalness: 0.8 })
+    );
+    ball.castShadow = true;
+    ball.position.copy(B.cannonMuzzle(e.at));
+    this.scene.add(ball);
+    sfx.boom();
+    B.cannonRecoil(e.at);
+    this.focus = ball;
+    let from = ball.position.clone();
+    for (let k = 0; k < e.bounces.length; k++) {
+      const to = B.cellPosition(e.bounces[k]).add(new THREE.Vector3(0, 0.17, 0));
+      const h = Math.max(0.9, 3 - k * 0.45);
+      const start = from.clone();
+      await tweenArc(0.75 - k * 0.06, ball, start, to, h);
+      sfx.thud();
+      B.flashTile(e.bounces[k], k === e.bounces.length - 1 ? 0xff3b3b : 0xff9f5a);
+      from = to;
+    }
+    B.cannonReset(e.at);
+
+    if (e.hit.length) {
+      const names = e.hit.map(i => this.players[i].name);
+      for (const i of e.hit) {
+        const v = this.players[i];
+        v.frozen = e.turns;
+        v.pawn.setFrozen(true);
+        v.pawn.squash();
+      }
+      sfx.freeze();
+      const who = names.length === 1 ? `${names[0]} ha sido invalidado` : `${names.join(' y ')} han sido invalidados`;
+      this.ui.toast(`🧊 ¡${esc(who)} por ${e.turns} turnos!`, '💣 ¡La bala le pegó!');
+      this.ui.log(`💣 La bala de ${name} le pegó en la casilla ${e.bounces.at(-1)}: <b>${esc(who)} por ${e.turns} turnos</b>`);
+    } else {
+      this.ui.toast('💨 ¡Falló!', 'La bala no le pegó a nadie');
+      this.ui.log(`💣 La bala de ${name} rebotó ${e.bounces.length} veces y no le pegó a nadie`);
+    }
+    this.refresh();
+    await tween(0.4, t => { ball.scale.setScalar(1 - t); });
+    this.scene.remove(ball);
+    ball.geometry.dispose();
+    ball.material.dispose();
+    this.focus = p.pawn.group;
+    await wait(0.4);
   }
 
   /** Mueve volando a varias fichas a la vez (eventos misteriosos). */

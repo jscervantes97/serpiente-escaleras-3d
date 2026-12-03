@@ -619,6 +619,71 @@ html { font-size: 18px; }
 }
 .dice-view canvas { display: block; width: 100% !important; height: 100% !important; }
 @media (max-width: 760px) { .dice-view { top: 46%; } }
+
+/* ---------- Menú durante la partida ---------- */
+#game-menu { z-index: 25; }
+.menu-card { width: min(380px, 100%); }
+.menu-card h2 { margin-bottom: 4px; }
+.menu-card .btn.big { margin-top: 10px; }
+.gm-icon { font-size: 2.6rem; }
+#gm-confirm .row { margin-top: 16px; }
+.btn.danger { background: linear-gradient(135deg, #e63946, #ff6b6b); color: #fff; box-shadow: 0 6px 18px rgba(230, 57, 70, .35); }
+
+/* ---------- Ranita robot 🤖 (elegir el brinco) ---------- */
+#robot {
+  position: fixed; top: calc(74px + var(--safe-t)); left: 50%; transform: translateX(-50%);
+  width: min(380px, calc(100% - 24px)); z-index: 12;
+  background: linear-gradient(160deg, rgba(52, 62, 80, .96), rgba(18, 24, 36, .96));
+  color: #fff; border-radius: 20px; padding: 14px 16px 16px; text-align: center;
+  box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 0 2px rgba(93, 255, 176, .55);
+  animation: pop .3s ease-out;
+}
+.robot-title { color: #b8ffe6; text-shadow: 0 0 14px rgba(60, 255, 170, .7); }
+.robot-who { margin-top: 4px; font-size: .9rem; opacity: .92; }
+.robot-body { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 10px; }
+.robot-grid { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px); gap: 6px; }
+.robot-grid .fc {
+  display: flex; align-items: center; justify-content: center; border-radius: 12px; border: 0;
+  background: rgba(255,255,255,.12); color: #fff; font: inherit; font-size: 1.6rem; cursor: pointer;
+  transition: background .1s, transform .1s;
+}
+.robot-grid .fc.center { background: rgba(93, 255, 176, .25); font-size: 1.8rem; cursor: default; }
+.robot-grid button.fc:hover:not(:disabled) { background: rgba(255,255,255,.22); }
+.robot-grid .fc.on { background: var(--accent2); box-shadow: 0 0 0 2px #fff; transform: scale(1.06); }
+.robot-grid .fc:disabled { cursor: default; opacity: .55; }
+.robot-jumps { min-width: 96px; }
+.robot-n { display: grid; grid-template-columns: repeat(2, 44px); gap: 6px; margin-top: 4px; justify-content: center; }
+.robot-n button {
+  height: 44px; border-radius: 10px; border: 0; background: rgba(255,255,255,.12); color: #fff;
+  font: inherit; font-size: 1.25rem; font-weight: 700; cursor: pointer;
+}
+.robot-n button.active { background: var(--accent2); color: #1f2340; }
+.robot-n button:disabled { cursor: default; opacity: .55; }
+.robot-preview { margin-top: 10px; font-weight: 700; color: #b8ffe6; min-height: 1.3em; }
+.robot-go { width: 100%; margin-top: 10px; font-size: 1.15rem; }
+#robot.waiting .robot-body { opacity: .7; }
+
+/* panel de ruleta con tema de cañón */
+#mystery.cannon {
+  background: linear-gradient(160deg, rgba(90, 40, 16, .95), rgba(30, 18, 12, .95));
+  box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 0 2px rgba(255, 159, 90, .65);
+}
+#mystery.cannon .mys-title { color: #ffd2a8; text-shadow: 0 0 14px rgba(255, 120, 40, .8); }
+#frog.robot {
+  background: linear-gradient(160deg, rgba(52, 62, 80, .96), rgba(18, 24, 36, .96));
+  box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 0 2px rgba(93, 255, 176, .55);
+}
+#frog.robot .frog-title { color: #b8ffe6; text-shadow: 0 0 14px rgba(60, 255, 170, .7); }
+
+@media (max-width: 760px) {
+  #robot { top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
+  .robot-grid { grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); }
+  .robot-n { grid-template-columns: repeat(2, 40px); }
+  .robot-n button { height: 40px; }
+}
+@media (max-height: 500px) {
+  #robot { top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
+}
 </style>
   <script type="importmap">
     {
@@ -826,7 +891,7 @@ html { font-size: 18px; }
       <button id="btn-follow" class="icon-btn" title="Seguir ficha (F)">🎯</button>
       <button id="btn-view" class="icon-btn" title="Vista general (V)">🗺️</button>
       <button id="btn-sound" class="icon-btn" title="Sonido (M)">🔊</button>
-      <button id="btn-menu" class="icon-btn" title="Salir">☰</button>
+      <button id="btn-menu" class="icon-btn" title="Menú (Esc)">☰</button>
     </div>
 
     <div id="log" class="panel"></div>
@@ -913,6 +978,20 @@ html { font-size: 18px; }
     <div class="frog-result"></div>
   </div>
 
+  <div id="robot" class="hidden">
+    <div class="duel-title robot-title">🤖 ¡RANITA ROBOT! 🤖</div>
+    <div class="robot-who"></div>
+    <div class="robot-body">
+      <div class="robot-grid"></div>
+      <div class="robot-jumps">
+        <div class="stake-label">Brincos</div>
+        <div class="robot-n"></div>
+      </div>
+    </div>
+    <div class="robot-preview"></div>
+    <button class="btn primary robot-go">🚀 ¡Brincar!</button>
+  </div>
+
   <div id="draw" class="hidden">
     <div class="duel-title draw-title">🎲 ¿QUIÉN EMPIEZA? 🎲</div>
     <div class="draw-status">Todos tiran un dado: el más alto empieza</div>
@@ -925,6 +1004,28 @@ html { font-size: 18px; }
   <div id="color-pop" class="color-pop hidden"></div>
 
   <div id="dice-view" class="dice-view" aria-hidden="true"></div>
+
+  <!-- ===== Menú durante la partida ===== -->
+  <div id="game-menu" class="overlay hidden">
+    <div class="card center menu-card" role="dialog" aria-modal="true" aria-labelledby="gm-title">
+      <div id="gm-main">
+        <h2 id="gm-title">Menú</h2>
+        <button id="gm-resume" class="btn primary big">▶️ Seguir jugando</button>
+        <button id="gm-view" class="btn big">🗺️ Ver todo el tablero</button>
+        <button id="gm-sound" class="btn big">🔊 Sonido: activado</button>
+        <button id="gm-exit" class="btn big danger">🚪 Salir de la partida</button>
+      </div>
+      <div id="gm-confirm" class="hidden">
+        <div class="gm-icon">🚪</div>
+        <h2>¿Seguro que quieres salir?</h2>
+        <p id="gm-note" class="note"></p>
+        <div class="row">
+          <button id="gm-exit-no" class="btn primary">No, seguir jugando</button>
+          <button id="gm-exit-yes" class="btn danger">Sí, salir</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <div id="toast"></div>
   <div id="tooltip"></div>
@@ -1127,6 +1228,10 @@ function generateLayout(total) {
   const frogs = [];
   spread(frogs, 5 * per100, 5, total - 6);
 
+  // ---- ranitas robot 🤖: 2 por cada 5 ranitas (tú eliges a dónde brincar) ----
+  const robots = [];
+  spread(robots, 2 * per100, 5, total - 6);
+
   // ---- casillas de cuchara 🥄 (catapulta) ----
   const spoons = [];
   const nSpoons = 5 * per100;
@@ -1139,7 +1244,11 @@ function generateLayout(total) {
   }
   spoons.sort((a, b) => a - b);
 
-  return { total, cols: COLS, rows, ladders, snakes, pipes, mystery, frogs, spoons };
+  // ---- cañones 💣: 2 por cada 5 cucharas ----
+  const cannons = [];
+  spread(cannons, 2 * per100, 5, total - 6);
+
+  return { total, cols: COLS, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons };
 }
 
 // Consecuencias posibles de un duelo
@@ -1190,6 +1299,15 @@ const FROG_DIRS = [
 ];
 const FROG_MAX_JUMPS = 6;
 
+// Cañón 💣: la ruleta elige uno de estos dos disparos
+const CANNON_MODES = {
+  launch: { icon: '🎯', title: 'Disparo al rival', desc: 'Te dispara a la casilla de otro jugador… ¡y se arma el duelo!' },
+  ball: { icon: '💣', title: 'Bala de cañón', desc: 'La bala rebota 5 veces por el tablero: a quien le pegue en el último rebote queda invalidado 2 turnos.' },
+};
+const CANNON_BOUNCES = 5;
+const CANNON_FREEZE = 2;      // turnos que pierde a quien le pega la bala
+const CANNON_AIM = 0.55;      // probabilidad de que el último rebote vaya hacia un jugador
+
 const MYSTERY_ZONES = ['🏁 Salida', '⛰️ Mitad', '🏆 Casi meta'];
 
 // Reacciones rápidas durante la partida
@@ -1202,6 +1320,31 @@ const REACTION_MAX = 40;
 // y en el servidor (modo en línea). Cada acción devuelve una lista de eventos que el
 // cliente anima con el Presenter.
 
+
+const MAX_CHAIN = 6;   // máximo de casillas especiales encadenadas en una misma jugada
+
+/**
+ * Camino de un brinco de ranita: desde `pos`, `jumps` casillas en la dirección `dirIdx`
+ * (rebota en las orillas). Función pura: la usan el motor y la vista previa de la ranita robot.
+ */
+function frogPath(layout, pos, dirIdx, jumps) {
+  const { cols, rows } = layout;
+  let row = Math.floor((pos - 1) / cols);
+  let col = (pos - 1) % cols;
+  if (row % 2 === 1) col = cols - 1 - col;
+  let { dr, dc } = FROG_DIRS[dirIdx];
+  const path = [], bounces = [];
+  for (let k = 0; k < jumps; k++) {
+    let bounced = false;
+    if (col + dc < 0 || col + dc >= cols) { dc = -dc; bounced = true; }
+    if (row + dr < 0 || row + dr >= rows) { dr = -dr; bounced = true; }
+    if (bounced) bounces.push(k);
+    row += dr;
+    col += dc;
+    path.push(row * cols + (row % 2 === 1 ? cols - 1 - col : col) + 1);
+  }
+  return { path, bounces };
+}
 
 const sum = a => a.reduce((x, y) => x + y, 0);
 
@@ -1225,6 +1368,10 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'mystery', p, cell, key, moves:[{p, from, to}], target?, pair?, zone?, cell?, roll? }
   { t:'frog', p, at, dir, jumps, path:[...], bounces:[índices de path donde rebotó], special }
   { t:'spoon', p, at, to }                     la cuchara-catapulta lanza a p a una casilla al azar
+  { t:'robotStart', p, at }                    cayó en ranita robot: espera a que elija (await ctx:'robot')
+  { t:'frog', ..., robot:true, auto }          brinco de ranita robot (elegido por el jugador o automático)
+  { t:'cannon', p, at, mode:'launch', target, to }       el cañón lo dispara a la casilla de otro jugador
+  { t:'cannon', p, at, mode:'ball', bounces:[5 casillas], hit:[jugadores], turns }  bala que rebota
 */
 
 class Engine {
@@ -1239,13 +1386,17 @@ class Engine {
     this.pipeSet = new Set(layout.pipes);
     this.mysterySet = new Set(layout.mystery || []);
     this.frogSet = new Set(layout.frogs || []);
+    this.robotSet = new Set(layout.robots || []);
+    this.cannonSet = new Set(layout.cannons || []);
+    this.robotPending = null;   // { p, at } mientras el jugador elige el brinco de la ranita robot
+    this.canPause = false;      // sólo durante el movimiento del turno se puede pausar para elegir
     this.spoonSet = new Set(layout.spoons || []);
     this.options = { bounce: true, sixExtra: true, duels: true, duelMode: 'random', dice: 1, ...options };
     this.rng = rng;
     this.players = players.map((p, i) => ({
       id: p.id ?? null, name: p.name, color: p.color, cpu: !!p.cpu,
       index: i, pos: 0, frozen: 0,
-      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, spoons: 0, duelsWon: 0, duelsLost: 0 },
+      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, spoons: 0, robots: 0, cannons: 0, duelsWon: 0, duelsLost: 0 },
     }));
     this.order = this.players.map((_, i) => i);   // orden de turnos (lo decide el sorteo)
     this.current = 0;
@@ -1261,6 +1412,7 @@ class Engine {
   get actor() {
     if (this.phase === 'turn') return this.current;
     if (this.phase === 'duel') return this.duel.ra == null ? this.duel.a : this.duel.b;
+    if (this.phase === 'robot') return this.robotPending.p;
     return null;
   }
 
@@ -1283,9 +1435,14 @@ class Engine {
   /** Siguiente jugador según el orden del sorteo. */
   nextOf(i) { return this.order[(this.order.indexOf(i) + 1) % this.order.length]; }
 
-  /** El jugador `pi` tira. Devuelve eventos, o null si no le toca. */
-  act(pi) {
+  /**
+   * El jugador `pi` actúa. Devuelve eventos, o null si no le toca.
+   * choice: sólo en la fase 'robot' → { dir, jumps } (sin choice, se elige el mejor brinco solo).
+   */
+  act(pi, choice) {
     if (this.phase === 'over' || pi !== this.actor) return null;
+    this.chain = 0;
+    if (this.phase === 'robot') return this.robotChoose(pi, choice);
     return this.phase === 'turn' ? this.turnRoll(pi) : this.duelRoll(pi);
   }
 
@@ -1295,11 +1452,24 @@ class Engine {
     const values = this.rollDice();
     p.stats.rolls++;
     this.mysteryHit = false;
+    this.forceDuel = false;
     ev.push({ t: 'dice', p: pi, values, ctx: 'move' });
+    this.canPause = true;
     const moved = this.move(p, sum(values), ev);
+    this.canPause = false;
+    this.turnCtx = { values, moved };
+    if (this.robotPending) return this.awaitRobot(ev);
+    return this.afterMove(pi, ev);
+  }
+
+  /** Lo que sigue después de mover en el turno: ¿ganó?, ¿duelo?, siguiente turno. */
+  afterMove(pi, ev) {
+    const p = this.players[pi];
+    const { values, moved } = this.turnCtx;
     if (this.checkWin(ev)) return ev;
 
-    if (moved && !this.mysteryHit && this.options.duels && p.pos > 0 && p.pos < this.total) {
+    const duels = this.options.duels || this.forceDuel;   // el cañón arma el duelo aunque estén apagados
+    if (moved && !this.mysteryHit && duels && p.pos > 0 && p.pos < this.total) {
       const rivals = this.players.filter(o => o !== p && o.pos === p.pos);
       if (rivals.length) {
         const rival = rivals[this.rint(0, rivals.length - 1)];
@@ -1401,10 +1571,12 @@ class Engine {
 
   /**
    * Aplica lo que haya en la casilla donde quedó p.
-   * chain=false: sólo escaleras, serpientes y tuberías (al caer de un brinco de ranita).
+   * chain=false: sólo escaleras, serpientes y tuberías (al caer de la cuchara).
+   * Después de MAX_CHAIN casillas especiales seguidas ya no se encadenan más (evita bucles).
    */
   land(p, ev, chain) {
     if (p.pos <= 0 || p.pos >= this.total) return;
+    if (++this.chain > MAX_CHAIN) chain = false;
     const L = this.layout;
     const ladder = L.ladders[p.pos];
     const snake = L.snakes[p.pos];
@@ -1428,6 +1600,10 @@ class Engine {
       this.frog(p, ev, true);
     } else if (chain && this.spoonSet.has(p.pos)) {
       this.spoon(p, ev);
+    } else if (chain && this.robotSet.has(p.pos)) {
+      this.robot(p, ev);
+    } else if (chain && this.cannonSet.has(p.pos)) {
+      this.cannon(p, ev);
     } else if (chain && this.mysterySet.has(p.pos)) {
       this.mystery(p, ev);
     }
@@ -1470,23 +1646,101 @@ class Engine {
   frog(p, ev, special) {
     const dirIdx = this.rint(0, FROG_DIRS.length - 1);
     const jumps = this.rint(1, FROG_MAX_JUMPS);
-    let { dr, dc } = FROG_DIRS[dirIdx];
-    let { row, col } = this.rowCol(p.pos);
-    const rows = this.layout.rows, cols = this.layout.cols;
-    const path = [], bounces = [];
-    for (let k = 0; k < jumps; k++) {
-      let bounced = false;
-      if (col + dc < 0 || col + dc >= cols) { dc = -dc; bounced = true; }
-      if (row + dr < 0 || row + dr >= rows) { dr = -dr; bounced = true; }
-      if (bounced) bounces.push(k);
-      row += dr;
-      col += dc;
-      path.push(this.cellAt(row, col));
-    }
+    const { path, bounces } = frogPath(this.layout, p.pos, dirIdx, jumps);
     p.stats.frogs++;
     ev.push({ t: 'frog', p: p.index, at: p.pos, dir: dirIdx, jumps, path, bounces, special });
     p.pos = path[path.length - 1];
-    if (special) this.land(p, ev, false);
+    // donde cae la ranita se activa lo que haya: escalera, serpiente, tubería, otra ranita, cuchara, ❓…
+    this.land(p, ev, true);
+  }
+
+  /* ---------- Ranita robot 🤖 ---------- */
+  /** Cae en ranita robot: si es su turno, se pausa para que elija; si no, brinca sola al mejor lugar. */
+  robot(p, ev) {
+    if (this.canPause && p.index === this.current && !this.robotPending) {
+      this.robotPending = { p: p.index, at: p.pos };
+      ev.push({ t: 'robotStart', p: p.index, at: p.pos });
+      return;
+    }
+    const best = this.bestRobot(p);
+    this.robotJump(p, best.dir, best.jumps, ev, true);
+  }
+
+  awaitRobot(ev) {
+    this.phase = 'robot';
+    ev.push({ t: 'await', p: this.robotPending.p, ctx: 'robot', at: this.robotPending.at });
+    return ev;
+  }
+
+  /** El jugador eligió dirección y brincos (sin elección válida, la elige el robot). */
+  robotChoose(pi, choice) {
+    const ev = [];
+    const p = this.players[pi];
+    let dir = choice?.dir, jumps = choice?.jumps, auto = false;
+    const valid = Number.isInteger(dir) && dir >= 0 && dir < FROG_DIRS.length
+      && Number.isInteger(jumps) && jumps >= 1 && jumps <= FROG_MAX_JUMPS;
+    if (!valid) {
+      ({ dir, jumps } = this.bestRobot(p));
+      auto = true;
+    }
+    this.robotPending = null;
+    this.phase = 'turn';
+    this.canPause = true;               // puede caer en otra ranita robot y volver a elegir
+    this.robotJump(p, dir, jumps, ev, auto);
+    this.canPause = false;
+    if (this.robotPending) return this.awaitRobot(ev);
+    return this.afterMove(pi, ev);
+  }
+
+  robotJump(p, dir, jumps, ev, auto) {
+    const { path, bounces } = frogPath(this.layout, p.pos, dir, jumps);
+    p.stats.robots++;
+    ev.push({ t: 'frog', robot: true, auto, p: p.index, at: p.pos, dir, jumps, path, bounces, special: true });
+    p.pos = path[path.length - 1];
+    this.land(p, ev, true);
+  }
+
+  /** El mejor brinco: el que deja más adelante (contando escaleras y serpientes). */
+  bestRobot(p) {
+    const L = this.layout;
+    let best = null;
+    for (let dir = 0; dir < FROG_DIRS.length; dir++) {
+      for (let jumps = 1; jumps <= FROG_MAX_JUMPS; jumps++) {
+        const { path } = frogPath(L, p.pos, dir, jumps);
+        const c = path[path.length - 1];
+        const score = c === this.total ? 1e6 : +(L.ladders[c] ?? L.snakes[c] ?? c) + this.rng() * 0.5;
+        if (!best || score > best.score) best = { dir, jumps, score };
+      }
+    }
+    return best;
+  }
+
+  /* ---------- Cañón 💣 ---------- */
+  cannon(p, ev) {
+    const at = p.pos;
+    const others = this.players.filter(o => o !== p && o.pos > 0 && o.pos < this.total);
+    let mode = this.rint(0, 1) === 0 ? 'launch' : 'ball';
+    if (mode === 'launch' && !others.length) mode = 'ball';   // no hay a quién dispararle
+    p.stats.cannons++;
+
+    if (mode === 'launch') {
+      const t = others[this.rint(0, others.length - 1)];
+      ev.push({ t: 'cannon', p: p.index, at, mode, target: t.index, to: t.pos });
+      p.pos = t.pos;
+      if (this.canPause) this.forceDuel = true;   // al terminar el movimiento se arma el duelo
+      return;
+    }
+
+    // bala: 4 rebotes al azar y el último, muchas veces, hacia un jugador
+    const bounces = [];
+    for (let k = 0; k < CANNON_BOUNCES - 1; k++) bounces.push(this.rint(1, this.total - 1));
+    const last = others.length && this.rng() < CANNON_AIM
+      ? others[this.rint(0, others.length - 1)].pos
+      : this.rint(1, this.total - 1);
+    bounces.push(last);
+    const hit = this.players.filter(o => o !== p && o.pos === last).map(o => o.index);
+    hit.forEach(i => { this.players[i].frozen = Math.max(this.players[i].frozen, CANNON_FREEZE); });
+    ev.push({ t: 'cannon', p: p.index, at, mode, bounces, hit, turns: CANNON_FREEZE });
   }
 
   /** Casilla misteriosa ❓: ruleta de eventos. No activa escaleras, serpientes, tuberías ni duelos. */
@@ -1800,6 +2054,21 @@ Object.assign(sfx, {
   },
 });
 
+Object.assign(sfx, {
+  /** Ranita robot: pitidos de computadora. */
+  robot() {
+    [880, 1320, 990, 1480, 1760].forEach((f, i) => tone(f, 0.07, { type: 'square', vol: 0.05, when: i * 0.08 }));
+  },
+  /** Cañón: ¡PUM! grave y seco. */
+  boom() {
+    tone(110, 0.6, { type: 'sawtooth', vol: 0.22, slideTo: 38 });
+    tone(70, 0.7, { type: 'square', vol: 0.12, slideTo: 30, when: 0.02 });
+    tone(900, 0.12, { type: 'square', vol: 0.05, slideTo: 120 });
+  },
+  /** Rebote de la bala de cañón. */
+  thud() { tone(150, 0.18, { type: 'triangle', vol: 0.18, slideTo: 70 }); },
+});
+
 // ===== board.js =====
 
 
@@ -1864,6 +2133,10 @@ class Board {
     this.frogSet = new Set(layout.frogs || []);
     this.frogs = {};        // casilla -> grupo 3D de la ranita
     this.spoonSet = new Set(layout.spoons || []);
+    this.robotSet = new Set(layout.robots || []);
+    this.cannonSet = new Set(layout.cannons || []);
+    this.cannons = {};      // casilla -> { group (gira), barrel (se inclina), muzzle }
+    this.previewCells = []; // casillas iluminadas por la vista previa de la ranita robot
     this.spoons = {};       // casilla -> { group (gira para apuntar), arm (pivote), bowl }
     this.tongues = [];
 
@@ -1876,6 +2149,8 @@ class Board {
     (layout.mystery || []).forEach(n => this.buildMystery(n));
     (layout.frogs || []).forEach(n => this.buildFrog(n));
     (layout.spoons || []).forEach(n => this.buildSpoon(n));
+    (layout.robots || []).forEach(n => this.buildFrog(n, true));
+    (layout.cannons || []).forEach(n => this.buildCannon(n));
   }
 
   /* ---------------- Coordenadas ---------------- */
@@ -1966,6 +2241,40 @@ class Board {
       g.font = 'bold 20px Fredoka, sans-serif';
       g.textAlign = 'left';
       g.fillText(String(n), 10, 18);
+    } else if (this.robotSet.has(n)) {
+      // casilla de ranita robot: placa de metal con circuitos
+      const grad = g.createLinearGradient(0, 0, 128, 128);
+      grad.addColorStop(0, '#8a96a8');
+      grad.addColorStop(1, '#4a5566');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = 'rgba(120, 255, 200, 0.75)';
+      g.lineWidth = 3;
+      [[10, 30, 50, 30, 50, 12], [118, 40, 90, 40, 90, 14], [14, 96, 40, 96, 40, 118], [114, 92, 92, 92, 92, 116]].forEach(([a, b, c, d, e, f]) => {
+        g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.lineTo(e, f); g.stroke();
+        g.fillStyle = 'rgba(120, 255, 200, 0.9)';
+        g.beginPath(); g.arc(e, f, 4, 0, Math.PI * 2); g.fill();
+      });
+      g.strokeStyle = 'rgba(255,255,255,0.35)';
+      g.lineWidth = 4;
+      g.strokeRect(6, 6, 116, 116);
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 40px Fredoka, sans-serif';
+      g.fillText(String(n), 64, 66);
+      g.font = 'bold 18px Fredoka, sans-serif';
+      g.fillStyle = '#b8ffe6';
+      g.fillText('ROBOT', 64, 100);
+    } else if (this.cannonSet.has(n)) {
+      // casilla de cañón: arena con una diana
+      g.fillStyle = '#e8cf9a';
+      g.fillRect(0, 0, 128, 128);
+      [[54, '#c0392b'], [40, '#f4ead5'], [26, '#c0392b'], [12, '#f4ead5']].forEach(([r, c]) => {
+        g.fillStyle = c;
+        g.beginPath(); g.arc(64, 64, r, 0, Math.PI * 2); g.fill();
+      });
+      g.fillStyle = '#2b2b35';
+      g.font = 'bold 30px Fredoka, sans-serif';
+      g.fillText(String(n), 64, 66);
     } else if (this.spoonSet.has(n)) {
       // casilla de cuchara: mantel a cuadros rojo y blanco
       g.fillStyle = '#fff6ea';
@@ -2352,7 +2661,17 @@ class Board {
   }
 
   /* ---------------- Ranita 🐸 ---------------- */
-  buildFrog(n) {
+  buildFrog(n, robot = false) {
+    if (robot && !this.robotMat) {
+      this.robotMat = {
+        skin: new THREE.MeshStandardMaterial({ color: 0x9aa6b8, roughness: 0.25, metalness: 0.85 }),
+        belly: new THREE.MeshStandardMaterial({ color: 0x5c6878, roughness: 0.3, metalness: 0.8 }),
+        eye: new THREE.MeshStandardMaterial({ color: 0xff3b3b, emissive: 0xff2020, emissiveIntensity: 1.2, roughness: 0.2 }),
+        pupil: new THREE.MeshStandardMaterial({ color: 0x220000, roughness: 0.2 }),
+        mouth: new THREE.MeshStandardMaterial({ color: 0x2b313b, roughness: 0.4, metalness: 0.6 }),
+        light: new THREE.MeshStandardMaterial({ color: 0x5dffb0, emissive: 0x2dff90, emissiveIntensity: 1.5 }),
+      };
+    }
     if (!this.frogMat) {
       this.frogMat = {
         skin: new THREE.MeshStandardMaterial({ color: 0x46c44f, roughness: 0.45 }),
@@ -2362,7 +2681,7 @@ class Board {
         mouth: new THREE.MeshStandardMaterial({ color: 0x1f5a24, roughness: 0.6 }),
       };
     }
-    const M = this.frogMat;
+    const M = robot ? this.robotMat : this.frogMat;
     const frog = new THREE.Group();
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 14), M.skin);
     body.scale.set(1.1, 0.75, 1);
@@ -2388,6 +2707,20 @@ class Board {
     mouth.rotation.set(0, 0, Math.PI);
     mouth.position.set(0, 0.13, 0.145);
     frog.add(mouth);
+    let light = null;
+    if (robot) {
+      // antena con foquito y remaches
+      const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 6), M.belly);
+      antenna.position.set(0, 0.3, -0.02);
+      light = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), M.light);
+      light.position.set(0, 0.39, -0.02);
+      frog.add(antenna, light);
+      [-1, 1].forEach(s => {
+        const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), M.belly);
+        bolt.position.set(s * 0.12, 0.13, 0.1);
+        frog.add(bolt);
+      });
+    }
     frog.traverse(o => { if (o.isMesh) o.castShadow = true; });
 
     // en una esquina de la casilla, mirando al centro, para no tapar las fichas
@@ -2396,7 +2729,7 @@ class Board {
     frog.rotation.y = -Math.PI / 4;
     frog.scale.setScalar(0.9);
     this.group.add(frog);
-    this.frogs[n] = { group: frog, hop: 0, phase: n * 1.7 };
+    this.frogs[n] = { group: frog, hop: 0, phase: n * 1.7, robot, light };
   }
 
   /* ---------------- Cuchara-catapulta 🥄 ---------------- */
@@ -2489,6 +2822,123 @@ class Board {
     }, ease.outCubic);
   }
 
+  /* ---------------- Cañón 💣 ---------------- */
+  buildCannon(n) {
+    if (!this.cannonMat) {
+      this.cannonMat = {
+        iron: new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.35, metalness: 0.85 }),
+        wood: new THREE.MeshStandardMaterial({ color: 0x7a4a26, roughness: 0.7 }),
+        brass: new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.3, metalness: 0.9 }),
+      };
+    }
+    const M = this.cannonMat;
+    const p = this.tilePosition(n);
+    const group = new THREE.Group();          // gira (yaw) para apuntar
+    group.position.set(p.x - 0.22, TILE_TOP, p.z - 0.22);
+
+    const carriage = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.3), M.wood);
+    carriage.position.y = 0.11;
+    group.add(carriage);
+    [-1, 1].forEach(s => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.035, 16), M.wood);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(s * 0.12, 0.1, 0.02);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.045, 10), M.brass);
+      hub.rotation.z = Math.PI / 2;
+      hub.position.copy(wheel.position);
+      group.add(wheel, hub);
+    });
+
+    // el cañón apunta hacia +z y se inclina hacia arriba
+    const barrel = new THREE.Group();
+    barrel.position.set(0, 0.18, -0.04);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.42, 16), M.iron);
+    tube.rotation.x = Math.PI / 2;
+    tube.position.z = 0.12;
+    const muzzle = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.018, 8, 18), M.brass);
+    muzzle.position.z = 0.33;
+    const back = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), M.iron);
+    back.position.z = -0.09;
+    barrel.add(tube, muzzle, back);
+    barrel.rotation.x = -0.6;
+    group.add(barrel);
+    group.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    group.rotation.y = Math.PI;               // en reposo mira hacia la meta
+    this.group.add(group);
+    this.cannons[n] = { group, barrel, muzzle };
+  }
+
+  /** Punto (en el mundo) de la boca del cañón. */
+  cannonMuzzle(n) {
+    const c = this.cannons[n];
+    c.group.updateMatrixWorld(true);
+    return c.muzzle.getWorldPosition(new THREE.Vector3());
+  }
+
+  /** Gira el cañón hacia `target` (y lo agranda un poco para que se note). */
+  cannonAim(n, target) {
+    const c = this.cannons[n];
+    if (!c) return Promise.resolve();
+    const d = new THREE.Vector3().subVectors(target, c.group.position);
+    const goal = Math.atan2(d.x, d.z);
+    const from = c.group.rotation.y;
+    const delta = ((goal - from) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+    return tween(0.55, e => {
+      c.group.rotation.y = from + delta * e;
+      c.group.scale.setScalar(1 + 0.5 * e);
+    }, ease.inOutCubic);
+  }
+
+  /** ¡Pum! El cañón retrocede y vuelve. */
+  cannonRecoil(n) {
+    const c = this.cannons[n];
+    if (!c) return Promise.resolve();
+    return tween(0.5, (e, t) => {
+      c.barrel.position.z = -0.04 - Math.sin(Math.min(1, t * 3) * Math.PI) * 0.12 * (1 - t);
+    });
+  }
+
+  cannonReset(n) {
+    const c = this.cannons[n];
+    if (!c) return Promise.resolve();
+    const from = c.group.scale.x;
+    return tween(0.5, e => { c.group.scale.setScalar(from + (1 - from) * e); }, ease.outCubic);
+  }
+
+  /* ---------------- Vista previa del brinco de la ranita robot ---------------- */
+  /** Ilumina el camino (suave) y la casilla destino (fuerte). */
+  showPreview(cells) {
+    this.clearPreview();
+    cells.forEach((n, i) => {
+      const mat = this.tileMats[n];
+      if (!mat) return;
+      const last = i === cells.length - 1;
+      mat.emissive.setHex(last ? 0x5dffb0 : 0x8fd3ff);
+      mat.emissiveIntensity = last ? 0.75 : 0.3;
+      this.previewCells.push(n);
+    });
+  }
+
+  clearPreview() {
+    this.previewCells.forEach(n => { const m = this.tileMats[n]; if (m) m.emissiveIntensity = 0; });
+    this.previewCells = [];
+  }
+
+  /** Qué hay en una casilla (texto corto para la vista previa y el tooltip). */
+  describeCell(n) {
+    const L = this.layout;
+    if (n === this.total) return '🏆 ¡la meta!';
+    if (L.ladders[n] != null) return `🪜 sube a ${L.ladders[n]}`;
+    if (L.snakes[n] != null) return `🐍 baja a ${L.snakes[n]}`;
+    if (this.pipeSet.has(n)) return '🟢 tubería';
+    if (this.robotSet.has(n)) return '🤖 ranita robot';
+    if (this.frogSet.has(n)) return '🐸 ranita';
+    if (this.spoonSet.has(n)) return '🥄 cuchara';
+    if (this.cannonSet.has(n)) return '💣 cañón';
+    if (this.mysterySet?.has(n)) return '❓ misteriosa';
+    return '';
+  }
+
   /** La ranita de la casilla n da un brinco (cuando alguien cae ahí). */
   frogHop(n) {
     const f = this.frogs[n];
@@ -2521,6 +2971,7 @@ class Board {
       const breathe = 1 + Math.sin(time * 4 + f.phase) * 0.04;
       f.group.scale.set(0.9 * breathe, 0.9 / breathe, 0.9 * breathe);
       f.group.position.y = TILE_TOP + f.hop * 0.45;
+      if (f.light) f.light.material.emissiveIntensity = 0.6 + Math.max(0, Math.sin(time * 6 + f.phase)) * 1.4;
     }
     // las tuberías "respiran" un poquito
     for (const n in this.pipes) {
@@ -3221,7 +3672,7 @@ function createUI({ onTurnColor }) {
       prompt(side, canAct, isCpu) {
         const s = duelSide(side);
         s.querySelector('.dbtn').classList.toggle('show', canAct);
-        s.querySelector('.dwait').textContent = canAct ? '¡Tu tiro!' : isCpu ? 'CPU tirando…' : 'Esperando su tiro…';
+        s.querySelector('.dwait').textContent = canAct ? '¡Tu tiro!' : isCpu ? 'Bot tirando…' : 'Esperando su tiro…';
       },
       rolling(side) {
         const s = duelSide(side);
@@ -3274,11 +3725,15 @@ function createUI({ onTurnColor }) {
 
     /** Ranita: ruleta de dirección (3x3) y de cuántos brincos. */
     frog: {
-      show(p) {
+      show(p, robot = false) {
         const box = $('#frog');
-        box.querySelector('.frog-who').innerHTML = `<span style="color:${p.color.css}">●</span> ${esc(p.name)} va a brincar como ranita`;
+        box.querySelector('.frog-title').textContent = robot ? '🤖 ¡RANITA ROBOT! 🤖' : '🐸 ¡RANITA! 🐸';
+        box.classList.toggle('robot', robot);
+        box.querySelector('.frog-who').innerHTML = robot
+          ? `<span style="color:${p.color.css}">●</span> La ranita robot calcula el mejor brinco para ${esc(p.name)}`
+          : `<span style="color:${p.color.css}">●</span> ${esc(p.name)} va a brincar como ranita`;
         const cells = Array.from({ length: 9 }, (_, g) => {
-          if (g === 4) return '<div class="fc center">🐸</div>';
+          if (g === 4) return `<div class="fc center">${robot ? '🤖' : '🐸'}</div>`;
           const d = FROG_DIRS.find(x => x.grid === g);
           return `<div class="fc" data-g="${g}">${d.arrow}</div>`;
         });
@@ -3388,23 +3843,85 @@ function createUI({ onTurnColor }) {
       hide() { $('#draw').classList.add('hidden'); },
     },
 
+    /** Ranita robot: el jugador elige dirección y número de brincos (con vista previa en el tablero). */
+    robot: {
+      /**
+       * opts: { canChoose, isCpu, onPreview(dir, jumps) -> { cell, desc }, onChoose({ dir, jumps }) }
+       */
+      open(p, opts) {
+        const box = $('#robot');
+        this.opts = opts;
+        this.dir = 1;      // ⬆ por defecto
+        this.jumps = 3;
+        box.querySelector('.robot-who').innerHTML = opts.canChoose
+          ? `<span style="color:${p.color.css}">●</span> ${esc(p.name)}, elige a dónde brincar`
+          : `<span style="color:${p.color.css}">●</span> ${esc(p.name)} ${opts.isCpu ? 'está calculando su brinco…' : 'está eligiendo a dónde brincar…'}`;
+        box.querySelector('.robot-grid').innerHTML = Array.from({ length: 9 }, (_, g) => {
+          if (g === 4) return '<div class="fc center">🤖</div>';
+          const i = FROG_DIRS.findIndex(x => x.grid === g);
+          return `<button class="fc" data-d="${i}" ${opts.canChoose ? '' : 'disabled'} aria-label="Dirección ${FROG_DIRS[i].arrow}">${FROG_DIRS[i].arrow}</button>`;
+        }).join('');
+        box.querySelector('.robot-n').innerHTML = Array.from({ length: FROG_MAX_JUMPS }, (_, i) =>
+          `<button data-j="${i + 1}" ${opts.canChoose ? '' : 'disabled'}>${i + 1}</button>`).join('');
+        box.querySelector('.robot-go').classList.toggle('hidden', !opts.canChoose);
+        box.querySelector('.robot-go').disabled = false;
+        box.querySelector('.robot-preview').textContent = '';
+        box.classList.toggle('waiting', !opts.canChoose);
+        box.classList.remove('hidden');
+        if (!box.dataset.bound) {
+          box.dataset.bound = '1';
+          box.addEventListener('click', e => {
+            const o = ui.robot.opts;
+            if (!o?.canChoose) return;
+            const d = e.target.closest('[data-d]'), j = e.target.closest('[data-j]');
+            if (d) { ui.robot.dir = +d.dataset.d; sfx.tick(); ui.robot.refresh(); }
+            if (j) { ui.robot.jumps = +j.dataset.j; sfx.tick(); ui.robot.refresh(); }
+            if (e.target.closest('.robot-go')) ui.robot.choose();
+          });
+        }
+        if (opts.canChoose) this.refresh();
+      },
+      refresh() {
+        const box = $('#robot');
+        box.querySelectorAll('[data-d]').forEach(b => b.classList.toggle('on', +b.dataset.d === this.dir));
+        box.querySelectorAll('[data-j]').forEach(b => b.classList.toggle('active', +b.dataset.j === this.jumps));
+        const r = this.opts.onPreview?.(this.dir, this.jumps);
+        if (r) box.querySelector('.robot-preview').textContent = `${FROG_DIRS[this.dir].arrow} ${this.jumps} → casilla ${r.cell}${r.desc ? ` · ${r.desc}` : ''}`;
+      },
+      choose() {
+        const box = $('#robot');
+        box.querySelector('.robot-go').disabled = true;
+        sfx.stake();
+        this.opts.onChoose?.({ dir: this.dir, jumps: this.jumps });
+      },
+      isChoosing() { return !$('#robot').classList.contains('hidden') && !!this.opts?.canChoose; },
+      hide() { $('#robot').classList.add('hidden'); this.opts = null; },
+    },
+
+    /**
+     * Panel con ruleta de eventos. Lo usan la casilla misteriosa y el cañón
+     * (opts: { title, who, label, icon } para cambiar los textos).
+     */
     mystery: {
-      show(p) {
+      show(p, opts = {}) {
         const box = $('#mystery');
-        box.querySelector('.mys-who').innerHTML = `<span style="color:${p.color.css}">●</span> ${esc(p.name)} cayó en una casilla misteriosa`;
+        box.querySelector('.mys-title').textContent = opts.title || '❓ ¡CASILLA MISTERIOSA! ❓';
+        box.querySelector('.mys-who').innerHTML = `<span style="color:${p.color.css}">●</span> ${esc(p.name)} ${esc(opts.who || 'cayó en una casilla misteriosa')}`;
+        box.classList.toggle('cannon', opts.theme === 'cannon');
         const stake = box.querySelector('.stake');
+        stake.querySelector('.stake-label').textContent = opts.label || 'Evento';
         stake.classList.remove('locked', 'spinning');
-        stake.querySelector('.stake-icon').textContent = '❓';
+        stake.querySelector('.stake-icon').textContent = opts.icon || '❓';
         stake.querySelector('.stake-title').textContent = '…';
         stake.querySelector('.stake-desc').textContent = '';
         box.querySelector('.mys-pick').classList.add('hidden');
         box.querySelector('.mys-result').textContent = '';
         box.classList.remove('hidden');
       },
-      async spin(finalKey) {
+      async spin(finalKey, dict = MYSTERY_EVENTS, steps = 18) {
         const stake = $('#mystery .stake');
         stake.classList.add('spinning');
-        await spinRoulette(Object.keys(MYSTERY_EVENTS), finalKey, k => fillStake(stake, MYSTERY_EVENTS[k]), 18);
+        await spinRoulette(Object.keys(dict), finalKey, k => fillStake(stake, dict[k]), steps);
         stake.classList.remove('spinning');
         stake.classList.add('locked');
         sfx.stake();
@@ -3439,6 +3956,18 @@ function createUI({ onTurnColor }) {
 
 
 
+
+// eventos que siguen a un movimiento en la misma casilla (la ficha no se reacomoda antes de ellos)
+/** Mueve `obj` en un arco (parábola) de `from` a `to` con altura `h`. */
+function tweenArc(duration, obj, from, to, h) {
+  return tween(duration, (e, t) => {
+    obj.position.lerpVectors(from, to, t);
+    obj.position.y = from.y + (to.y - from.y) * t + Math.sin(Math.PI * t) * h;
+  });
+}
+
+const CHAINED = ['ladder', 'snake', 'pipe', 'frog', 'spoon', 'mystery', 'cannon', 'robotStart'];
+
 const sumOf = a => a.reduce((x, y) => x + y, 0);
 const diceText = v => (v.length > 1 ? `${v.join(' + ')} = ${sumOf(v)}` : String(v[0]));
 
@@ -3471,6 +4000,8 @@ class Presenter {
     this.ui.draw.hide();
     this.ui.frog.hide();
     this.ui.spoon.hide();
+    this.ui.robot.hide();
+    this.board?.clearPreview();
     this.focus = null;
   }
 
@@ -3518,6 +4049,8 @@ class Presenter {
       const side = d.ra == null ? 0 : 1;
       this.ui.duel.prompt(side, this.canAct(snap.actor), actor.cpu);
       this.ui.setTurn(this.players[snap.current], false);
+    } else if (snap.phase === 'robot' && snap.robot) {
+      this.robotAwait(this.players[snap.robot.p], snap.robot);
     } else {
       this.ui.setTurn(actor, this.canAct(snap.actor));
     }
@@ -3543,11 +4076,31 @@ class Presenter {
     const run = this.queue.then(async () => {
       for (let i = 0; i < events.length; i++) {
         if (token !== this.token) return;
-        await this.handle(events[i], events[i + 1]);
+        try {
+          await this.handle(events[i], events[i + 1]);
+        } catch (err) {
+          // si una animación falla, se sigue con los demás eventos (si no, no llegaría el
+          // siguiente turno y la partida se quedaría trabada)
+          console.error('Error al animar el evento', events[i].t, err);
+          this.recover(events[i]);
+        }
       }
     }).catch(err => console.error(err)).finally(() => { this.pending--; });
     this.queue = run;
     return run;
+  }
+
+  /** Tras un error de animación: deja la ficha donde debe quedar según el evento. */
+  recover(e) {
+    const p = e.p != null ? this.players[e.p] : null;
+    if (!p) return;
+    const to = e.to ?? (e.path ? e.path[e.path.length - 1] : null);
+    if (to == null) return;
+    p.pos = to;
+    p.pawn.group.visible = true;
+    p.pawn.group.rotation.set(0, 0, 0);
+    this.layoutCell(to, true);
+    this.refresh();
   }
 
   layoutCell(cell, instant = false, exclude = null) {
@@ -3608,7 +4161,7 @@ class Presenter {
         break;
       case 'move': {
         await this.walk(p, e);
-        const special = next && next.p === e.p && ['ladder', 'snake', 'pipe'].includes(next.t);
+        const special = next && next.p === e.p && CHAINED.includes(next.t);
         if (!special) await this.layoutCell(p.pos);
         break;
       }
@@ -3677,7 +4230,20 @@ class Presenter {
       }
       case 'await':
         this.focus = p.pawn.group;
-        this.ui.duel.prompt(e.side, this.canAct(e.p), p.cpu);
+        if (e.ctx === 'robot') this.robotAwait(p, e);
+        else this.ui.duel.prompt(e.side, this.canAct(e.p), p.cpu);
+        break;
+      case 'robotStart':
+        this.focus = p.pawn.group;
+        this.ui.log(`🤖 ${this.name(e.p)} cayó en una ranita robot: ¡elige a dónde brincar!`);
+        this.board.flashTile(e.at, 0x5dffb0);
+        this.board.frogHop(e.at);
+        sfx.robot();
+        this.ui.toast('🤖 ¡Ranita robot!', 'Elige dirección y brincos');
+        await this.layoutCell(p.pos);
+        break;
+      case 'cannon':
+        await this.cannon(p, e, next);
         break;
       case 'duelTie':
         this.ui.duel.tie();
@@ -3710,7 +4276,7 @@ class Presenter {
         await wait(0.3);
         break;
       case 'freeze':
-        p.frozen = 1;
+        p.frozen = e.turns || 1;
         p.pawn.setFrozen(true);
         sfx.freeze();
         await wait(0.6);
@@ -3817,24 +4383,40 @@ class Presenter {
     B.flashTile(e.to, 0xffd08a);
     this.refresh();
     const dir = e.to > e.at ? '⬆️' : '⬇️';
-    this.ui.toast('🥄 ¡Catapultazo!', `${e.at} → ${e.to}`);
+    this.ui.toast('🥄 ¿Cuchara? 😎', `${e.at} → ${e.to}`);
     this.ui.log(`🥄 ${this.name(e.p)} salió volando de la ${e.at} a la <b>${e.to}</b> ${dir}`);
-    const special = next && next.p === e.p && ['ladder', 'snake', 'pipe'].includes(next.t);
+    const special = next && next.p === e.p && CHAINED.includes(next.t);
     if (!special) await this.layoutCell(p.pos);
   }
 
   /** Ranita: ruleta de dirección y número de brincos, luego brinca casilla por casilla. */
   async frogJump(p, e, next) {
     this.focus = p.pawn.group;
-    if (e.special) {
-      this.ui.log(`🐸 ${this.name(e.p)} cayó en una ranita…`);
-      this.board.flashTile(e.at, 0x9cff9c);
-      this.board.frogHop(e.at);
+    if (e.robot) {
+      this.ui.robot.hide();
+      this.board.clearPreview();
+      if (e.auto) {
+        // la CPU (o alguien en automático): la ranita robot "calcula" con su ruleta
+        sfx.robot();
+        this.ui.frog.show(p, true);
+        await this.ui.frog.spin(e.dir, e.jumps);
+        this.ui.frog.hide();
+      } else {
+        sfx.robot();
+        this.ui.toast(`🤖 ${FROG_DIRS[e.dir].arrow} ${e.jumps}`, `${this.name(e.p)} eligió su brinco`);
+        await wait(0.6);
+      }
+    } else {
+      if (e.special) {
+        this.ui.log(`🐸 ${this.name(e.p)} cayó en una ranita…`);
+        this.board.flashTile(e.at, 0x9cff9c);
+        this.board.frogHop(e.at);
+      }
+      sfx.frog();
+      this.ui.frog.show(p);
+      await this.ui.frog.spin(e.dir, e.jumps);
+      this.ui.frog.hide();
     }
-    sfx.frog();
-    this.ui.frog.show(p);
-    await this.ui.frog.spin(e.dir, e.jumps);
-    this.ui.frog.hide();
 
     this.layoutCell(e.at, false, p);
     for (let k = 0; k < e.path.length; k++) {
@@ -3851,10 +4433,116 @@ class Presenter {
     this.board.flashTile(p.pos, 0x9cff9c);
     const arrow = FROG_DIRS[e.dir].arrow;
     const n = e.jumps;
-    this.ui.log(`🐸 ${this.name(e.p)} brincó ${arrow} ${n} casilla${n === 1 ? '' : 's'} hasta la <b>${p.pos}</b>${e.bounces.length ? ' (rebotó)' : ''}`);
-    this.ui.toast(`🐸 ${arrow} ${n}`, `Cae en la casilla ${p.pos}`);
-    const special = next && next.p === e.p && ['ladder', 'snake', 'pipe'].includes(next.t);
+    this.ui.log(`${e.robot ? '🤖' : '🐸'} ${this.name(e.p)} brincó ${arrow} ${n} casilla${n === 1 ? '' : 's'} hasta la <b>${p.pos}</b>${e.bounces.length ? ' (rebotó)' : ''}`);
+    this.ui.toast(`${e.robot ? '🤖' : '🐸'} ${arrow} ${n}`, `Cae en la casilla ${p.pos}`);
+    const special = next && next.p === e.p && CHAINED.includes(next.t);
     if (!special) await this.layoutCell(p.pos);
+  }
+
+  /** Ranita robot: abre el panel para elegir (o muestra que otro está eligiendo). */
+  robotAwait(p, e) {
+    const canChoose = this.canAct(e.p);
+    this.ui.setTurn(p, false);
+    this.ui.robot.open(p, {
+      canChoose,
+      isCpu: p.cpu,
+      onPreview: (dir, jumps) => {
+        const { path } = frogPath(this.board.layout, e.at, dir, jumps);
+        this.board.showPreview(path);
+        const cell = path[path.length - 1];
+        return { cell, desc: this.board.describeCell(cell) };
+      },
+      onChoose: choice => this.onRobotChoose?.(choice),
+    });
+  }
+
+  /** Cañón: ruleta de disparo y luego la animación del que salió. */
+  async cannon(p, e, next) {
+    const B = this.board;
+    const name = this.name(e.p);
+    this.focus = p.pawn.group;
+    this.ui.log(`💣 ${name} cayó en un cañón…`);
+    B.flashTile(e.at, 0xff9f5a);
+    sfx.mystery();
+    this.ui.mystery.show(p, { title: '💣 ¡CAÑÓN! 💣', who: 'cayó en un cañón', label: 'Disparo', icon: '💣', theme: 'cannon' });
+    await this.ui.mystery.spin(e.mode, CANNON_MODES, 10);
+
+    if (e.mode === 'launch') {
+      const rival = this.players[e.target];
+      this.ui.mystery.result(`🎯 ¡Directo a ${rival.name}!`);
+      await wait(1.3);
+      this.ui.mystery.hide();
+      const target = B.cellPosition(e.to);
+      await B.cannonAim(e.at, target);
+      this.layoutCell(e.at, false, p);
+      await p.pawn.hopTo(B.cannonMuzzle(e.at), 0.3, 0.45);
+      await wait(0.2);
+      sfx.boom();
+      B.cannonRecoil(e.at);
+      await p.pawn.launchTo(target);
+      sfx.land();
+      B.cannonReset(e.at);
+      p.pos = e.to;
+      B.flashTile(e.to, 0xff9f5a);
+      this.refresh();
+      this.ui.toast(`🎯 ¡PUM! Directo a ${esc(rival.name)}`, '¡Se arma el duelo!');
+      this.ui.log(`🎯 El cañón disparó a ${name} hasta la casilla de ${this.name(e.target)} (<b>${e.to}</b>)`);
+      const special = next && next.p === e.p && CHAINED.includes(next.t);
+      if (!special) await this.layoutCell(p.pos);
+      return;
+    }
+
+    // ---- bala de cañón que rebota ----
+    this.ui.mystery.result('💣 ¡Fuego!');
+    await wait(1);
+    this.ui.mystery.hide();
+    const first = B.cellPosition(e.bounces[0]);
+    await B.cannonAim(e.at, first);
+    const ball = new THREE.Mesh(
+      new THREE.SphereGeometry(0.17, 20, 14),
+      new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: 0.3, metalness: 0.8 })
+    );
+    ball.castShadow = true;
+    ball.position.copy(B.cannonMuzzle(e.at));
+    this.scene.add(ball);
+    sfx.boom();
+    B.cannonRecoil(e.at);
+    this.focus = ball;
+    let from = ball.position.clone();
+    for (let k = 0; k < e.bounces.length; k++) {
+      const to = B.cellPosition(e.bounces[k]).add(new THREE.Vector3(0, 0.17, 0));
+      const h = Math.max(0.9, 3 - k * 0.45);
+      const start = from.clone();
+      await tweenArc(0.75 - k * 0.06, ball, start, to, h);
+      sfx.thud();
+      B.flashTile(e.bounces[k], k === e.bounces.length - 1 ? 0xff3b3b : 0xff9f5a);
+      from = to;
+    }
+    B.cannonReset(e.at);
+
+    if (e.hit.length) {
+      const names = e.hit.map(i => this.players[i].name);
+      for (const i of e.hit) {
+        const v = this.players[i];
+        v.frozen = e.turns;
+        v.pawn.setFrozen(true);
+        v.pawn.squash();
+      }
+      sfx.freeze();
+      const who = names.length === 1 ? `${names[0]} ha sido invalidado` : `${names.join(' y ')} han sido invalidados`;
+      this.ui.toast(`🧊 ¡${esc(who)} por ${e.turns} turnos!`, '💣 ¡La bala le pegó!');
+      this.ui.log(`💣 La bala de ${name} le pegó en la casilla ${e.bounces.at(-1)}: <b>${esc(who)} por ${e.turns} turnos</b>`);
+    } else {
+      this.ui.toast('💨 ¡Falló!', 'La bala no le pegó a nadie');
+      this.ui.log(`💣 La bala de ${name} rebotó ${e.bounces.length} veces y no le pegó a nadie`);
+    }
+    this.refresh();
+    await tween(0.4, t => { ball.scale.setScalar(1 - t); });
+    this.scene.remove(ball);
+    ball.geometry.dispose();
+    ball.material.dispose();
+    this.focus = p.pawn.group;
+    await wait(0.4);
   }
 
   /** Mueve volando a varias fichas a la vez (eventos misteriosos). */
@@ -3956,18 +4644,22 @@ class LocalMatch {
     }
   }
 
-  doAct(a) {
-    const ev = this.engine.act(a);
+  doAct(a, choice) {
+    const ev = this.engine.act(a, choice);
     if (ev) this.run(ev);
   }
 
-  /** El usuario pulsó "Tirar" (botón, duelo o Espacio). */
-  requestAct() {
+  /**
+   * El usuario pulsó "Tirar" (botón, duelo o Espacio) o eligió el brinco de la ranita robot.
+   * En la fase de ranita robot sólo cuenta la elección (no se tira dado).
+   */
+  requestAct(choice) {
     if (this.acting || this.stopped) return;
     const e = this.engine;
     const a = e.actor;
     if (a == null || e.players[a].cpu) return;
-    this.doAct(a);
+    if (e.phase === 'robot' && !choice) return;
+    this.doAct(a, choice);
   }
 
   stop() {
@@ -4185,6 +4877,7 @@ class OnlineClient {
         const board = this.h.buildBoard(msg.layout);
         this.players = msg.players;
         this.actor = msg.resume ? msg.resume.actor : null;
+        this.robotWait = msg.resume?.phase === 'robot';
         this.sentAct = false;
         this.inGame = true;
         this.h.presenter.begin(board, msg.players, msg.options,
@@ -4211,6 +4904,9 @@ class OnlineClient {
         if (!this.players) return;
         this.actor = msg.actor;
         this.sentAct = false;
+        // ¿quedó esperando la elección de la ranita robot?
+        const last = [...msg.events].reverse().find(e => e.t === 'await' || e.t === 'turn');
+        if (last) this.robotWait = last.t === 'await' && last.ctx === 'robot';
         const seq = msg.seq;
         if (msg.events.some(e => e.t === 'win')) this.inGame = false;
         this.h.presenter.play(msg.events).then(() => this.send({ t: 'ack', seq }));
@@ -4231,13 +4927,14 @@ class OnlineClient {
   }
 
   /** El usuario quiere tirar (botón, duelo o Espacio). */
-  requestAct() {
+  requestAct(choice) {
     if (!this.players || this.sentAct || this.h.presenter.busy) return;
+    if (this.robotWait && !choice) return;   // en la ranita robot sólo cuenta la elección
     if (this.amAway) this.resume();
     const p = this.players[this.actor];
     if (!p || p.id !== this.myId) return;
     this.sentAct = true;
-    this.send({ t: 'act' });
+    this.send(choice ? { t: 'act', choice } : { t: 'act' });
   }
 
   /** Manda una reacción a la sala (el servidor la reenvía a todos, incluido uno mismo). */
@@ -4419,7 +5116,7 @@ class OnlineClient {
       rows.push(`
       <div class="member cpu">
         ${pieceBadge(r.cpuColors?.[i] ?? 0, 'pawn')}
-        <span class="n">CPU ${i + 1}</span><span class="tag">🤖</span>
+        <span class="n">Bot ${i + 1}</span><span class="tag">🤖</span>
       </div>`);
     }
     $('#room-members').innerHTML = rows.join('');
@@ -4568,7 +5265,7 @@ const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerH
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-controls.minDistance = 4;
+controls.minDistance = 3;
 controls.maxDistance = 32;
 controls.maxPolarAngle = Math.PI * 0.46;
 
@@ -4622,7 +5319,9 @@ function homeCameraPosition() {
 }
 
 /** Vista cercana para seguir a la ficha del turno. */
-const followOffset = () => VIEW_DIR.clone().multiplyScalar(isPhone() ? 8.2 : 8.8);
+// ZOOM: 1.5 = tablero y fichas se ven 50% más grandes que antes (8.2 / 8.8 de distancia)
+const ZOOM = 1.5;
+const followOffset = () => VIEW_DIR.clone().multiplyScalar((isPhone() ? 8.2 : 8.8) / ZOOM);
 
 function fitShadows() {
   const h = Math.max(board.cols, board.rows) / 2 + 4;
@@ -4666,6 +5365,7 @@ function showScreen(name) {
   SCREENS.forEach(s => $('#' + s).classList.toggle('hidden', s !== name));
   $('#hud').classList.toggle('hidden', name !== 'game');
   if (name !== 'game') {
+    $('#game-menu').classList.add('hidden');
     toggleReactPanel(false);
     $('#win').classList.add('hidden');
     ui.duel.hide();
@@ -4685,15 +5385,14 @@ $('#btn-online').addEventListener('click', () => { sfx.unlock(); showScreen(onli
 
 function enterGame(b, resumed = false) {
   showScreen('game');
+  $('#win').classList.add('hidden');        // "Jugar de nuevo": cerrar la pantalla de victoria
+  $('#game-menu').classList.add('hidden');
   ring.visible = true;
   $('#players-panel').classList.toggle('collapsed', isPhone() && presenter.players.length > 3);
-  if (b.rows > 10 || isPhone()) {
-    setFollow(true);
-    const from = resumed && presenter.focus ? presenter.focus.position.clone().setY(0) : b.cellPosition(0).setY(0);
-    flyCamera(from, followOffset());
-  } else {
-    resetView();
-  }
+  // siempre empieza de cerca siguiendo la ficha del turno (🗺️ muestra todo el tablero)
+  setFollow(true);
+  const from = resumed && presenter.focus ? presenter.focus.position.clone().setY(0) : b.cellPosition(0).setY(0);
+  flyCamera(from, followOffset());
 }
 
 /* =========================================================
@@ -4713,6 +5412,19 @@ const playerDraft = Array.from({ length: MAX_PLAYERS }, (_, i) => ({
   piece: validPiece(saved?.players?.[i]?.piece),
 }));
 
+/**
+ * Nombres por defecto: los jugadores CPU se llaman "Bot 1", "Bot 2"…; los humanos "Jugador n".
+ * Sólo se cambian los nombres que no escribió el usuario.
+ */
+function defaultNames() {
+  const isDefault = n => !n.trim() || /^(Jugador|Bot) \d+$/.test(n.trim());
+  let bots = 0;
+  playerDraft.slice(0, playerCount).forEach((p, i) => {
+    if (!isDefault(p.name)) return;            // nombre propio: no se toca ni cuenta
+    p.name = p.cpu ? `Bot ${++bots}` : `Jugador ${i + 1}`;
+  });
+}
+
 /** Que los jugadores activos no repitan color. */
 function normalizeColors() {
   const taken = new Set();
@@ -4730,6 +5442,7 @@ if (saved) {
 
 function renderSetupRows() {
   normalizeColors();
+  defaultNames();
   document.querySelectorAll('#player-count button').forEach(b =>
     b.classList.toggle('active', +b.dataset.n === playerCount));
   document.querySelectorAll('#board-size button').forEach(b =>
@@ -4749,7 +5462,7 @@ function renderSetupRows() {
   $('#player-rows').querySelectorAll('input').forEach(inp =>
     inp.addEventListener('input', e => { playerDraft[+e.target.dataset.i].name = e.target.value; }));
   $('#player-rows').querySelectorAll('.type-sel').forEach(sel =>
-    sel.addEventListener('change', e => { playerDraft[+e.target.dataset.i].cpu = e.target.value === 'cpu'; }));
+    sel.addEventListener('change', e => { playerDraft[+e.target.dataset.i].cpu = e.target.value === 'cpu'; renderSetupRows(); }));
   $('#player-rows').querySelectorAll('.piece-sel').forEach(sel =>
     sel.addEventListener('change', e => { playerDraft[+e.target.dataset.i].piece = e.target.value; renderSetupRows(); }));
   $('#player-rows').querySelectorAll('.swatch-btn').forEach(b =>
@@ -4845,7 +5558,7 @@ let lastLocal = null;
 function startLocal() {
   sfx.unlock();
   const configs = playerDraft.slice(0, playerCount).map((p, i) => ({
-    name: p.name.trim() || `Jugador ${i + 1}`, cpu: p.cpu, color: p.color, piece: p.piece,
+    name: p.name.trim() || (p.cpu ? 'Bot' : `Jugador ${i + 1}`), cpu: p.cpu, color: p.color, piece: p.piece,
   }));
   const options = {
     bounce: $('#opt-bounce').checked,
@@ -4896,14 +5609,17 @@ const online = new OnlineClient({
 /* =========================================================
    Botones del juego
    ========================================================= */
-function requestAct() {
+/** choice: sólo para la ranita robot ({ dir, jumps }); sin choice es "tirar el dado". */
+function requestAct(choice) {
   sfx.unlock();
   if (screen !== 'game') return;
-  if (mode === 'local') local?.requestAct();
-  else online.requestAct();
+  if (!choice && ui.robot.isChoosing()) return;   // con el panel de la ranita robot abierto no se tira
+  if (mode === 'local') local?.requestAct(choice);
+  else online.requestAct(choice);
 }
-ui.onAct = requestAct;
-$('#btn-roll').addEventListener('click', requestAct);
+presenter.onRobotChoose = choice => requestAct(choice);
+ui.onAct = () => requestAct();
+$('#btn-roll').addEventListener('click', () => requestAct());
 
 $('#btn-again').addEventListener('click', () => {
   if (mode === 'local') launchLocal();
@@ -4914,15 +5630,21 @@ $('#btn-tomenu').addEventListener('click', () => {
   else online.leaveRoom();
 });
 
-let exitArmed = 0;
-$('#btn-menu').addEventListener('click', () => {
+/* ---------- Menú durante la partida (☰ o Esc) ---------- */
+const gameMenu = $('#game-menu');
+function openGameMenu() {
+  if (screen !== 'game') return;
+  $('#gm-main').classList.remove('hidden');
+  $('#gm-confirm').classList.add('hidden');
+  $('#gm-sound').textContent = sfx.muted ? '🔇 Sonido: apagado' : '🔊 Sonido: activado';
+  gameMenu.classList.remove('hidden');
+  $('#gm-resume').focus();
+}
+const closeGameMenu = () => gameMenu.classList.add('hidden');
+
+function exitGame() {
+  closeGameMenu();
   if (mode === 'online') {
-    // evitar salir por accidente de una partida en línea
-    if (Date.now() - exitArmed > 2500) {
-      exitArmed = Date.now();
-      ui.toast('¿Salir de la partida?', 'Pulsa ☰ otra vez para salir');
-      return;
-    }
     online.leaveRoom();
   } else {
     stopLocal();
@@ -4931,7 +5653,26 @@ $('#btn-menu').addEventListener('click', () => {
     renderSetupRows();
   }
   resetView();
+}
+
+$('#btn-menu').addEventListener('click', openGameMenu);
+$('#gm-resume').addEventListener('click', closeGameMenu);
+$('#gm-view').addEventListener('click', () => { closeGameMenu(); resetView(); });
+$('#gm-sound').addEventListener('click', () => {
+  $('#btn-sound').click();
+  $('#gm-sound').textContent = sfx.muted ? '🔇 Sonido: apagado' : '🔊 Sonido: activado';
 });
+$('#gm-exit').addEventListener('click', () => {
+  $('#gm-note').textContent = mode === 'online'
+    ? 'La CPU jugará por ti. Si te arrepientes, puedes volver a entrar con el código de la sala.'
+    : 'Esta partida se perderá.';
+  $('#gm-main').classList.add('hidden');
+  $('#gm-confirm').classList.remove('hidden');
+  $('#gm-exit-no').focus();
+});
+$('#gm-exit-no').addEventListener('click', closeGameMenu);
+$('#gm-exit-yes').addEventListener('click', exitGame);
+gameMenu.addEventListener('click', e => { if (e.target === gameMenu) closeGameMenu(); });
 
 $('#rank-toggle').addEventListener('click', () => $('#players-panel').classList.toggle('collapsed'));
 
@@ -5019,7 +5760,12 @@ function setFollow(v) {
   follow = v;
   $('#btn-follow').classList.toggle('on', follow);
 }
-$('#btn-follow').addEventListener('click', () => setFollow(!follow));
+$('#btn-follow').addEventListener('click', () => toggleFollow());
+/** 🎯 / F: al activar el seguimiento, la cámara vuelve a acercarse a la ficha del turno. */
+function toggleFollow() {
+  setFollow(!follow);
+  if (follow && presenter.focus) flyCamera(presenter.focus.position.clone().setY(0), followOffset());
+}
 
 function flyCamera(target, offset) {
   const fromPos = camera.position.clone(), fromTarget = controls.target.clone();
@@ -5046,12 +5792,19 @@ window.addEventListener('keydown', e => {
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
   if (screen === 'setup' && e.code === 'Enter') return startLocal();
   if (screen !== 'game') return;
+  if (e.code === 'Escape') {
+    // Esc: primero cierra el panel de reacciones; si no hay nada abierto, abre/cierra el menú
+    if (!reactPanel.classList.contains('hidden')) toggleReactPanel(false);
+    else if (gameMenu.classList.contains('hidden')) openGameMenu();
+    else closeGameMenu();
+    return;
+  }
+  if (!gameMenu.classList.contains('hidden')) return;   // con el menú abierto no se tira
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); requestAct(); }
-  if (e.code === 'KeyF') setFollow(!follow);
+  if (e.code === 'KeyF') toggleFollow();
   if (e.code === 'KeyV') resetView();
   if (e.code === 'KeyM') $('#btn-sound').click();
   if (e.code === 'KeyR') toggleReactPanel();
-  if (e.code === 'Escape') toggleReactPanel(false);
 });
 
 /* ---------- Tooltip (sólo con mouse) ---------- */
@@ -5072,6 +5825,8 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (board.mysterySet.has(n)) txt += ' · ❓ casilla misteriosa';
   if (board.frogSet.has(n)) txt += ' · 🐸 ranita';
   if (board.spoonSet.has(n)) txt += ' · 🥄 cuchara catapulta';
+  if (board.robotSet.has(n)) txt += ' · 🤖 ranita robot (tú eliges el brinco)';
+  if (board.cannonSet.has(n)) txt += ' · 💣 cañón';
   if (n === board.total - 1) txt += ' · zona final';
   const here = presenter.players.filter(p => p.pos === n).map(p => p.name);
   if (here.length) txt += ` · ${here.join(', ')}`;

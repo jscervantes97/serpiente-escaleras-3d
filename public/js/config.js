@@ -173,6 +173,10 @@ export function generateLayout(total) {
   const frogs = [];
   spread(frogs, 5 * per100, 5, total - 6);
 
+  // ---- ranitas robot 🤖: 2 por cada 5 ranitas (tú eliges a dónde brincar) ----
+  const robots = [];
+  spread(robots, 2 * per100, 5, total - 6);
+
   // ---- casillas de cuchara 🥄 (catapulta) ----
   const spoons = [];
   const nSpoons = 5 * per100;
@@ -185,7 +189,11 @@ export function generateLayout(total) {
   }
   spoons.sort((a, b) => a - b);
 
-  return { total, cols: COLS, rows, ladders, snakes, pipes, mystery, frogs, spoons };
+  // ---- cañones 💣: 2 por cada 5 cucharas ----
+  const cannons = [];
+  spread(cannons, 2 * per100, 5, total - 6);
+
+  return { total, cols: COLS, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons };
 }
 
 // Consecuencias posibles de un duelo
@@ -235,6 +243,15 @@ export const FROG_DIRS = [
   { dr: 0, dc: -1, arrow: '⬅', grid: 3 },
 ];
 export const FROG_MAX_JUMPS = 6;
+
+// Cañón 💣: la ruleta elige uno de estos dos disparos
+export const CANNON_MODES = {
+  launch: { icon: '🎯', title: 'Disparo al rival', desc: 'Te dispara a la casilla de otro jugador… ¡y se arma el duelo!' },
+  ball: { icon: '💣', title: 'Bala de cañón', desc: 'La bala rebota 5 veces por el tablero: a quien le pegue en el último rebote queda invalidado 2 turnos.' },
+};
+export const CANNON_BOUNCES = 5;
+export const CANNON_FREEZE = 2;      // turnos que pierde a quien le pega la bala
+export const CANNON_AIM = 0.55;      // probabilidad de que el último rebote vaya hacia un jugador
 
 export const MYSTERY_ZONES = ['🏁 Salida', '⛰️ Mitad', '🏆 Casi meta'];
 

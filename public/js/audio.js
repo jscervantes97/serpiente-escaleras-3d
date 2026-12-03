@@ -141,3 +141,18 @@ Object.assign(sfx, {
     [523, 784, 659, 988, 784, 1175].forEach((f, i) => tone(f, 0.12, { type: 'triangle', vol: 0.08, when: i * 0.07 }));
   },
 });
+
+Object.assign(sfx, {
+  /** Ranita robot: pitidos de computadora. */
+  robot() {
+    [880, 1320, 990, 1480, 1760].forEach((f, i) => tone(f, 0.07, { type: 'square', vol: 0.05, when: i * 0.08 }));
+  },
+  /** Cañón: ¡PUM! grave y seco. */
+  boom() {
+    tone(110, 0.6, { type: 'sawtooth', vol: 0.22, slideTo: 38 });
+    tone(70, 0.7, { type: 'square', vol: 0.12, slideTo: 30, when: 0.02 });
+    tone(900, 0.12, { type: 'square', vol: 0.05, slideTo: 120 });
+  },
+  /** Rebote de la bala de cañón. */
+  thud() { tone(150, 0.18, { type: 'triangle', vol: 0.18, slideTo: 70 }); },
+});

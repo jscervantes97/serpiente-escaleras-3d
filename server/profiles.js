@@ -73,7 +73,7 @@ export class ProfileStore {
   create(rawName) {
     const name = cleanProfileName(rawName);
     if (name.length < 2) return { error: 'El nombre debe tener al menos 2 letras.' };
-    if (/^cpu\b/i.test(name)) return { error: 'Ese nombre está reservado.' };
+    if (/^(cpu|bot)\b/i.test(name)) return { error: 'Ese nombre está reservado para los bots.' };
     if (this.byName.has(nameKey(name))) return { error: `El nombre "${name}" ya está en uso. Elige otro.` };
     const token = crypto.randomBytes(32).toString('base64url');
     const now = Date.now();

@@ -133,7 +133,7 @@ export function createUI({ onTurnColor }) {
       prompt(side, canAct, isCpu) {
         const s = duelSide(side);
         s.querySelector('.dbtn').classList.toggle('show', canAct);
-        s.querySelector('.dwait').textContent = canAct ? '¡Tu tiro!' : isCpu ? 'CPU tirando…' : 'Esperando su tiro…';
+        s.querySelector('.dwait').textContent = canAct ? '¡Tu tiro!' : isCpu ? 'Bot tirando…' : 'Esperando su tiro…';
       },
       rolling(side) {
         const s = duelSide(side);
@@ -186,11 +186,15 @@ export function createUI({ onTurnColor }) {
 
     /** Ranita: ruleta de dirección (3x3) y de cuántos brincos. */
     frog: {
-      show(p) {
+      show(p, robot = false) {
         const box = $('#frog');
-        box.querySelector('.frog-who').innerHTML = `<span style="color:${p.color.css}">●</span> ${esc(p.name)} va a brincar como ranita`;
+        box.querySelector('.frog-title').textContent = robot ? '🤖 ¡RANITA ROBOT! 🤖' : '🐸 ¡RANITA! 🐸';
+        box.classList.toggle('robot', robot);
+        box.querySelector('.frog-who').innerHTML = robot
+          ? `<span style="color:${p.color.css}">●</span> La ranita robot calcula el mejor brinco para ${esc(p.name)}`
+          : `<span style="color:${p.color.css}">●</span> ${esc(p.name)} va a brincar como ranita`;
         const cells = Array.from({ length: 9 }, (_, g) => {
-          if (g === 4) return '<div class="fc center">🐸</div>';
+          if (g === 4) return `<div class="fc center">${robot ? '🤖' : '🐸'}</div>`;
           const d = FROG_DIRS.find(x => x.grid === g);
           return `<div class="fc" data-g="${g}">${d.arrow}</div>`;
         });
@@ -300,23 +304,85 @@ export function createUI({ onTurnColor }) {
       hide() { $('#draw').classList.add('hidden'); },
     },
 
+    /** Ranita robot: el jugador elige dirección y número de brincos (con vista previa en el tablero). */
+    robot: {
+      /**
+       * opts: { canChoose, isCpu, onPreview(dir, jumps) -> { cell, desc }, onChoose({ dir, jumps }) }
+       */
+      open(p, opts) {
+        const box = $('#robot');
+        this.opts = opts;
+        this.dir = 1;      // ⬆ por defecto
+        this.jumps = 3;
+        box.querySelector('.robot-who').innerHTML = opts.canChoose
+          ? `<span style="color:${p.color.css}">●</span> ${esc(p.name)}, elige a dónde brincar`
+          : `<span style="color:${p.color.css}">●</span> ${esc(p.name)} ${opts.isCpu ? 'está calculando su brinco…' : 'está eligiendo a dónde brincar…'}`;
+        box.querySelector('.robot-grid').innerHTML = Array.from({ length: 9 }, (_, g) => {
+          if (g === 4) return '<div class="fc center">🤖</div>';
+          const i = FROG_DIRS.findIndex(x => x.grid === g);
+          return `<button class="fc" data-d="${i}" ${opts.canChoose ? '' : 'disabled'} aria-label="Dirección ${FROG_DIRS[i].arrow}">${FROG_DIRS[i].arrow}</button>`;
+        }).join('');
+        box.querySelector('.robot-n').innerHTML = Array.from({ length: FROG_MAX_JUMPS }, (_, i) =>
+          `<button data-j="${i + 1}" ${opts.canChoose ? '' : 'disabled'}>${i + 1}</button>`).join('');
+        box.querySelector('.robot-go').classList.toggle('hidden', !opts.canChoose);
+        box.querySelector('.robot-go').disabled = false;
+        box.querySelector('.robot-preview').textContent = '';
+        box.classList.toggle('waiting', !opts.canChoose);
+        box.classList.remove('hidden');
+        if (!box.dataset.bound) {
+          box.dataset.bound = '1';
+          box.addEventListener('click', e => {
+            const o = ui.robot.opts;
+            if (!o?.canChoose) return;
+            const d = e.target.closest('[data-d]'), j = e.target.closest('[data-j]');
+            if (d) { ui.robot.dir = +d.dataset.d; sfx.tick(); ui.robot.refresh(); }
+            if (j) { ui.robot.jumps = +j.dataset.j; sfx.tick(); ui.robot.refresh(); }
+            if (e.target.closest('.robot-go')) ui.robot.choose();
+          });
+        }
+        if (opts.canChoose) this.refresh();
+      },
+      refresh() {
+        const box = $('#robot');
+        box.querySelectorAll('[data-d]').forEach(b => b.classList.toggle('on', +b.dataset.d === this.dir));
+        box.querySelectorAll('[data-j]').forEach(b => b.classList.toggle('active', +b.dataset.j === this.jumps));
+        const r = this.opts.onPreview?.(this.dir, this.jumps);
+        if (r) box.querySelector('.robot-preview').textContent = `${FROG_DIRS[this.dir].arrow} ${this.jumps} → casilla ${r.cell}${r.desc ? ` · ${r.desc}` : ''}`;
+      },
+      choose() {
+        const box = $('#robot');
+        box.querySelector('.robot-go').disabled = true;
+        sfx.stake();
+        this.opts.onChoose?.({ dir: this.dir, jumps: this.jumps });
+      },
+      isChoosing() { return !$('#robot').classList.contains('hidden') && !!this.opts?.canChoose; },
+      hide() { $('#robot').classList.add('hidden'); this.opts = null; },
+    },
+
+    /**
+     * Panel con ruleta de eventos. Lo usan la casilla misteriosa y el cañón
+     * (opts: { title, who, label, icon } para cambiar los textos).
+     */
     mystery: {
-      show(p) {
+      show(p, opts = {}) {
         const box = $('#mystery');
-        box.querySelector('.mys-who').innerHTML = `<span style="color:${p.color.css}">●</span> ${esc(p.name)} cayó en una casilla misteriosa`;
+        box.querySelector('.mys-title').textContent = opts.title || '❓ ¡CASILLA MISTERIOSA! ❓';
+        box.querySelector('.mys-who').innerHTML = `<span style="color:${p.color.css}">●</span> ${esc(p.name)} ${esc(opts.who || 'cayó en una casilla misteriosa')}`;
+        box.classList.toggle('cannon', opts.theme === 'cannon');
         const stake = box.querySelector('.stake');
+        stake.querySelector('.stake-label').textContent = opts.label || 'Evento';
         stake.classList.remove('locked', 'spinning');
-        stake.querySelector('.stake-icon').textContent = '❓';
+        stake.querySelector('.stake-icon').textContent = opts.icon || '❓';
         stake.querySelector('.stake-title').textContent = '…';
         stake.querySelector('.stake-desc').textContent = '';
         box.querySelector('.mys-pick').classList.add('hidden');
         box.querySelector('.mys-result').textContent = '';
         box.classList.remove('hidden');
       },
-      async spin(finalKey) {
+      async spin(finalKey, dict = MYSTERY_EVENTS, steps = 18) {
         const stake = $('#mystery .stake');
         stake.classList.add('spinning');
-        await spinRoulette(Object.keys(MYSTERY_EVENTS), finalKey, k => fillStake(stake, MYSTERY_EVENTS[k]), 18);
+        await spinRoulette(Object.keys(dict), finalKey, k => fillStake(stake, dict[k]), steps);
         stake.classList.remove('spinning');
         stake.classList.add('locked');
         sfx.stake();

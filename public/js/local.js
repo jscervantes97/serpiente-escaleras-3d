@@ -34,18 +34,22 @@ export class LocalMatch {
     }
   }
 
-  doAct(a) {
-    const ev = this.engine.act(a);
+  doAct(a, choice) {
+    const ev = this.engine.act(a, choice);
     if (ev) this.run(ev);
   }
 
-  /** El usuario pulsó "Tirar" (botón, duelo o Espacio). */
-  requestAct() {
+  /**
+   * El usuario pulsó "Tirar" (botón, duelo o Espacio) o eligió el brinco de la ranita robot.
+   * En la fase de ranita robot sólo cuenta la elección (no se tira dado).
+   */
+  requestAct(choice) {
     if (this.acting || this.stopped) return;
     const e = this.engine;
     const a = e.actor;
     if (a == null || e.players[a].cpu) return;
-    this.doAct(a);
+    if (e.phase === 'robot' && !choice) return;
+    this.doAct(a, choice);
   }
 
   stop() {

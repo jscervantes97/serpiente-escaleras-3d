@@ -61,6 +61,10 @@ export class Board {
     this.frogSet = new Set(layout.frogs || []);
     this.frogs = {};        // casilla -> grupo 3D de la ranita
     this.spoonSet = new Set(layout.spoons || []);
+    this.robotSet = new Set(layout.robots || []);
+    this.cannonSet = new Set(layout.cannons || []);
+    this.cannons = {};      // casilla -> { group (gira), barrel (se inclina), muzzle }
+    this.previewCells = []; // casillas iluminadas por la vista previa de la ranita robot
     this.spoons = {};       // casilla -> { group (gira para apuntar), arm (pivote), bowl }
     this.tongues = [];
 
@@ -73,6 +77,8 @@ export class Board {
     (layout.mystery || []).forEach(n => this.buildMystery(n));
     (layout.frogs || []).forEach(n => this.buildFrog(n));
     (layout.spoons || []).forEach(n => this.buildSpoon(n));
+    (layout.robots || []).forEach(n => this.buildFrog(n, true));
+    (layout.cannons || []).forEach(n => this.buildCannon(n));
   }
 
   /* ---------------- Coordenadas ---------------- */
@@ -163,6 +169,40 @@ export class Board {
       g.font = 'bold 20px Fredoka, sans-serif';
       g.textAlign = 'left';
       g.fillText(String(n), 10, 18);
+    } else if (this.robotSet.has(n)) {
+      // casilla de ranita robot: placa de metal con circuitos
+      const grad = g.createLinearGradient(0, 0, 128, 128);
+      grad.addColorStop(0, '#8a96a8');
+      grad.addColorStop(1, '#4a5566');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = 'rgba(120, 255, 200, 0.75)';
+      g.lineWidth = 3;
+      [[10, 30, 50, 30, 50, 12], [118, 40, 90, 40, 90, 14], [14, 96, 40, 96, 40, 118], [114, 92, 92, 92, 92, 116]].forEach(([a, b, c, d, e, f]) => {
+        g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.lineTo(e, f); g.stroke();
+        g.fillStyle = 'rgba(120, 255, 200, 0.9)';
+        g.beginPath(); g.arc(e, f, 4, 0, Math.PI * 2); g.fill();
+      });
+      g.strokeStyle = 'rgba(255,255,255,0.35)';
+      g.lineWidth = 4;
+      g.strokeRect(6, 6, 116, 116);
+      g.fillStyle = '#ffffff';
+      g.font = 'bold 40px Fredoka, sans-serif';
+      g.fillText(String(n), 64, 66);
+      g.font = 'bold 18px Fredoka, sans-serif';
+      g.fillStyle = '#b8ffe6';
+      g.fillText('ROBOT', 64, 100);
+    } else if (this.cannonSet.has(n)) {
+      // casilla de cañón: arena con una diana
+      g.fillStyle = '#e8cf9a';
+      g.fillRect(0, 0, 128, 128);
+      [[54, '#c0392b'], [40, '#f4ead5'], [26, '#c0392b'], [12, '#f4ead5']].forEach(([r, c]) => {
+        g.fillStyle = c;
+        g.beginPath(); g.arc(64, 64, r, 0, Math.PI * 2); g.fill();
+      });
+      g.fillStyle = '#2b2b35';
+      g.font = 'bold 30px Fredoka, sans-serif';
+      g.fillText(String(n), 64, 66);
     } else if (this.spoonSet.has(n)) {
       // casilla de cuchara: mantel a cuadros rojo y blanco
       g.fillStyle = '#fff6ea';
@@ -549,7 +589,17 @@ export class Board {
   }
 
   /* ---------------- Ranita 🐸 ---------------- */
-  buildFrog(n) {
+  buildFrog(n, robot = false) {
+    if (robot && !this.robotMat) {
+      this.robotMat = {
+        skin: new THREE.MeshStandardMaterial({ color: 0x9aa6b8, roughness: 0.25, metalness: 0.85 }),
+        belly: new THREE.MeshStandardMaterial({ color: 0x5c6878, roughness: 0.3, metalness: 0.8 }),
+        eye: new THREE.MeshStandardMaterial({ color: 0xff3b3b, emissive: 0xff2020, emissiveIntensity: 1.2, roughness: 0.2 }),
+        pupil: new THREE.MeshStandardMaterial({ color: 0x220000, roughness: 0.2 }),
+        mouth: new THREE.MeshStandardMaterial({ color: 0x2b313b, roughness: 0.4, metalness: 0.6 }),
+        light: new THREE.MeshStandardMaterial({ color: 0x5dffb0, emissive: 0x2dff90, emissiveIntensity: 1.5 }),
+      };
+    }
     if (!this.frogMat) {
       this.frogMat = {
         skin: new THREE.MeshStandardMaterial({ color: 0x46c44f, roughness: 0.45 }),
@@ -559,7 +609,7 @@ export class Board {
         mouth: new THREE.MeshStandardMaterial({ color: 0x1f5a24, roughness: 0.6 }),
       };
     }
-    const M = this.frogMat;
+    const M = robot ? this.robotMat : this.frogMat;
     const frog = new THREE.Group();
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 14), M.skin);
     body.scale.set(1.1, 0.75, 1);
@@ -585,6 +635,20 @@ export class Board {
     mouth.rotation.set(0, 0, Math.PI);
     mouth.position.set(0, 0.13, 0.145);
     frog.add(mouth);
+    let light = null;
+    if (robot) {
+      // antena con foquito y remaches
+      const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 6), M.belly);
+      antenna.position.set(0, 0.3, -0.02);
+      light = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), M.light);
+      light.position.set(0, 0.39, -0.02);
+      frog.add(antenna, light);
+      [-1, 1].forEach(s => {
+        const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), M.belly);
+        bolt.position.set(s * 0.12, 0.13, 0.1);
+        frog.add(bolt);
+      });
+    }
     frog.traverse(o => { if (o.isMesh) o.castShadow = true; });
 
     // en una esquina de la casilla, mirando al centro, para no tapar las fichas
@@ -593,7 +657,7 @@ export class Board {
     frog.rotation.y = -Math.PI / 4;
     frog.scale.setScalar(0.9);
     this.group.add(frog);
-    this.frogs[n] = { group: frog, hop: 0, phase: n * 1.7 };
+    this.frogs[n] = { group: frog, hop: 0, phase: n * 1.7, robot, light };
   }
 
   /* ---------------- Cuchara-catapulta 🥄 ---------------- */
@@ -686,6 +750,123 @@ export class Board {
     }, ease.outCubic);
   }
 
+  /* ---------------- Cañón 💣 ---------------- */
+  buildCannon(n) {
+    if (!this.cannonMat) {
+      this.cannonMat = {
+        iron: new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.35, metalness: 0.85 }),
+        wood: new THREE.MeshStandardMaterial({ color: 0x7a4a26, roughness: 0.7 }),
+        brass: new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.3, metalness: 0.9 }),
+      };
+    }
+    const M = this.cannonMat;
+    const p = this.tilePosition(n);
+    const group = new THREE.Group();          // gira (yaw) para apuntar
+    group.position.set(p.x - 0.22, TILE_TOP, p.z - 0.22);
+
+    const carriage = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.3), M.wood);
+    carriage.position.y = 0.11;
+    group.add(carriage);
+    [-1, 1].forEach(s => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.035, 16), M.wood);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(s * 0.12, 0.1, 0.02);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.045, 10), M.brass);
+      hub.rotation.z = Math.PI / 2;
+      hub.position.copy(wheel.position);
+      group.add(wheel, hub);
+    });
+
+    // el cañón apunta hacia +z y se inclina hacia arriba
+    const barrel = new THREE.Group();
+    barrel.position.set(0, 0.18, -0.04);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.42, 16), M.iron);
+    tube.rotation.x = Math.PI / 2;
+    tube.position.z = 0.12;
+    const muzzle = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.018, 8, 18), M.brass);
+    muzzle.position.z = 0.33;
+    const back = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), M.iron);
+    back.position.z = -0.09;
+    barrel.add(tube, muzzle, back);
+    barrel.rotation.x = -0.6;
+    group.add(barrel);
+    group.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    group.rotation.y = Math.PI;               // en reposo mira hacia la meta
+    this.group.add(group);
+    this.cannons[n] = { group, barrel, muzzle };
+  }
+
+  /** Punto (en el mundo) de la boca del cañón. */
+  cannonMuzzle(n) {
+    const c = this.cannons[n];
+    c.group.updateMatrixWorld(true);
+    return c.muzzle.getWorldPosition(new THREE.Vector3());
+  }
+
+  /** Gira el cañón hacia `target` (y lo agranda un poco para que se note). */
+  cannonAim(n, target) {
+    const c = this.cannons[n];
+    if (!c) return Promise.resolve();
+    const d = new THREE.Vector3().subVectors(target, c.group.position);
+    const goal = Math.atan2(d.x, d.z);
+    const from = c.group.rotation.y;
+    const delta = ((goal - from) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+    return tween(0.55, e => {
+      c.group.rotation.y = from + delta * e;
+      c.group.scale.setScalar(1 + 0.5 * e);
+    }, ease.inOutCubic);
+  }
+
+  /** ¡Pum! El cañón retrocede y vuelve. */
+  cannonRecoil(n) {
+    const c = this.cannons[n];
+    if (!c) return Promise.resolve();
+    return tween(0.5, (e, t) => {
+      c.barrel.position.z = -0.04 - Math.sin(Math.min(1, t * 3) * Math.PI) * 0.12 * (1 - t);
+    });
+  }
+
+  cannonReset(n) {
+    const c = this.cannons[n];
+    if (!c) return Promise.resolve();
+    const from = c.group.scale.x;
+    return tween(0.5, e => { c.group.scale.setScalar(from + (1 - from) * e); }, ease.outCubic);
+  }
+
+  /* ---------------- Vista previa del brinco de la ranita robot ---------------- */
+  /** Ilumina el camino (suave) y la casilla destino (fuerte). */
+  showPreview(cells) {
+    this.clearPreview();
+    cells.forEach((n, i) => {
+      const mat = this.tileMats[n];
+      if (!mat) return;
+      const last = i === cells.length - 1;
+      mat.emissive.setHex(last ? 0x5dffb0 : 0x8fd3ff);
+      mat.emissiveIntensity = last ? 0.75 : 0.3;
+      this.previewCells.push(n);
+    });
+  }
+
+  clearPreview() {
+    this.previewCells.forEach(n => { const m = this.tileMats[n]; if (m) m.emissiveIntensity = 0; });
+    this.previewCells = [];
+  }
+
+  /** Qué hay en una casilla (texto corto para la vista previa y el tooltip). */
+  describeCell(n) {
+    const L = this.layout;
+    if (n === this.total) return '🏆 ¡la meta!';
+    if (L.ladders[n] != null) return `🪜 sube a ${L.ladders[n]}`;
+    if (L.snakes[n] != null) return `🐍 baja a ${L.snakes[n]}`;
+    if (this.pipeSet.has(n)) return '🟢 tubería';
+    if (this.robotSet.has(n)) return '🤖 ranita robot';
+    if (this.frogSet.has(n)) return '🐸 ranita';
+    if (this.spoonSet.has(n)) return '🥄 cuchara';
+    if (this.cannonSet.has(n)) return '💣 cañón';
+    if (this.mysterySet?.has(n)) return '❓ misteriosa';
+    return '';
+  }
+
   /** La ranita de la casilla n da un brinco (cuando alguien cae ahí). */
   frogHop(n) {
     const f = this.frogs[n];
@@ -718,6 +899,7 @@ export class Board {
       const breathe = 1 + Math.sin(time * 4 + f.phase) * 0.04;
       f.group.scale.set(0.9 * breathe, 0.9 / breathe, 0.9 * breathe);
       f.group.position.y = TILE_TOP + f.hop * 0.45;
+      if (f.light) f.light.material.emissiveIntensity = 0.6 + Math.max(0, Math.sin(time * 6 + f.phase)) * 1.4;
     }
     // las tuberías "respiran" un poquito
     for (const n in this.pipes) {

@@ -206,6 +206,7 @@ export class OnlineClient {
         const board = this.h.buildBoard(msg.layout);
         this.players = msg.players;
         this.actor = msg.resume ? msg.resume.actor : null;
+        this.robotWait = msg.resume?.phase === 'robot';
         this.sentAct = false;
         this.inGame = true;
         this.h.presenter.begin(board, msg.players, msg.options,
@@ -232,6 +233,9 @@ export class OnlineClient {
         if (!this.players) return;
         this.actor = msg.actor;
         this.sentAct = false;
+        // ¿quedó esperando la elección de la ranita robot?
+        const last = [...msg.events].reverse().find(e => e.t === 'await' || e.t === 'turn');
+        if (last) this.robotWait = last.t === 'await' && last.ctx === 'robot';
         const seq = msg.seq;
         if (msg.events.some(e => e.t === 'win')) this.inGame = false;
         this.h.presenter.play(msg.events).then(() => this.send({ t: 'ack', seq }));
@@ -252,13 +256,14 @@ export class OnlineClient {
   }
 
   /** El usuario quiere tirar (botón, duelo o Espacio). */
-  requestAct() {
+  requestAct(choice) {
     if (!this.players || this.sentAct || this.h.presenter.busy) return;
+    if (this.robotWait && !choice) return;   // en la ranita robot sólo cuenta la elección
     if (this.amAway) this.resume();
     const p = this.players[this.actor];
     if (!p || p.id !== this.myId) return;
     this.sentAct = true;
-    this.send({ t: 'act' });
+    this.send(choice ? { t: 'act', choice } : { t: 'act' });
   }
 
   /** Manda una reacción a la sala (el servidor la reenvía a todos, incluido uno mismo). */
@@ -440,7 +445,7 @@ export class OnlineClient {
       rows.push(`
       <div class="member cpu">
         ${pieceBadge(r.cpuColors?.[i] ?? 0, 'pawn')}
-        <span class="n">CPU ${i + 1}</span><span class="tag">🤖</span>
+        <span class="n">Bot ${i + 1}</span><span class="tag">🤖</span>
       </div>`);
     }
     $('#room-members').innerHTML = rows.join('');

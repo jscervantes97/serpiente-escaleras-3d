@@ -320,6 +320,7 @@ class Room {
       phase: e.phase,
       actor: e.actor,
       duel: e.duel ? { a: e.duel.a, b: e.duel.b, mode: e.duel.mode, ra: e.duel.ra, rb: e.duel.rb } : null,
+      robot: e.robotPending ? { ...e.robotPending } : null,
     };
   }
 
@@ -337,7 +338,7 @@ class Room {
         if (isHost && this.status === 'waiting') this.start();
         break;
       case 'act':
-        if (this.status === 'playing') this.act(client);
+        if (this.status === 'playing') this.act(client, msg.choice);
         break;
       case 'resume':
         if (this.status === 'playing') this.wakeUp(client);
@@ -429,7 +430,7 @@ class Room {
     }
     this.seats = [
       ...this.members.map(m => ({ pid: m.pid, pub: m.pub, profileId: m.profile?.id ?? null, name: m.name, human: true, away: false, left: false })),
-      ...Array.from({ length: st.cpus }, (_, i) => ({ pid: null, pub: null, name: `CPU ${i + 1}`, human: false, away: false, left: false })),
+      ...Array.from({ length: st.cpus }, (_, i) => ({ pid: null, pub: null, name: `Bot ${i + 1}`, human: false, away: false, left: false })),
     ];
     const cpuColors = this.cpuColors();
     this.players = this.seats.map((s, i) => {
@@ -521,11 +522,13 @@ class Room {
     if (this.engine.actor === i && !this.pendingAcks.size) this.afterAnimations();
   }
 
-  act(client) {
+  /** choice: elección de la ranita robot { dir, jumps } (el motor la valida). */
+  act(client, choice) {
     const i = this.seatOf(client);
     if (i < 0) return;
     if (this.seats[i].away) this.wakeUp(client);
-    if (this.engine.actor === i) this.doAct(i);
+    const c = choice && typeof choice === 'object' ? { dir: +choice.dir, jumps: +choice.jumps } : undefined;
+    if (this.engine.actor === i) this.doAct(i, c);
   }
 
   /** Reacción (emoji o mensaje) de un jugador: se reenvía a toda la sala. */
@@ -540,9 +543,9 @@ class Room {
     this.broadcast({ t: 'react', p, text });
   }
 
-  doAct(a) {
+  doAct(a, choice) {
     if (!this.engine || this.engine.actor !== a) return;
-    const events = this.engine.act(a);
+    const events = this.engine.act(a, choice);
     if (events) this.emit(events);
   }
 

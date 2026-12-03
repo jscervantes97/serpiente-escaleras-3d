@@ -34,7 +34,7 @@ const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerH
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-controls.minDistance = 4;
+controls.minDistance = 3;
 controls.maxDistance = 32;
 controls.maxPolarAngle = Math.PI * 0.46;
 
@@ -88,7 +88,9 @@ function homeCameraPosition() {
 }
 
 /** Vista cercana para seguir a la ficha del turno. */
-const followOffset = () => VIEW_DIR.clone().multiplyScalar(isPhone() ? 8.2 : 8.8);
+// ZOOM: 1.5 = tablero y fichas se ven 50% más grandes que antes (8.2 / 8.8 de distancia)
+const ZOOM = 1.5;
+const followOffset = () => VIEW_DIR.clone().multiplyScalar((isPhone() ? 8.2 : 8.8) / ZOOM);
 
 function fitShadows() {
   const h = Math.max(board.cols, board.rows) / 2 + 4;
@@ -132,6 +134,7 @@ function showScreen(name) {
   SCREENS.forEach(s => $('#' + s).classList.toggle('hidden', s !== name));
   $('#hud').classList.toggle('hidden', name !== 'game');
   if (name !== 'game') {
+    $('#game-menu').classList.add('hidden');
     toggleReactPanel(false);
     $('#win').classList.add('hidden');
     ui.duel.hide();
@@ -151,15 +154,14 @@ $('#btn-online').addEventListener('click', () => { sfx.unlock(); showScreen(onli
 
 function enterGame(b, resumed = false) {
   showScreen('game');
+  $('#win').classList.add('hidden');        // "Jugar de nuevo": cerrar la pantalla de victoria
+  $('#game-menu').classList.add('hidden');
   ring.visible = true;
   $('#players-panel').classList.toggle('collapsed', isPhone() && presenter.players.length > 3);
-  if (b.rows > 10 || isPhone()) {
-    setFollow(true);
-    const from = resumed && presenter.focus ? presenter.focus.position.clone().setY(0) : b.cellPosition(0).setY(0);
-    flyCamera(from, followOffset());
-  } else {
-    resetView();
-  }
+  // siempre empieza de cerca siguiendo la ficha del turno (🗺️ muestra todo el tablero)
+  setFollow(true);
+  const from = resumed && presenter.focus ? presenter.focus.position.clone().setY(0) : b.cellPosition(0).setY(0);
+  flyCamera(from, followOffset());
 }
 
 /* =========================================================
@@ -179,6 +181,19 @@ const playerDraft = Array.from({ length: MAX_PLAYERS }, (_, i) => ({
   piece: validPiece(saved?.players?.[i]?.piece),
 }));
 
+/**
+ * Nombres por defecto: los jugadores CPU se llaman "Bot 1", "Bot 2"…; los humanos "Jugador n".
+ * Sólo se cambian los nombres que no escribió el usuario.
+ */
+function defaultNames() {
+  const isDefault = n => !n.trim() || /^(Jugador|Bot) \d+$/.test(n.trim());
+  let bots = 0;
+  playerDraft.slice(0, playerCount).forEach((p, i) => {
+    if (!isDefault(p.name)) return;            // nombre propio: no se toca ni cuenta
+    p.name = p.cpu ? `Bot ${++bots}` : `Jugador ${i + 1}`;
+  });
+}
+
 /** Que los jugadores activos no repitan color. */
 function normalizeColors() {
   const taken = new Set();
@@ -196,6 +211,7 @@ if (saved) {
 
 function renderSetupRows() {
   normalizeColors();
+  defaultNames();
   document.querySelectorAll('#player-count button').forEach(b =>
     b.classList.toggle('active', +b.dataset.n === playerCount));
   document.querySelectorAll('#board-size button').forEach(b =>
@@ -215,7 +231,7 @@ function renderSetupRows() {
   $('#player-rows').querySelectorAll('input').forEach(inp =>
     inp.addEventListener('input', e => { playerDraft[+e.target.dataset.i].name = e.target.value; }));
   $('#player-rows').querySelectorAll('.type-sel').forEach(sel =>
-    sel.addEventListener('change', e => { playerDraft[+e.target.dataset.i].cpu = e.target.value === 'cpu'; }));
+    sel.addEventListener('change', e => { playerDraft[+e.target.dataset.i].cpu = e.target.value === 'cpu'; renderSetupRows(); }));
   $('#player-rows').querySelectorAll('.piece-sel').forEach(sel =>
     sel.addEventListener('change', e => { playerDraft[+e.target.dataset.i].piece = e.target.value; renderSetupRows(); }));
   $('#player-rows').querySelectorAll('.swatch-btn').forEach(b =>
@@ -311,7 +327,7 @@ let lastLocal = null;
 function startLocal() {
   sfx.unlock();
   const configs = playerDraft.slice(0, playerCount).map((p, i) => ({
-    name: p.name.trim() || `Jugador ${i + 1}`, cpu: p.cpu, color: p.color, piece: p.piece,
+    name: p.name.trim() || (p.cpu ? 'Bot' : `Jugador ${i + 1}`), cpu: p.cpu, color: p.color, piece: p.piece,
   }));
   const options = {
     bounce: $('#opt-bounce').checked,
@@ -362,14 +378,17 @@ const online = new OnlineClient({
 /* =========================================================
    Botones del juego
    ========================================================= */
-function requestAct() {
+/** choice: sólo para la ranita robot ({ dir, jumps }); sin choice es "tirar el dado". */
+function requestAct(choice) {
   sfx.unlock();
   if (screen !== 'game') return;
-  if (mode === 'local') local?.requestAct();
-  else online.requestAct();
+  if (!choice && ui.robot.isChoosing()) return;   // con el panel de la ranita robot abierto no se tira
+  if (mode === 'local') local?.requestAct(choice);
+  else online.requestAct(choice);
 }
-ui.onAct = requestAct;
-$('#btn-roll').addEventListener('click', requestAct);
+presenter.onRobotChoose = choice => requestAct(choice);
+ui.onAct = () => requestAct();
+$('#btn-roll').addEventListener('click', () => requestAct());
 
 $('#btn-again').addEventListener('click', () => {
   if (mode === 'local') launchLocal();
@@ -380,15 +399,21 @@ $('#btn-tomenu').addEventListener('click', () => {
   else online.leaveRoom();
 });
 
-let exitArmed = 0;
-$('#btn-menu').addEventListener('click', () => {
+/* ---------- Menú durante la partida (☰ o Esc) ---------- */
+const gameMenu = $('#game-menu');
+function openGameMenu() {
+  if (screen !== 'game') return;
+  $('#gm-main').classList.remove('hidden');
+  $('#gm-confirm').classList.add('hidden');
+  $('#gm-sound').textContent = sfx.muted ? '🔇 Sonido: apagado' : '🔊 Sonido: activado';
+  gameMenu.classList.remove('hidden');
+  $('#gm-resume').focus();
+}
+const closeGameMenu = () => gameMenu.classList.add('hidden');
+
+function exitGame() {
+  closeGameMenu();
   if (mode === 'online') {
-    // evitar salir por accidente de una partida en línea
-    if (Date.now() - exitArmed > 2500) {
-      exitArmed = Date.now();
-      ui.toast('¿Salir de la partida?', 'Pulsa ☰ otra vez para salir');
-      return;
-    }
     online.leaveRoom();
   } else {
     stopLocal();
@@ -397,7 +422,26 @@ $('#btn-menu').addEventListener('click', () => {
     renderSetupRows();
   }
   resetView();
+}
+
+$('#btn-menu').addEventListener('click', openGameMenu);
+$('#gm-resume').addEventListener('click', closeGameMenu);
+$('#gm-view').addEventListener('click', () => { closeGameMenu(); resetView(); });
+$('#gm-sound').addEventListener('click', () => {
+  $('#btn-sound').click();
+  $('#gm-sound').textContent = sfx.muted ? '🔇 Sonido: apagado' : '🔊 Sonido: activado';
 });
+$('#gm-exit').addEventListener('click', () => {
+  $('#gm-note').textContent = mode === 'online'
+    ? 'La CPU jugará por ti. Si te arrepientes, puedes volver a entrar con el código de la sala.'
+    : 'Esta partida se perderá.';
+  $('#gm-main').classList.add('hidden');
+  $('#gm-confirm').classList.remove('hidden');
+  $('#gm-exit-no').focus();
+});
+$('#gm-exit-no').addEventListener('click', closeGameMenu);
+$('#gm-exit-yes').addEventListener('click', exitGame);
+gameMenu.addEventListener('click', e => { if (e.target === gameMenu) closeGameMenu(); });
 
 $('#rank-toggle').addEventListener('click', () => $('#players-panel').classList.toggle('collapsed'));
 
@@ -485,7 +529,12 @@ function setFollow(v) {
   follow = v;
   $('#btn-follow').classList.toggle('on', follow);
 }
-$('#btn-follow').addEventListener('click', () => setFollow(!follow));
+$('#btn-follow').addEventListener('click', () => toggleFollow());
+/** 🎯 / F: al activar el seguimiento, la cámara vuelve a acercarse a la ficha del turno. */
+function toggleFollow() {
+  setFollow(!follow);
+  if (follow && presenter.focus) flyCamera(presenter.focus.position.clone().setY(0), followOffset());
+}
 
 function flyCamera(target, offset) {
   const fromPos = camera.position.clone(), fromTarget = controls.target.clone();
@@ -512,12 +561,19 @@ window.addEventListener('keydown', e => {
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
   if (screen === 'setup' && e.code === 'Enter') return startLocal();
   if (screen !== 'game') return;
+  if (e.code === 'Escape') {
+    // Esc: primero cierra el panel de reacciones; si no hay nada abierto, abre/cierra el menú
+    if (!reactPanel.classList.contains('hidden')) toggleReactPanel(false);
+    else if (gameMenu.classList.contains('hidden')) openGameMenu();
+    else closeGameMenu();
+    return;
+  }
+  if (!gameMenu.classList.contains('hidden')) return;   // con el menú abierto no se tira
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); requestAct(); }
-  if (e.code === 'KeyF') setFollow(!follow);
+  if (e.code === 'KeyF') toggleFollow();
   if (e.code === 'KeyV') resetView();
   if (e.code === 'KeyM') $('#btn-sound').click();
   if (e.code === 'KeyR') toggleReactPanel();
-  if (e.code === 'Escape') toggleReactPanel(false);
 });
 
 /* ---------- Tooltip (sólo con mouse) ---------- */
@@ -538,6 +594,8 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (board.mysterySet.has(n)) txt += ' · ❓ casilla misteriosa';
   if (board.frogSet.has(n)) txt += ' · 🐸 ranita';
   if (board.spoonSet.has(n)) txt += ' · 🥄 cuchara catapulta';
+  if (board.robotSet.has(n)) txt += ' · 🤖 ranita robot (tú eliges el brinco)';
+  if (board.cannonSet.has(n)) txt += ' · 💣 cañón';
   if (n === board.total - 1) txt += ' · zona final';
   const here = presenter.players.filter(p => p.pos === n).map(p => p.name);
   if (here.length) txt += ` · ${here.join(', ')}`;

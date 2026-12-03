@@ -609,3 +609,68 @@ html { font-size: 18px; }
 }
 .dice-view canvas { display: block; width: 100% !important; height: 100% !important; }
 @media (max-width: 760px) { .dice-view { top: 46%; } }
+
+/* ---------- Menú durante la partida ---------- */
+#game-menu { z-index: 25; }
+.menu-card { width: min(380px, 100%); }
+.menu-card h2 { margin-bottom: 4px; }
+.menu-card .btn.big { margin-top: 10px; }
+.gm-icon { font-size: 2.6rem; }
+#gm-confirm .row { margin-top: 16px; }
+.btn.danger { background: linear-gradient(135deg, #e63946, #ff6b6b); color: #fff; box-shadow: 0 6px 18px rgba(230, 57, 70, .35); }
+
+/* ---------- Ranita robot 🤖 (elegir el brinco) ---------- */
+#robot {
+  position: fixed; top: calc(74px + var(--safe-t)); left: 50%; transform: translateX(-50%);
+  width: min(380px, calc(100% - 24px)); z-index: 12;
+  background: linear-gradient(160deg, rgba(52, 62, 80, .96), rgba(18, 24, 36, .96));
+  color: #fff; border-radius: 20px; padding: 14px 16px 16px; text-align: center;
+  box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 0 2px rgba(93, 255, 176, .55);
+  animation: pop .3s ease-out;
+}
+.robot-title { color: #b8ffe6; text-shadow: 0 0 14px rgba(60, 255, 170, .7); }
+.robot-who { margin-top: 4px; font-size: .9rem; opacity: .92; }
+.robot-body { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 10px; }
+.robot-grid { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px); gap: 6px; }
+.robot-grid .fc {
+  display: flex; align-items: center; justify-content: center; border-radius: 12px; border: 0;
+  background: rgba(255,255,255,.12); color: #fff; font: inherit; font-size: 1.6rem; cursor: pointer;
+  transition: background .1s, transform .1s;
+}
+.robot-grid .fc.center { background: rgba(93, 255, 176, .25); font-size: 1.8rem; cursor: default; }
+.robot-grid button.fc:hover:not(:disabled) { background: rgba(255,255,255,.22); }
+.robot-grid .fc.on { background: var(--accent2); box-shadow: 0 0 0 2px #fff; transform: scale(1.06); }
+.robot-grid .fc:disabled { cursor: default; opacity: .55; }
+.robot-jumps { min-width: 96px; }
+.robot-n { display: grid; grid-template-columns: repeat(2, 44px); gap: 6px; margin-top: 4px; justify-content: center; }
+.robot-n button {
+  height: 44px; border-radius: 10px; border: 0; background: rgba(255,255,255,.12); color: #fff;
+  font: inherit; font-size: 1.25rem; font-weight: 700; cursor: pointer;
+}
+.robot-n button.active { background: var(--accent2); color: #1f2340; }
+.robot-n button:disabled { cursor: default; opacity: .55; }
+.robot-preview { margin-top: 10px; font-weight: 700; color: #b8ffe6; min-height: 1.3em; }
+.robot-go { width: 100%; margin-top: 10px; font-size: 1.15rem; }
+#robot.waiting .robot-body { opacity: .7; }
+
+/* panel de ruleta con tema de cañón */
+#mystery.cannon {
+  background: linear-gradient(160deg, rgba(90, 40, 16, .95), rgba(30, 18, 12, .95));
+  box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 0 2px rgba(255, 159, 90, .65);
+}
+#mystery.cannon .mys-title { color: #ffd2a8; text-shadow: 0 0 14px rgba(255, 120, 40, .8); }
+#frog.robot {
+  background: linear-gradient(160deg, rgba(52, 62, 80, .96), rgba(18, 24, 36, .96));
+  box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 0 2px rgba(93, 255, 176, .55);
+}
+#frog.robot .frog-title { color: #b8ffe6; text-shadow: 0 0 14px rgba(60, 255, 170, .7); }
+
+@media (max-width: 760px) {
+  #robot { top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
+  .robot-grid { grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); }
+  .robot-n { grid-template-columns: repeat(2, 40px); }
+  .robot-n button { height: 40px; }
+}
+@media (max-height: 500px) {
+  #robot { top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
+}
