@@ -44,7 +44,7 @@ export function createUI({ onTurnColor }) {
           <div class="info">
             <div class="top">
               <span class="name">${esc(p.name)}</span>
-              ${p.frozen ? '<span title="Congelado">❄️</span>' : ''}
+              ${p.frozen ? (p.frozenKind === 'stun' ? '<span title="Aturdido">💫</span>' : '<span title="Congelado">❄️</span>') : ''}
               ${p.away ? '<span class="away" title="La CPU juega por este jugador">🤖</span>' : ''}
               ${p.cpu ? '<span class="cpu">CPU</span>' : ''}
               <span class="pos">${p.pos === 0 ? 'Salida' : `${p.pos}/${total}`}</span>

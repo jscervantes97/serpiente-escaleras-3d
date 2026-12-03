@@ -244,4 +244,42 @@ export class Pawn {
     }
     if (this.ice) this.ice.visible = on;
   }
+
+  /** Aturdido 💫: estrellitas girando sobre la cabeza mientras no se puede mover. */
+  setStunned(on) {
+    if (on && !this.stars) {
+      this.stars = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: 0xffd93b, emissive: 0xffb300, emissiveIntensity: 0.8, roughness: 0.3 });
+      const geo = new THREE.OctahedronGeometry(0.06, 0);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        const st = new THREE.Mesh(geo, mat);
+        st.position.set(Math.cos(a) * 0.24, Math.sin(i * 1.7) * 0.03, Math.sin(a) * 0.24);
+        this.stars.add(st);
+      }
+      this.stars.position.y = this.height + 0.12;
+      // gira solo en cada cuadro (el grupo no tiene su propio "update")
+      const spin = this.stars.children[0];
+      spin.onBeforeRender = () => {
+        const t = performance.now() / 1000;
+        this.stars.rotation.y = t * 3;
+        this.stars.children.forEach((c, i) => { c.rotation.x = t * 4 + i; c.rotation.z = t * 3 + i; });
+      };
+      this.group.add(this.stars);
+    }
+    if (this.stars) this.stars.visible = on;
+  }
+
+  /** Le pega una bala o una explosión: se sacude y se tambalea. */
+  async knock() {
+    const from = this.group.position.clone();
+    await tween(0.7, (e, t) => {
+      const k = 1 - t;
+      this.group.rotation.z = Math.sin(t * Math.PI * 8) * 0.45 * k;
+      this.group.rotation.x = Math.sin(t * Math.PI * 6 + 1) * 0.3 * k;
+      this.group.position.y = from.y + Math.abs(Math.sin(t * Math.PI * 2)) * 0.35 * k;
+    });
+    this.group.rotation.set(0, 0, 0);
+    this.group.position.copy(from);
+  }
 }

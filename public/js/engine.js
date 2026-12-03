@@ -3,7 +3,7 @@
 // cliente anima con el Presenter.
 import {
   DUEL_MODES, MYSTERY_EVENTS, FROG_DIRS, FROG_MAX_JUMPS,
-  CANNON_BOUNCES, CANNON_FREEZE, CANNON_AIM,
+  CANNON_BOUNCES, CANNON_FREEZE, CANNON_AIM, BOMB_CHANCE, BOMB_MAX_JUMPS, BOMB_STUN,
 } from './config.js';
 
 const MAX_CHAIN = 6;   // máximo de casillas especiales encadenadas en una misma jugada
@@ -47,7 +47,9 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'duelResult', winner, loser, winSide, mode, wSum, lSum }
   { t:'toStart', p, from }                     el perdedor vuela a la salida
   { t:'freeze', p }
-  { t:'frozenSkip', p, unfreeze }
+  { t:'frozenSkip', p, unfreeze, kind:'ice'|'stun' }   pierde el turno (congelado en duelo o aturdido)
+  { t:'cannon', p, at, mode:'shoot', target, hit:[target], turns }   bala directa a un jugador al azar
+  { t:'bomb', p, at, dir, jumps, path, bounces, turns }   bomba escondida: lo lanza y queda aturdido
   { t:'extra', p, multi }
   { t:'win', p, stats }
   { t:'mystery', p, cell, key, moves:[{p, from, to}], target?, pair?, zone?, cell?, roll? }
@@ -80,7 +82,7 @@ export class Engine {
     this.rng = rng;
     this.players = players.map((p, i) => ({
       id: p.id ?? null, name: p.name, color: p.color, cpu: !!p.cpu,
-      index: i, pos: 0, frozen: 0,
+      index: i, pos: 0, frozen: 0, frozenKind: null,
       stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, spoons: 0, robots: 0, cannons: 0, duelsWon: 0, duelsLost: 0 },
     }));
     this.order = this.players.map((_, i) => i);   // orden de turnos (lo decide el sorteo)
@@ -211,7 +213,8 @@ export class Engine {
       if (this.checkWin(ev)) return ev;
       this.move(l, -lSum, ev);
     } else {
-      l.frozen = 1;
+      l.frozen = Math.max(l.frozen, 1);
+      l.frozenKind = l.frozenKind === 'stun' ? 'stun' : 'ice';
       ev.push({ t: 'freeze', p: li });
       this.move(w, wSum - lSum, ev);
     }
@@ -291,6 +294,8 @@ export class Engine {
       this.cannon(p, ev);
     } else if (chain && this.mysterySet.has(p.pos)) {
       this.mystery(p, ev);
+    } else if (chain && p.pos < this.total - 1 && this.rng() < BOMB_CHANCE) {
+      this.bomb(p, ev);   // casilla sin efecto… ¡pero había una bomba escondida!
     }
   }
 
@@ -400,13 +405,40 @@ export class Engine {
     return best;
   }
 
+  /** Deja aturdido a q por `turns` turnos (no se puede mover). */
+  stun(q, turns) {
+    q.frozen = Math.max(q.frozen, turns);
+    q.frozenKind = 'stun';
+  }
+
+  /* ---------- Bomba escondida 💣 ---------- */
+  bomb(p, ev) {
+    const dir = this.rint(0, FROG_DIRS.length - 1);
+    const jumps = this.rint(1, BOMB_MAX_JUMPS);
+    const turns = this.rint(BOMB_STUN[0], BOMB_STUN[1]);
+    const { path, bounces } = frogPath(this.layout, p.pos, dir, jumps);
+    this.stun(p, turns);
+    p.stats.bombs = (p.stats.bombs || 0) + 1;
+    this.mysteryHit = true;   // después de la explosión no hay duelo
+    ev.push({ t: 'bomb', p: p.index, at: p.pos, dir, jumps, path, bounces, turns });
+    p.pos = path[path.length - 1];
+    this.land(p, ev, true);
+  }
+
   /* ---------- Cañón 💣 ---------- */
   cannon(p, ev) {
     const at = p.pos;
     const others = this.players.filter(o => o !== p && o.pos > 0 && o.pos < this.total);
-    let mode = this.rint(0, 1) === 0 ? 'launch' : 'ball';
-    if (mode === 'launch' && !others.length) mode = 'ball';   // no hay a quién dispararle
+    const modes = others.length ? ['launch', 'ball', 'shoot'] : ['ball'];   // sin rivales, sólo la bala que rebota
+    const mode = modes[this.rint(0, modes.length - 1)];
     p.stats.cannons++;
+
+    if (mode === 'shoot') {
+      const t = others[this.rint(0, others.length - 1)];
+      this.stun(t, CANNON_FREEZE);
+      ev.push({ t: 'cannon', p: p.index, at, mode, target: t.index, to: t.pos, hit: [t.index], turns: CANNON_FREEZE });
+      return;
+    }
 
     if (mode === 'launch') {
       const t = others[this.rint(0, others.length - 1)];
@@ -424,7 +456,7 @@ export class Engine {
       : this.rint(1, this.total - 1);
     bounces.push(last);
     const hit = this.players.filter(o => o !== p && o.pos === last).map(o => o.index);
-    hit.forEach(i => { this.players[i].frozen = Math.max(this.players[i].frozen, CANNON_FREEZE); });
+    hit.forEach(i => this.stun(this.players[i], CANNON_FREEZE));
     ev.push({ t: 'cannon', p: p.index, at, mode, bounces, hit, turns: CANNON_FREEZE });
   }
 
@@ -513,12 +545,13 @@ export class Engine {
     if (extra) ev.push({ t: 'extra', p: this.current, multi: values.length > 1 });
     else this.current = this.nextOf(this.current);
 
-    // saltar a los congelados
+    // saltar a los congelados / aturdidos
     let guard = 0;
-    while (this.players[this.current].frozen > 0 && guard++ < n * 2) {
+    while (this.players[this.current].frozen > 0 && guard++ < n * 6) {
       const q = this.players[this.current];
       q.frozen--;
-      ev.push({ t: 'frozenSkip', p: this.current, unfreeze: q.frozen === 0 });
+      ev.push({ t: 'frozenSkip', p: this.current, unfreeze: q.frozen === 0, kind: q.frozenKind || 'ice', left: q.frozen });
+      if (q.frozen === 0) q.frozenKind = null;
       this.current = this.nextOf(this.current);
     }
     ev.push({ t: 'turn', p: this.current });

@@ -247,11 +247,17 @@ export const FROG_MAX_JUMPS = 6;
 // Cañón 💣: la ruleta elige uno de estos dos disparos
 export const CANNON_MODES = {
   launch: { icon: '🎯', title: 'Disparo al rival', desc: 'Te dispara a la casilla de otro jugador… ¡y se arma el duelo!' },
-  ball: { icon: '💣', title: 'Bala de cañón', desc: 'La bala rebota 5 veces por el tablero: a quien le pegue en el último rebote queda invalidado 2 turnos.' },
+  ball: { icon: '💣', title: 'Bala rebotadora', desc: 'La bala rebota 5 veces por el tablero: a quien le pegue en el último rebote queda aturdido 2 turnos.' },
+  shoot: { icon: '💥', title: 'Bala directa', desc: 'El cañón le dispara a un jugador al azar: queda aturdido 2 turnos.' },
 };
 export const CANNON_BOUNCES = 5;
-export const CANNON_FREEZE = 2;      // turnos que pierde a quien le pega la bala
+export const CANNON_FREEZE = 2;      // turnos que queda aturdido a quien le pega una bala
 export const CANNON_AIM = 0.55;      // probabilidad de que el último rebote vaya hacia un jugador
+
+// Bomba escondida 💣: en casillas sin efecto, a veces hay una bomba
+export const BOMB_CHANCE = 0.1;      // 10% al caer en una casilla normal
+export const BOMB_MAX_JUMPS = 3;     // te lanza de 1 a 3 casillas a la redonda
+export const BOMB_STUN = [2, 4];     // y quedas aturdido de 2 a 4 turnos
 
 export const MYSTERY_ZONES = ['🏁 Salida', '⛰️ Mitad', '🏆 Casi meta'];
 

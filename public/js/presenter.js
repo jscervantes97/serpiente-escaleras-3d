@@ -16,7 +16,18 @@ function tweenArc(duration, obj, from, to, h) {
   });
 }
 
-const CHAINED = ['ladder', 'snake', 'pipe', 'frog', 'spoon', 'mystery', 'cannon', 'robotStart'];
+const CHAINED = ['ladder', 'snake', 'pipe', 'frog', 'spoon', 'mystery', 'cannon', 'robotStart', 'bomb'];
+
+/** Bala de cañón (esfera de hierro). */
+function makeBall() {
+  const ball = new THREE.Mesh(
+    new THREE.SphereGeometry(0.17, 20, 14),
+    BALL_MAT || (BALL_MAT = new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: 0.3, metalness: 0.8 }))
+  );
+  ball.castShadow = true;
+  return ball;
+}
+let BALL_MAT = null;
 
 const sumOf = a => a.reduce((x, y) => x + y, 0);
 const diceText = v => (v.length > 1 ? `${v.join(' + ')} = ${sumOf(v)}` : String(v[0]));
@@ -80,9 +91,11 @@ export class Presenter {
     this.players.forEach((p, i) => {
       p.pos = snap.positions[i];
       p.frozen = snap.frozen[i];
+      p.frozenKind = snap.frozenKind?.[i] || (p.frozen ? 'ice' : null);
       p.away = snap.away[i];
       if (snap.left[i]) p.cpu = true;
-      p.pawn.setFrozen(p.frozen > 0);
+      p.pawn.setFrozen(p.frozen > 0 && p.frozenKind !== 'stun');
+      p.pawn.setStunned(p.frozen > 0 && p.frozenKind === 'stun');
     });
     new Set(snap.positions).forEach(c => this.layoutCell(c, true));
     this.current = snap.current;
@@ -327,18 +340,38 @@ export class Presenter {
         break;
       case 'freeze':
         p.frozen = e.turns || 1;
+        p.frozenKind = 'ice';
         p.pawn.setFrozen(true);
         sfx.freeze();
         await wait(0.6);
         break;
-      case 'frozenSkip':
+      case 'frozenSkip': {
         this.focus = p.pawn.group;
         this.ui.setTurn(p, false);
-        this.ui.log(`❄️ ${this.name(e.p)} está congelado y pierde su turno`);
-        this.ui.toast('❄️ ¡Congelado!', `${this.name(e.p)} pierde este turno`);
-        sfx.freeze();
+        const left = e.left > 0 ? ` (le ${e.left === 1 ? 'queda 1 turno' : `quedan ${e.left} turnos`})` : '';
+        if (e.kind === 'stun') {
+          this.ui.log(`💫 ${this.name(e.p)} sigue aturdido y no se puede mover${left}`);
+          this.ui.toast('💫 ¡Aturdido!', `${this.name(e.p)} no se puede mover${left}`);
+          sfx.thud();
+          p.pawn.knock();
+        } else {
+          this.ui.log(`❄️ ${this.name(e.p)} está congelado y pierde su turno`);
+          this.ui.toast('❄️ ¡Congelado!', `${this.name(e.p)} pierde este turno`);
+          sfx.freeze();
+        }
         await wait(1.6);
-        if (e.unfreeze) { p.frozen = 0; p.pawn.setFrozen(false); }
+        p.frozen = e.left ?? 0;
+        if (e.unfreeze) {
+          p.frozen = 0;
+          p.frozenKind = null;
+          p.pawn.setFrozen(false);
+          p.pawn.setStunned(false);
+        }
+        this.refresh();
+        break;
+      }
+      case 'bomb':
+        await this.bomb(p, e, next);
         break;
       case 'extra':
         this.ui.log(`✨ ${this.name(e.p)} tira otra vez`);
@@ -542,17 +575,40 @@ export class Presenter {
       return;
     }
 
+    // ---- bala directa a un jugador ----
+    if (e.mode === 'shoot') {
+      const victim = this.players[e.target];
+      this.ui.mystery.result(`💥 ¡Apunta a ${victim.name}!`);
+      await wait(1.2);
+      this.ui.mystery.hide();
+      const target = victim.pawn.position.clone().add(new THREE.Vector3(0, victim.pawn.worldHeight * 0.5, 0));
+      await B.cannonAim(e.at, target);
+      const shot = makeBall();
+      shot.position.copy(B.cannonMuzzle(e.at));
+      this.scene.add(shot);
+      sfx.boom();
+      B.cannonRecoil(e.at);
+      this.focus = shot;
+      const dist = shot.position.distanceTo(target);
+      await tweenArc(0.5 + dist * 0.05, shot, shot.position.clone(), target, 0.6 + dist * 0.08);
+      this.scene.remove(shot);
+      shot.geometry.dispose();
+      B.cannonReset(e.at);
+      await this.stunHit(e.hit, e.turns, target, '💥 ¡Bala directa!');
+      this.ui.log(`💥 El cañón de ${name} le disparó a ${this.name(e.target)}`);
+      this.refresh();
+      this.focus = p.pawn.group;
+      await wait(0.4);
+      return;
+    }
+
     // ---- bala de cañón que rebota ----
     this.ui.mystery.result('💣 ¡Fuego!');
     await wait(1);
     this.ui.mystery.hide();
     const first = B.cellPosition(e.bounces[0]);
     await B.cannonAim(e.at, first);
-    const ball = new THREE.Mesh(
-      new THREE.SphereGeometry(0.17, 20, 14),
-      new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: 0.3, metalness: 0.8 })
-    );
-    ball.castShadow = true;
+    const ball = makeBall();
     ball.position.copy(B.cannonMuzzle(e.at));
     this.scene.add(ball);
     sfx.boom();
@@ -571,17 +627,8 @@ export class Presenter {
     B.cannonReset(e.at);
 
     if (e.hit.length) {
-      const names = e.hit.map(i => this.players[i].name);
-      for (const i of e.hit) {
-        const v = this.players[i];
-        v.frozen = e.turns;
-        v.pawn.setFrozen(true);
-        v.pawn.squash();
-      }
-      sfx.freeze();
-      const who = names.length === 1 ? `${names[0]} ha sido invalidado` : `${names.join(' y ')} han sido invalidados`;
-      this.ui.toast(`🧊 ¡${esc(who)} por ${e.turns} turnos!`, '💣 ¡La bala le pegó!');
-      this.ui.log(`💣 La bala de ${name} le pegó en la casilla ${e.bounces.at(-1)}: <b>${esc(who)} por ${e.turns} turnos</b>`);
+      await this.stunHit(e.hit, e.turns, ball.position.clone(), '💣 ¡La bala le pegó!');
+      this.ui.log(`💣 La bala de ${name} le pegó en la casilla ${e.bounces.at(-1)}`);
     } else {
       this.ui.toast('💨 ¡Falló!', 'La bala no le pegó a nadie');
       this.ui.log(`💣 La bala de ${name} rebotó ${e.bounces.length} veces y no le pegó a nadie`);
@@ -590,9 +637,91 @@ export class Presenter {
     await tween(0.4, t => { ball.scale.setScalar(1 - t); });
     this.scene.remove(ball);
     ball.geometry.dispose();
-    ball.material.dispose();
     this.focus = p.pawn.group;
     await wait(0.4);
+  }
+
+  /** Una bala le pega a uno o más jugadores: destello, se tambalean y quedan aturdidos. */
+  async stunHit(indices, turns, where, subtitle) {
+    await this.burst(where, 0xffb347, 0.7);
+    const names = indices.map(i => this.players[i].name);
+    await Promise.all(indices.map(i => {
+      const v = this.players[i];
+      v.frozen = Math.max(v.frozen || 0, turns);
+      v.frozenKind = 'stun';
+      v.pawn.setFrozen(false);
+      v.pawn.setStunned(true);
+      return v.pawn.knock();
+    }));
+    sfx.thud();
+    const who = names.length === 1 ? `${names[0]} está aturdido` : `${names.join(' y ')} están aturdidos`;
+    const msg = `💫 ¡${who} y no se podrá${names.length === 1 ? '' : 'n'} mover por ${turns} turnos!`;
+    this.ui.toast(esc(msg), subtitle);
+    this.ui.log(`<b>${esc(msg)}</b>`);
+    this.refresh();
+    await wait(0.6);
+  }
+
+  /** Destello que crece y se desvanece (impacto o explosión). */
+  burst(pos, color, size = 1, smoke = false) {
+    const parts = [];
+    const mk = (c, r, opacity) => {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(r, 18, 12),
+        new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity, depthWrite: false })
+      );
+      m.position.copy(pos);
+      this.scene.add(m);
+      parts.push(m);
+      return m;
+    };
+    const core = mk(0xfff3c4, 0.18 * size, 1);
+    const fire = mk(color, 0.3 * size, 0.85);
+    const puff = smoke ? mk(0x555555, 0.35 * size, 0.55) : null;
+    return tween(0.7, (e, t) => {
+      core.scale.setScalar(1 + t * 3);
+      core.material.opacity = 1 - t;
+      fire.scale.setScalar(1 + t * 4.5);
+      fire.material.opacity = 0.85 * (1 - t);
+      if (puff) {
+        puff.scale.setScalar(1 + t * 6);
+        puff.position.y = pos.y + t * 0.9;
+        puff.material.opacity = 0.55 * (1 - t);
+      }
+    }).then(() => parts.forEach(m => { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); }));
+  }
+
+  /** Bomba escondida: ¡explota!, lanza a la ficha de 1 a 3 casillas y queda aturdida. */
+  async bomb(p, e, next) {
+    const B = this.board;
+    this.focus = p.pawn.group;
+    this.ui.toast('💣 ¡Oh no, una bomba se escondía aquí!');
+    this.ui.log(`💣 ¡Oh no! Una bomba se escondía en la casilla ${e.at}…`);
+    await wait(1.1);
+    const here = B.cellPosition(e.at).add(new THREE.Vector3(0, 0.25, 0));
+    sfx.boom();
+    B.flashTile(e.at, 0xff3b1f);
+    this.burst(here, 0xff6a1f, 1.6, true);
+    this.layoutCell(e.at, false, p);
+    // sale volando casilla por casilla, como la ranita, pero con brincos más altos
+    for (const cell of e.path) {
+      await p.pawn.hopTo(B.cellPosition(cell), 0.32, 1.4);
+    }
+    p.pos = e.path[e.path.length - 1];
+    sfx.land();
+    B.flashTile(p.pos, 0xffb347);
+    p.frozen = Math.max(p.frozen || 0, e.turns);
+    p.frozenKind = 'stun';
+    p.pawn.setFrozen(false);
+    p.pawn.setStunned(true);
+    await p.pawn.knock();
+    const msg = `💫 ¡${p.name} está aturdido y no se podrá mover por ${e.turns} turnos!`;
+    this.ui.toast(esc(msg), `${FROG_DIRS[e.dir].arrow} ${e.jumps} · cae en la ${p.pos}`);
+    this.ui.log(`💥 La bomba lanzó a ${this.name(e.p)} hasta la casilla <b>${p.pos}</b>: <b>${esc(msg)}</b>`);
+    this.refresh();
+    await wait(0.8);
+    const special = next && next.p === e.p && CHAINED.includes(next.t);
+    if (!special) await this.layoutCell(p.pos);
   }
 
   /** Mueve volando a varias fichas a la vez (eventos misteriosos). */

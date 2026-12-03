@@ -313,6 +313,7 @@ class Room {
     return {
       positions: e.players.map(p => p.pos),
       frozen: e.players.map(p => p.frozen),
+      frozenKind: e.players.map(p => p.frozenKind),
       away: this.seats.map(s => s.away),
       left: this.seats.map(s => s.left),
       current: e.current,

@@ -97,7 +97,13 @@ Variables de entorno opcionales: `DATA_DIR` (carpeta de perfiles), `AFK_MS` (ina
 - **Ranking** en vivo ordenado por cercanía a la meta.
 - **Tuberías** 🟢: al caer en una entras y sales por otra al azar — puedes avanzar o retroceder.
 - **Zona final**: `meta | vacía | X | X | X`, donde las tres X son una tubería, una cabeza de serpiente y el **final de una escalera** (la escalera sube hasta ahí desde más abajo), en orden al azar.
-- **Ranitas** 🐸 (5 por cada 100): una ruleta elige una de las 8 direcciones (arriba, abajo, lados y diagonales) y otra cuántos brincos (1 a 6). La ficha brinca casilla por casilla; si topa con la orilla del tablero, rebota. Donde caiga se activan escaleras, serpientes y tuberías (no otra ranita ni una casilla misteriosa).
+- **Ranitas** 🐸 (5 por cada 100): una ruleta elige una de las 8 direcciones (arriba, abajo, lados y diagonales) y otra cuántos brincos (1 a 6). La ficha brinca casilla por casilla; si topa con la orilla del tablero, rebota. Donde caiga se activa lo que haya ahí: escaleras, serpientes, tuberías, otra ranita, cuchara, cañón, casilla misteriosa… (hasta 6 casillas especiales encadenadas por jugada).
+- **Ranita robot** 🤖 (2 por cada 100): tú eliges la dirección y cuántos brincos (1 a 6); el tablero te enseña dónde caerías. La CPU (y quien esté en automático) elige el mejor brinco.
+- **Cañón** 💣 (2 por cada 100): una ruleta elige el disparo:
+  - 🎯 **Disparo al rival**: te dispara a la casilla de otro jugador y se arma un duelo.
+  - 💣 **Bala rebotadora**: rebota 5 veces por el tablero; a quien le pegue en el último rebote queda **aturdido 2 turnos**.
+  - 💥 **Bala directa**: le dispara a un jugador al azar, que queda **aturdido 2 turnos**.
+- **Bomba escondida** 💣: al caer en una casilla sin efecto hay un 10% de que explote una bomba. Te lanza de 1 a 3 casillas en una dirección al azar y quedas **aturdido de 2 a 4 turnos** (no te puedes mover; se ven estrellitas 💫 sobre tu ficha).
 - **Cuchara** 🥄 (5 por cada 100): aparece el letrero *¿Cuchara? 😎* y la cuchara te lanza como catapulta a una casilla al azar de todo el tablero (nunca a la meta). Donde caigas se activan escaleras, serpientes y tuberías.
 - **Casillas misteriosas** ❓ (5 por cada 100): una ruleta elige un evento. Lo que pase ahí no activa escaleras, serpientes, tuberías ni duelos.
   - 🔀 **Revolución**: todos cambian de lugar al azar.
