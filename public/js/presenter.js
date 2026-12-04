@@ -477,7 +477,7 @@ export class Presenter {
     B.flashTile(e.to, 0xffd08a);
     this.refresh();
     const dir = e.to > e.at ? '⬆️' : '⬇️';
-    this.ui.toast('🥄 ¿Cuchara? 😎', `${e.at} → ${e.to}`);
+    this.ui.toast('Opcional😎', `${e.at} → ${e.to}`);
     this.ui.log(`🥄 ${this.name(e.p)} salió volando de la ${e.at} a la <b>${e.to}</b> ${dir}`);
     const special = next && next.p === e.p && CHAINED.includes(next.t);
     if (!special) await this.layoutCell(p.pos);

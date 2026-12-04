@@ -1009,7 +1009,7 @@ html { font-size: 18px; }
 
   <div id="spoon-sign" class="hidden" aria-live="polite">
     <div class="ropes"></div>
-    <div class="sign-board">¿Cuchara? <span class="shades">😎</span></div>
+    <div class="sign-board">¿Cuchara?</div>
   </div>
 
   <div id="frog" class="hidden">
@@ -4652,8 +4652,8 @@ class Presenter {
     B.flashTile(e.to, 0xffd08a);
     this.refresh();
     const dir = e.to > e.at ? '⬆️' : '⬇️';
-    this.ui.toast('🥄 ¿Cuchara?', `${e.at} → ${e.to}`);
-    this.ui.log(`🥄Opcional 😎${this.name(e.p)} salió volando de la ${e.at} a la <b>${e.to}</b> ${dir}`);
+    this.ui.toast('Opcional😎', `${e.at} → ${e.to}`);
+    this.ui.log(`🥄 ${this.name(e.p)} salió volando de la ${e.at} a la <b>${e.to}</b> ${dir}`);
     const special = next && next.p === e.p && CHAINED.includes(next.t);
     if (!special) await this.layoutCell(p.pos);
   }
