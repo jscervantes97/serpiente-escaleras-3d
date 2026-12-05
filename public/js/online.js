@@ -2,7 +2,7 @@
 import { $, esc } from './utils.js';
 import { PLAYER_COLORS, DUEL_MODES, maxDiceFor, PIECES, pieceBadge } from './config.js';
 import { sfx } from './audio.js';
-import { renderBoardConfig } from './boardconfig.js';
+import { renderBoardConfig, renderShapePicker } from './boardconfig.js';
 
 export class OnlineClient {
   /**
@@ -520,6 +520,10 @@ export class OnlineClient {
     document.querySelectorAll('#r-size button').forEach(b => {
       b.classList.toggle('active', +b.dataset.t === st.size);
       b.disabled = !host;
+    });
+    renderShapePicker($('#r-shape'), {
+      shape: st.shape || 'vertical', editable: host && r.status === 'waiting',
+      onChange: shape => this.sendSettings({ shape }),
     });
     renderBoardConfig($('#r-board-config'), {
       total: st.size, counts: st.counts || null, editable: host && r.status === 'waiting',

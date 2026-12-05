@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CELL, TILE_TOP, PIPE_H, SNAKE_COLORS } from './config.js';
+import { CELL, TILE_TOP, PIPE_H, SNAKE_COLORS, boardGrid } from './config.js';
 import { tween, ease } from './utils.js';
 
 // Cuchara-catapulta: altura del fulcro y ángulos del brazo (eje X; positivo = cucharón abajo)
@@ -43,8 +43,10 @@ export class Board {
     this.scene = scene;
     this.layout = layout;
     this.total = layout.total;
-    this.cols = layout.cols;
-    this.rows = layout.rows;
+    this.grid = boardGrid(layout.total, layout.shape);
+    this.shape = this.grid.shape;
+    this.cols = this.grid.cols;
+    this.rows = this.grid.rows;
     this.halfX = (this.cols - 1) / 2;
     this.halfZ = (this.rows - 1) / 2;
 
@@ -83,15 +85,17 @@ export class Board {
 
   /* ---------------- Coordenadas ---------------- */
   cellToRowCol(n) {
-    const row = Math.floor((n - 1) / this.cols);
-    let col = (n - 1) % this.cols;
-    if (row % 2 === 1) col = this.cols - 1 - col;
-    return { row, col };
+    const [col, row] = this.grid.xy[n];
+    return { row, col, band: this.grid.band[n] };
   }
 
   /** Centro de la casilla sobre la loseta (la 0 es la zona de salida). */
   tilePosition(n) {
-    if (n <= 0) return new THREE.Vector3((-this.halfX - 2.35) * CELL, 0.06, this.halfZ * CELL);
+    if (n <= 0) {
+      // la salida va a la izquierda de la casilla 1
+      const [x, y] = this.grid.xy[1];
+      return new THREE.Vector3((x - this.halfX - 2.35) * CELL, 0.06, (this.halfZ - y) * CELL);
+    }
     const { row, col } = this.cellToRowCol(n);
     return new THREE.Vector3((col - this.halfX) * CELL, TILE_TOP, (this.halfZ - row) * CELL);
   }
@@ -108,6 +112,54 @@ export class Board {
     const w = this.cols * CELL + 0.8;
     const d = this.rows * CELL + 0.8;
     const wood = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.7 });
+    if (this.shape === 'triangle') this.buildPyramidBase(wood);
+    else this.buildBoxBase(w, d, wood);
+
+    const table = new THREE.Mesh(
+      new THREE.CircleGeometry(Math.max(22, Math.max(this.rows, this.cols) * 0.75 + 10), 72),
+      new THREE.MeshStandardMaterial({ color: 0x24456b, roughness: 0.95 })
+    );
+    table.rotation.x = -Math.PI / 2;
+    table.position.y = -0.5;
+    table.receiveShadow = true;
+    this.group.add(table);
+  }
+
+  /** Base escalonada (pirámide) para el tablero en triángulo. */
+  buildPyramidBase(wood) {
+    const pad = 0.4;
+    const rows = [];
+    for (let n = 1; n <= this.total; n++) {
+      const [x, y] = this.grid.xy[n];
+      const r = rows[y] || (rows[y] = { lo: x, hi: x });
+      r.lo = Math.min(r.lo, x); r.hi = Math.max(r.hi, x);
+    }
+    const X = x => (x - this.halfX) * CELL;
+    const Y = y => (y - this.halfZ) * CELL;   // en la figura: hacia arriba = hacia el fondo
+    const shape = new THREE.Shape();
+    shape.moveTo(X(rows[0].lo - 0.5) - pad, Y(-0.5) - pad);
+    shape.lineTo(X(rows[0].hi + 0.5) + pad, Y(-0.5) - pad);
+    rows.forEach((r, y) => {   // lado derecho, de abajo hacia arriba
+      const top = y === rows.length - 1 ? Y(y + 0.5) + pad : Y(y + 0.5);
+      shape.lineTo(X(r.hi + 0.5) + pad, y ? Y(y - 0.5) : Y(-0.5) - pad);
+      shape.lineTo(X(r.hi + 0.5) + pad, top);
+    });
+    for (let y = rows.length - 1; y >= 0; y--) {   // lado izquierdo, de arriba hacia abajo
+      const r = rows[y];
+      const top = y === rows.length - 1 ? Y(y + 0.5) + pad : Y(y + 0.5);
+      shape.lineTo(X(r.lo - 0.5) - pad, top);
+      shape.lineTo(X(r.lo - 0.5) - pad, y ? Y(y - 0.5) : Y(-0.5) - pad);
+    }
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.5, bevelEnabled: false });
+    const base = new THREE.Mesh(geo, wood);
+    base.rotation.x = -Math.PI / 2;
+    base.position.y = -0.5;
+    base.receiveShadow = true;
+    base.castShadow = true;
+    this.group.add(base);
+  }
+
+  buildBoxBase(w, d, wood) {
     const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, d), wood);
     base.position.y = -0.25;
     base.receiveShadow = true;
@@ -126,24 +178,15 @@ export class Board {
       m.castShadow = true;
       this.group.add(m);
     });
-
-    const table = new THREE.Mesh(
-      new THREE.CircleGeometry(Math.max(22, this.rows * 0.75 + 10), 72),
-      new THREE.MeshStandardMaterial({ color: 0x24456b, roughness: 0.95 })
-    );
-    table.rotation.x = -Math.PI / 2;
-    table.position.y = -0.5;
-    table.receiveShadow = true;
-    this.group.add(table);
   }
 
   /* ---------------- Casillas ---------------- */
-  makeTileTexture(n, row, col) {
+  makeTileTexture(n, band, col, row) {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const g = c.getContext('2d');
-    const hue = (row * 36 + 10) % 360;
-    const dark = (row + col) % 2 === 0;
+    const hue = (band * 36 + 10) % 360;   // franja de color: la fila, o la vuelta del caracol
+    const dark = (row + Math.floor(col)) % 2 === 0;
     g.fillStyle = dark ? `hsl(${hue}, 72%, 68%)` : `hsl(${hue}, 65%, 88%)`;
     g.fillRect(0, 0, 128, 128);
     g.strokeStyle = 'rgba(0,0,0,0.12)';
@@ -262,9 +305,9 @@ export class Board {
     const geo = new THREE.BoxGeometry(CELL * 0.96, 0.12, CELL * 0.96);
     const sideMat = new THREE.MeshStandardMaterial({ color: 0xf4ead5, roughness: 0.8 });
     for (let n = 1; n <= this.total; n++) {
-      const { row, col } = this.cellToRowCol(n);
+      const { band, col, row } = this.cellToRowCol(n);
       const top = new THREE.MeshStandardMaterial({
-        map: this.makeTileTexture(n, row, col),
+        map: this.makeTileTexture(n, band, col, row),
         roughness: 0.6,
         emissive: 0xffffff,
         emissiveIntensity: 0,

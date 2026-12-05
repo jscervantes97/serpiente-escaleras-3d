@@ -714,11 +714,9 @@ export class Presenter {
     B.flashTile(e.at, 0xff3b1f);
     this.burst(here, 0xff6a1f, 1.6, true);
     this.layoutCell(e.at, false, p);
-    // sale volando casilla por casilla, como la ranita, pero con brincos más altos
-    for (const cell of e.path) {
-      await p.pawn.hopTo(B.cellPosition(cell), 0.32, 1.4);
-    }
+    // sale volando en parábola, girando, directo a donde va a caer
     p.pos = e.path[e.path.length - 1];
+    await p.pawn.launchTo(B.cellPosition(p.pos));
     sfx.land();
     B.flashTile(p.pos, 0xffb347);
     p.frozen = Math.max(p.frozen || 0, e.turns);
@@ -759,8 +757,11 @@ export class Presenter {
     const total = this.total;
     this.layoutCell(e.from, false, p);
     this.focus = p.pawn.group;
+    const steps = e.path.length;
+    if (steps > 1) p.pawn.setCounter(steps);   // casillas que faltan, encima de la ficha
     for (let k = 0; k < e.path.length; k++) {
       const cell = e.path[k];
+      if (k > 0) p.pawn.counter && p.pawn.setCounter(steps - k);
       if (k > 0 && e.path[k - 1] === total && e.bounced) {
         sfx.bounce();
         this.ui.toast('¡Rebote!');
@@ -773,6 +774,7 @@ export class Presenter {
       p.pos = cell;
       this.refresh();
     }
+    p.pawn.setCounter(null);
     sfx.land();
     if (p.pos > 0) this.board.flashTile(p.pos);
     if (e.bounced) this.ui.log(`↩️ ${this.name(p.index)} rebotó hasta la casilla ${p.pos}`);

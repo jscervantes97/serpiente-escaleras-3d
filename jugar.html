@@ -725,6 +725,12 @@ html { font-size: 18px; }
 .bc-meter.over .bar i { background: #e5484d; }
 .bc-grid.edit { grid-template-columns: 1fr; }
 @media (max-width: 340px) { .bc-grid { grid-template-columns: 1fr; } }
+
+/* ---------- Forma del tablero ---------- */
+.shape-picker button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding-top: 6px; padding-bottom: 6px; }
+.shape-picker .sh-icon { font-size: 1.25rem; line-height: 1.1; }
+.shape-picker small { font-size: .72rem; }
+.shape-picker button:disabled:not(.active) { opacity: .5; }
 </style>
   <script type="importmap">
     {
@@ -767,6 +773,9 @@ html { font-size: 18px; }
         <button data-t="200">200</button>
         <button data-t="300">300</button>
       </div>
+
+      <label class="section-label">Forma del tablero</label>
+      <div id="board-shape" class="segmented shape-picker"></div>
 
       <div id="dice-block" class="hidden">
         <label class="section-label">Número de dados</label>
@@ -890,6 +899,9 @@ html { font-size: 18px; }
           <button data-t="200">200</button>
           <button data-t="300">300</button>
         </div>
+
+        <label class="section-label">Forma del tablero</label>
+        <div id="r-shape" class="segmented shape-picker"></div>
 
         <label class="section-label">Contenido del tablero <small id="r-bc-host" class="note"></small></label>
         <div id="r-board-config" class="board-config"></div>
@@ -1108,6 +1120,83 @@ const TILE_TOP = 0.12;     // altura de la cara superior de las casillas
 const PIPE_H = 0.5;        // altura de las tuberías
 const BOARD_SIZES = [100, 200, 300];
 
+/* =========================================================
+   Forma del tablero
+   ========================================================= */
+const BOARD_SHAPES = {
+  vertical:   { icon: '↕️', name: 'Vertical',   desc: 'Filas de 10, hacia arriba' },
+  horizontal: { icon: '↔️', name: 'Horizontal', desc: 'Tablero a lo ancho' },
+  spiral:     { icon: '🌀', name: 'Caracol',    desc: 'Espiral de afuera hacia el centro' },
+  triangle:   { icon: '🔺', name: 'Triángulo',  desc: 'Pirámide: la meta en la punta' },
+};
+const SHAPE_KEYS = Object.keys(BOARD_SHAPES);
+const validShape = s => (SHAPE_KEYS.includes(s) ? s : 'vertical');
+
+/**
+ * Geometría de un tablero: posición (x = columna, y = fila; la fila 0 es la de enfrente)
+ * de cada casilla 1..total. x puede ser .5 en el triángulo (filas como ladrillos).
+ * Devuelve { shape, cols, rows, xy: [null, [x, y], ...], band: [null, n...], at(x, y) → casilla|null }.
+ */
+const gridCache = new Map();
+function boardGrid(total, shape = 'vertical') {
+  shape = validShape(shape);
+  const key = `${shape}:${total}`;
+  if (gridCache.has(key)) return gridCache.get(key);
+  const xy = [null], band = [null];
+  let cols, rows;
+  const snake = (W, H) => {   // filas en zigzag, de abajo hacia arriba
+    for (let n = 0; n < W * H; n++) {
+      const r = Math.floor(n / W);
+      const c = n % W;
+      xy.push([r % 2 ? W - 1 - c : c, r]);
+      band.push(r);
+    }
+  };
+  if (shape === 'horizontal') {
+    cols = total <= 100 ? 20 : total / 10;
+    rows = total / cols;
+    snake(cols, rows);
+  } else if (shape === 'spiral') {
+    cols = total <= 100 ? 10 : 20;
+    rows = total / cols;
+    // de la esquina de enfrente a la izquierda, por la orilla y hacia adentro (meta al centro)
+    let x0 = 0, x1 = cols - 1, y0 = 0, y1 = rows - 1, ring = 0;
+    while (xy.length <= total) {
+      for (let x = x0; x <= x1 && xy.length <= total; x++) { xy.push([x, y0]); band.push(ring); }
+      for (let y = y0 + 1; y <= y1 && xy.length <= total; y++) { xy.push([x1, y]); band.push(ring); }
+      for (let x = x1 - 1; x >= x0 && y1 > y0 && xy.length <= total; x--) { xy.push([x, y1]); band.push(ring); }
+      for (let y = y1 - 1; y > y0 && x1 > x0 && xy.length <= total; y--) { xy.push([x0, y]); band.push(ring); }
+      x0++; x1--; y0++; y1--; ring++;
+    }
+  } else if (shape === 'triangle') {
+    // filas impares de largo (1, 3, 5…) de la punta a la base; lo que sobra alarga las filas de abajo
+    const n = Math.floor(Math.sqrt(total));
+    const lens = Array.from({ length: n }, (_, i) => 2 * (n - 1 - i) + 1);   // de la base a la punta
+    for (let i = 0, extra = total - n * n; extra > 0; i = (i + 1) % n, extra--) lens[i]++;
+    rows = n;
+    cols = lens[0];
+    lens.forEach((len, r) => {
+      const left = (cols - len) / 2;
+      for (let c = 0; c < len; c++) {
+        xy.push([left + (r % 2 ? len - 1 - c : c), r]);
+        band.push(r);
+      }
+    });
+  } else {
+    cols = 10;
+    rows = total / cols;
+    snake(cols, rows);
+  }
+  const index = new Map();
+  for (let i = 1; i <= total; i++) index.set(`${xy[i][0] * 2}:${xy[i][1]}`, i);
+  // casilla en (x, y): exacta o, en filas desfasadas, la que quede a media casilla
+  const at = (x, y) => index.get(`${Math.round(x * 2)}:${y}`)
+    ?? index.get(`${Math.round(x * 2) - 1}:${y}`) ?? index.get(`${Math.round(x * 2) + 1}:${y}`) ?? null;
+  const g = { shape, total, cols, rows, xy, band, at };
+  gridCache.set(key, g);
+  return g;
+}
+
 const PLAYER_COLORS = [
   { name: 'Rojo',     hex: 0xe63946, css: '#e63946' },
   { name: 'Azul',     hex: 0x3a86ff, css: '#3a86ff' },
@@ -1227,10 +1316,12 @@ function sanitizeCounts(total, counts) {
  * counts (opcional): cantidades personalizadas { snakes, ladders, pipes, mystery, frogs, robots, spoons, cannons };
  * a cada una se le suman las de la zona final.
  */
-function generateLayout(total, counts = null) {
+function generateLayout(total, counts = null, shape = 'vertical') {
+  shape = validShape(shape);
   const N = counts ? sanitizeCounts(total, counts) : defaultCounts(total);
-  const rows = total / COLS;
-  const rowOf = n => Math.floor((n - 1) / COLS);
+  const G = boardGrid(total, shape);
+  const { cols, rows } = G;
+  const rowOf = n => G.xy[n][1];
   const used = new Set([1, total, total - 1]);   // la penúltima siempre queda vacía
   const ladders = {};
   const snakes = {};
@@ -1334,7 +1425,7 @@ function generateLayout(total, counts = null) {
   const cannons = [];
   spread(cannons, N.cannons, 5, total - 6);
 
-  return { total, cols: COLS, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons };
+  return { total, shape, cols, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons };
 }
 
 // Consecuencias posibles de un duelo
@@ -1396,7 +1487,7 @@ const CANNON_FREEZE = 2;      // turnos que queda aturdido a quien le pega una b
 const CANNON_AIM = 0.55;      // probabilidad de que el último rebote vaya hacia un jugador
 
 // Bomba escondida 💣: en casillas sin efecto, a veces hay una bomba
-const BOMB_CHANCE = 0.3;      // 30% al caer en una casilla normal
+const BOMB_CHANCE = 0.1;      // 10% al caer en una casilla normal
 const BOMB_MAX_JUMPS = 3;     // te lanza de 1 a 3 casillas a la redonda
 const BOMB_STUN = [2, 4];     // y quedas aturdido de 2 a 4 turnos
 
@@ -1404,7 +1495,9 @@ const MYSTERY_ZONES = ['🏁 Salida', '⛰️ Mitad', '🏆 Casi meta'];
 
 // Reacciones rápidas durante la partida
 const REACTION_EMOJIS = ['😂', '😡', '😭', '😎', '🥄', '❓'];
-const REACTION_PHRASES = ['Chingadamadre contigo', 'CALAJO', 'JIJIJIJA'];
+const REACTION_PHRASES = ['Chingadamadre contigo', 'CALAJO', 'JIJIJIJA', 'ahhhh te mamaste',
+  'SPTM' , 'NOOOMBREEEEE LOCO', 'APOCOSI MUI BRGA'
+];
 const REACTION_MAX = 40;
 
 // ===== engine.js =====
@@ -1420,20 +1513,26 @@ const MAX_CHAIN = 6;   // máximo de casillas especiales encadenadas en una mism
  * (rebota en las orillas). Función pura: la usan el motor y la vista previa de la ranita robot.
  */
 function frogPath(layout, pos, dirIdx, jumps) {
-  const { cols, rows } = layout;
-  let row = Math.floor((pos - 1) / cols);
-  let col = (pos - 1) % cols;
-  if (row % 2 === 1) col = cols - 1 - col;
+  const G = boardGrid(layout.total, layout.shape);
+  let cell = pos;
   let { dr, dc } = FROG_DIRS[dirIdx];
   const path = [], bounces = [];
   for (let k = 0; k < jumps; k++) {
-    let bounced = false;
-    if (col + dc < 0 || col + dc >= cols) { dc = -dc; bounced = true; }
-    if (row + dr < 0 || row + dr >= rows) { dr = -dr; bounced = true; }
-    if (bounced) bounces.push(k);
-    row += dr;
-    col += dc;
-    path.push(row * cols + (row % 2 === 1 ? cols - 1 - col : col) + 1);
+    const [x, y] = G.xy[cell];
+    let next = G.at(x + dc, y + dr);
+    if (next == null) {
+      // topó con la orilla: rebota (cambia de sentido de lado, de fondo o ambos)
+      // (en la punta del triángulo, si no hay ninguna, se baja o se va de lado)
+      for (const [a, b] of [[-dc, dr], [dc, -dr], [-dc, -dr], [dc, -1], [-dc, -1], [0, -1], [1, 0], [-1, 0], [0, 1]]) {
+        if (!a && !b) continue;
+        next = G.at(x + a, y + b);
+        if (next != null) { dc = a; dr = b; break; }
+      }
+      if (next == null) break;   // sin salida (no debería pasar)
+      bounces.push(k);
+    }
+    cell = next;
+    path.push(cell);
   }
   return { path, bounces };
 }
@@ -1722,19 +1821,6 @@ class Engine {
   }
 
   /* ---------- Ranita 🐸 ---------- */
-  rowCol(n) {
-    const cols = this.layout.cols;
-    const row = Math.floor((n - 1) / cols);
-    let col = (n - 1) % cols;
-    if (row % 2 === 1) col = cols - 1 - col;
-    return { row, col };
-  }
-
-  cellAt(row, col) {
-    const cols = this.layout.cols;
-    return row * cols + (row % 2 === 1 ? cols - 1 - col : col) + 1;
-  }
-
   /**
    * Brinco de ranita: una ruleta elige la dirección (8 posibles) y cuántas casillas (1 a 6).
    * Brinca de una en una; si topa con la orilla del tablero rebota (como al pasarse de la meta).
@@ -2240,8 +2326,10 @@ class Board {
     this.scene = scene;
     this.layout = layout;
     this.total = layout.total;
-    this.cols = layout.cols;
-    this.rows = layout.rows;
+    this.grid = boardGrid(layout.total, layout.shape);
+    this.shape = this.grid.shape;
+    this.cols = this.grid.cols;
+    this.rows = this.grid.rows;
     this.halfX = (this.cols - 1) / 2;
     this.halfZ = (this.rows - 1) / 2;
 
@@ -2280,15 +2368,17 @@ class Board {
 
   /* ---------------- Coordenadas ---------------- */
   cellToRowCol(n) {
-    const row = Math.floor((n - 1) / this.cols);
-    let col = (n - 1) % this.cols;
-    if (row % 2 === 1) col = this.cols - 1 - col;
-    return { row, col };
+    const [col, row] = this.grid.xy[n];
+    return { row, col, band: this.grid.band[n] };
   }
 
   /** Centro de la casilla sobre la loseta (la 0 es la zona de salida). */
   tilePosition(n) {
-    if (n <= 0) return new THREE.Vector3((-this.halfX - 2.35) * CELL, 0.06, this.halfZ * CELL);
+    if (n <= 0) {
+      // la salida va a la izquierda de la casilla 1
+      const [x, y] = this.grid.xy[1];
+      return new THREE.Vector3((x - this.halfX - 2.35) * CELL, 0.06, (this.halfZ - y) * CELL);
+    }
     const { row, col } = this.cellToRowCol(n);
     return new THREE.Vector3((col - this.halfX) * CELL, TILE_TOP, (this.halfZ - row) * CELL);
   }
@@ -2305,6 +2395,54 @@ class Board {
     const w = this.cols * CELL + 0.8;
     const d = this.rows * CELL + 0.8;
     const wood = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.7 });
+    if (this.shape === 'triangle') this.buildPyramidBase(wood);
+    else this.buildBoxBase(w, d, wood);
+
+    const table = new THREE.Mesh(
+      new THREE.CircleGeometry(Math.max(22, Math.max(this.rows, this.cols) * 0.75 + 10), 72),
+      new THREE.MeshStandardMaterial({ color: 0x24456b, roughness: 0.95 })
+    );
+    table.rotation.x = -Math.PI / 2;
+    table.position.y = -0.5;
+    table.receiveShadow = true;
+    this.group.add(table);
+  }
+
+  /** Base escalonada (pirámide) para el tablero en triángulo. */
+  buildPyramidBase(wood) {
+    const pad = 0.4;
+    const rows = [];
+    for (let n = 1; n <= this.total; n++) {
+      const [x, y] = this.grid.xy[n];
+      const r = rows[y] || (rows[y] = { lo: x, hi: x });
+      r.lo = Math.min(r.lo, x); r.hi = Math.max(r.hi, x);
+    }
+    const X = x => (x - this.halfX) * CELL;
+    const Y = y => (y - this.halfZ) * CELL;   // en la figura: hacia arriba = hacia el fondo
+    const shape = new THREE.Shape();
+    shape.moveTo(X(rows[0].lo - 0.5) - pad, Y(-0.5) - pad);
+    shape.lineTo(X(rows[0].hi + 0.5) + pad, Y(-0.5) - pad);
+    rows.forEach((r, y) => {   // lado derecho, de abajo hacia arriba
+      const top = y === rows.length - 1 ? Y(y + 0.5) + pad : Y(y + 0.5);
+      shape.lineTo(X(r.hi + 0.5) + pad, y ? Y(y - 0.5) : Y(-0.5) - pad);
+      shape.lineTo(X(r.hi + 0.5) + pad, top);
+    });
+    for (let y = rows.length - 1; y >= 0; y--) {   // lado izquierdo, de arriba hacia abajo
+      const r = rows[y];
+      const top = y === rows.length - 1 ? Y(y + 0.5) + pad : Y(y + 0.5);
+      shape.lineTo(X(r.lo - 0.5) - pad, top);
+      shape.lineTo(X(r.lo - 0.5) - pad, y ? Y(y - 0.5) : Y(-0.5) - pad);
+    }
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.5, bevelEnabled: false });
+    const base = new THREE.Mesh(geo, wood);
+    base.rotation.x = -Math.PI / 2;
+    base.position.y = -0.5;
+    base.receiveShadow = true;
+    base.castShadow = true;
+    this.group.add(base);
+  }
+
+  buildBoxBase(w, d, wood) {
     const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, d), wood);
     base.position.y = -0.25;
     base.receiveShadow = true;
@@ -2323,24 +2461,15 @@ class Board {
       m.castShadow = true;
       this.group.add(m);
     });
-
-    const table = new THREE.Mesh(
-      new THREE.CircleGeometry(Math.max(22, this.rows * 0.75 + 10), 72),
-      new THREE.MeshStandardMaterial({ color: 0x24456b, roughness: 0.95 })
-    );
-    table.rotation.x = -Math.PI / 2;
-    table.position.y = -0.5;
-    table.receiveShadow = true;
-    this.group.add(table);
   }
 
   /* ---------------- Casillas ---------------- */
-  makeTileTexture(n, row, col) {
+  makeTileTexture(n, band, col, row) {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const g = c.getContext('2d');
-    const hue = (row * 36 + 10) % 360;
-    const dark = (row + col) % 2 === 0;
+    const hue = (band * 36 + 10) % 360;   // franja de color: la fila, o la vuelta del caracol
+    const dark = (row + Math.floor(col)) % 2 === 0;
     g.fillStyle = dark ? `hsl(${hue}, 72%, 68%)` : `hsl(${hue}, 65%, 88%)`;
     g.fillRect(0, 0, 128, 128);
     g.strokeStyle = 'rgba(0,0,0,0.12)';
@@ -2459,9 +2588,9 @@ class Board {
     const geo = new THREE.BoxGeometry(CELL * 0.96, 0.12, CELL * 0.96);
     const sideMat = new THREE.MeshStandardMaterial({ color: 0xf4ead5, roughness: 0.8 });
     for (let n = 1; n <= this.total; n++) {
-      const { row, col } = this.cellToRowCol(n);
+      const { band, col, row } = this.cellToRowCol(n);
       const top = new THREE.MeshStandardMaterial({
-        map: this.makeTileTexture(n, row, col),
+        map: this.makeTileTexture(n, band, col, row),
         roughness: 0.6,
         emissive: 0xffffff,
         emissiveIntensity: 0,
@@ -3467,6 +3596,7 @@ class Pawn {
   constructor(scene, color, piece = 'pawn') {
     this.group = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.15 });
+    this.colorCss = typeof color === 'number' ? '#' + color.toString(16).padStart(6, '0') : String(color);
     const { parts, height } = buildPiece(piece, mat);
     this.piece = piece;
     this.height = height;
@@ -3601,6 +3731,47 @@ class Pawn {
       this.group.add(this.ice);
     }
     if (this.ice) this.ice.visible = on;
+  }
+
+  /**
+   * Globito con las casillas que le faltan por recorrer (n = null lo quita).
+   * Se dibuja encima de la ficha y siempre mira a la cámara.
+   */
+  setCounter(n) {
+    if (n == null) {
+      if (this.counter) {
+        this.group.remove(this.counter);
+        this.counter.material.map.dispose();
+        this.counter.material.dispose();
+        this.counter = null;
+      }
+      return;
+    }
+    if (!this.counter) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 128;
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      this.counter = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+      this.counter.renderOrder = 20;
+      this.counter.scale.set(0.62, 0.62, 1);
+      this.counter.position.y = this.height + 0.5;
+      this.counter.userData.canvas = canvas;
+      this.group.add(this.counter);
+    }
+    const c = this.counter.userData.canvas;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 128, 128);
+    g.fillStyle = '#ffffff';
+    g.strokeStyle = this.colorCss || '#ff7a3d';
+    g.lineWidth = 10;
+    g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#1f2340';
+    g.font = `bold ${n >= 10 ? 62 : 74}px Fredoka, sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(String(n), 64, 70);
+    this.counter.material.map.needsUpdate = true;
   }
 
   /** Aturdido 💫: estrellitas girando sobre la cabeza mientras no se puede mover. */
@@ -4114,6 +4285,17 @@ function createUI({ onTurnColor }) {
 // "Contenido del tablero": muestra cuántas serpientes, escaleras, etc. trae el tablero
 // y, en modo Personalizado, deja cambiarlas (mínimo 1). Lo usan la partida local y la sala en línea.
 
+
+/** Selector de forma del tablero (vertical, horizontal, caracol, triángulo). */
+function renderShapePicker(el, { shape, editable, onChange }) {
+  el.innerHTML = Object.entries(BOARD_SHAPES).map(([k, s]) => `
+    <button data-shape="${k}" class="${k === shape ? 'active' : ''}" title="${s.desc}" ${editable ? '' : 'disabled'}>
+      <span class="sh-icon">${s.icon}</span><small>${s.name}</small>
+    </button>`).join('');
+  if (editable) el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.shape !== shape) onChange(b.dataset.shape);
+  }));
+}
 
 /**
  * el: contenedor · total: tamaño del tablero · counts: null (predeterminado) u objeto (personalizado)
@@ -4889,11 +5071,9 @@ class Presenter {
     B.flashTile(e.at, 0xff3b1f);
     this.burst(here, 0xff6a1f, 1.6, true);
     this.layoutCell(e.at, false, p);
-    // sale volando casilla por casilla, como la ranita, pero con brincos más altos
-    for (const cell of e.path) {
-      await p.pawn.hopTo(B.cellPosition(cell), 0.32, 1.4);
-    }
+    // sale volando en parábola, girando, directo a donde va a caer
     p.pos = e.path[e.path.length - 1];
+    await p.pawn.launchTo(B.cellPosition(p.pos));
     sfx.land();
     B.flashTile(p.pos, 0xffb347);
     p.frozen = Math.max(p.frozen || 0, e.turns);
@@ -4934,8 +5114,11 @@ class Presenter {
     const total = this.total;
     this.layoutCell(e.from, false, p);
     this.focus = p.pawn.group;
+    const steps = e.path.length;
+    if (steps > 1) p.pawn.setCounter(steps);   // casillas que faltan, encima de la ficha
     for (let k = 0; k < e.path.length; k++) {
       const cell = e.path[k];
+      if (k > 0) p.pawn.counter && p.pawn.setCounter(steps - k);
       if (k > 0 && e.path[k - 1] === total && e.bounced) {
         sfx.bounce();
         this.ui.toast('¡Rebote!');
@@ -4948,6 +5131,7 @@ class Presenter {
       p.pos = cell;
       this.refresh();
     }
+    p.pawn.setCounter(null);
     sfx.land();
     if (p.pos > 0) this.board.flashTile(p.pos);
     if (e.bounced) this.ui.log(`↩️ ${this.name(p.index)} rebotó hasta la casilla ${p.pos}`);
@@ -5563,6 +5747,10 @@ class OnlineClient {
       b.classList.toggle('active', +b.dataset.t === st.size);
       b.disabled = !host;
     });
+    renderShapePicker($('#r-shape'), {
+      shape: st.shape || 'vertical', editable: host && r.status === 'waiting',
+      onChange: shape => this.sendSettings({ shape }),
+    });
     renderBoardConfig($('#r-board-config'), {
       total: st.size, counts: st.counts || null, editable: host && r.status === 'waiting',
       onChange: counts => this.sendSettings({ counts }),
@@ -5752,7 +5940,7 @@ function homeCameraPosition() {
   const aspect = window.innerWidth / window.innerHeight;
   const vfov = THREE.MathUtils.degToRad(camera.fov);
   const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
-  const halfW = (board ? board.cols : 10) / 2 + 0.9;                     // ancho + marco y salida
+  const halfW = Math.min(board ? board.cols : 10, 16) / 2 + 0.9;         // ancho (hasta 16) + marco y salida
   const halfD = (Math.min(board ? board.rows : 10, 10) / 2 + 0.5) * 0.82; // el fondo se ve en perspectiva
   const dist = Math.max(halfW / Math.tan(hfov / 2), halfD / Math.tan(vfov / 2));
   return homeTarget().addScaledVector(VIEW_DIR, dist);
@@ -5855,6 +6043,14 @@ function renderBoardContent() {
   });
 }
 renderBoardContent();
+let boardShape = validShape(saved?.shape);
+function renderShape() {
+  renderShapePicker($('#board-shape'), {
+    shape: boardShape, editable: true,
+    onChange: s => { boardShape = s; renderShape(); buildBoard(generateLayout(boardSize, boardCounts, boardShape)); },
+  });
+}
+renderShape();
 const playerDraft = Array.from({ length: MAX_PLAYERS }, (_, i) => ({
   name: saved?.players?.[i]?.name || `Jugador ${i + 1}`,
   cpu: saved?.players?.[i]?.cpu ?? i > 0,
@@ -5993,7 +6189,7 @@ $('#board-size').addEventListener('click', e => {
   boardCounts = countsBySize[boardSize] || null;
   renderBoardContent();
   renderSetupRows();
-  buildBoard(generateLayout(boardSize, boardCounts));   // vista previa detrás del menú
+  buildBoard(generateLayout(boardSize, boardCounts, boardShape));   // vista previa detrás del menú
   renderDice();
 });
 
@@ -6021,7 +6217,7 @@ function startLocal() {
   };
   try {
     localStorage.setItem('sye3d', JSON.stringify({
-      count: playerCount, size: boardSize, players: playerDraft, dice: diceCount, countsBySize,
+      count: playerCount, size: boardSize, players: playerDraft, dice: diceCount, countsBySize, shape: boardShape,
       bounce: options.bounce, six: options.sixExtra, duel: options.duels, duelMode: options.duelMode,
     }));
   } catch { /* sin almacenamiento */ }
@@ -6031,7 +6227,7 @@ function startLocal() {
 
 function launchLocal() {
   mode = 'local';
-  buildBoard(generateLayout(boardSize, boardCounts));   // reparto nuevo al azar en cada partida
+  buildBoard(generateLayout(boardSize, boardCounts, boardShape));   // reparto nuevo al azar en cada partida
   local = new LocalMatch(presenter);
   local.start(board, lastLocal.configs, lastLocal.options);
   $('#btn-again').disabled = false;
@@ -6343,7 +6539,7 @@ await Promise.race([
   document.fonts?.load('bold 56px Fredoka').catch(() => {}),
   new Promise(r => setTimeout(r, 2000)),
 ]);
-buildBoard(generateLayout(boardSize, boardCounts));
+buildBoard(generateLayout(boardSize, boardCounts, boardShape));
 renderSetupRows();
 renderDice();
 renderDuelMode();

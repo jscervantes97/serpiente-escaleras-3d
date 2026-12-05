@@ -109,6 +109,7 @@ export class Pawn {
   constructor(scene, color, piece = 'pawn') {
     this.group = new THREE.Group();
     const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.15 });
+    this.colorCss = typeof color === 'number' ? '#' + color.toString(16).padStart(6, '0') : String(color);
     const { parts, height } = buildPiece(piece, mat);
     this.piece = piece;
     this.height = height;
@@ -243,6 +244,47 @@ export class Pawn {
       this.group.add(this.ice);
     }
     if (this.ice) this.ice.visible = on;
+  }
+
+  /**
+   * Globito con las casillas que le faltan por recorrer (n = null lo quita).
+   * Se dibuja encima de la ficha y siempre mira a la cámara.
+   */
+  setCounter(n) {
+    if (n == null) {
+      if (this.counter) {
+        this.group.remove(this.counter);
+        this.counter.material.map.dispose();
+        this.counter.material.dispose();
+        this.counter = null;
+      }
+      return;
+    }
+    if (!this.counter) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 128;
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      this.counter = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+      this.counter.renderOrder = 20;
+      this.counter.scale.set(0.62, 0.62, 1);
+      this.counter.position.y = this.height + 0.5;
+      this.counter.userData.canvas = canvas;
+      this.group.add(this.counter);
+    }
+    const c = this.counter.userData.canvas;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 128, 128);
+    g.fillStyle = '#ffffff';
+    g.strokeStyle = this.colorCss || '#ff7a3d';
+    g.lineWidth = 10;
+    g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#1f2340';
+    g.font = `bold ${n >= 10 ? 62 : 74}px Fredoka, sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(String(n), 64, 70);
+    this.counter.material.map.needsUpdate = true;
   }
 
   /** Aturdido 💫: estrellitas girando sobre la cabeza mientras no se puede mover. */

@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import {
   generateLayout, maxDiceFor, BOARD_SIZES, DUEL_MODES, MAX_PLAYERS,
   PIECE_KEYS, validPiece, validColor, freeColor,
-  sanitizeCounts, cellsNeeded, cellsAvailable,
+  sanitizeCounts, cellsNeeded, cellsAvailable, validShape,
 } from '../public/js/config.js';
 import { Engine } from '../public/js/engine.js';
 import { publicProfile } from './profiles.js';
@@ -218,6 +218,7 @@ class Room {
       size: 100, dice: 1, cpus: 0,
       bounce: true, sixExtra: true, duels: true, duelMode: 'random',
       counts: null,             // null = contenido predeterminado; objeto = personalizado
+      shape: 'vertical',        // forma del tablero
     };
     this.engine = null;
     this.seats = null;          // [{ pid, pub, name, human, away, left }] alineado con engine.players
@@ -388,6 +389,7 @@ class Room {
       st.size = +s.size;
       st.counts = null;   // al cambiar de tamaño vuelve al contenido predeterminado
     }
+    if (typeof s.shape === 'string') st.shape = validShape(s.shape);
     if (s.counts === null) st.counts = null;
     else if (s.counts && typeof s.counts === 'object') {
       const c = sanitizeCounts(st.size, s.counts);
@@ -464,7 +466,7 @@ class Room {
         ? { id: s.pub, name: s.name, color: m.color, piece: m.piece, cpu: false }
         : { id: null, name: s.name, color: cpuColors[i - this.members.length], piece: PIECE_KEYS[crypto.randomInt(PIECE_KEYS.length)], cpu: true };
     });
-    this.layout = generateLayout(st.size, st.counts);
+    this.layout = generateLayout(st.size, st.counts, st.shape);
     this.options = { bounce: st.bounce, sixExtra: st.sixExtra, duels: st.duels, duelMode: st.duelMode, dice: st.dice };
     this.engine = new Engine({ layout: this.layout, players: this.players, options: this.options });
     this.status = 'playing';

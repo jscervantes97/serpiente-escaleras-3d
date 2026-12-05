@@ -715,3 +715,9 @@ html { font-size: 18px; }
 .bc-meter.over .bar i { background: #e5484d; }
 .bc-grid.edit { grid-template-columns: 1fr; }
 @media (max-width: 340px) { .bc-grid { grid-template-columns: 1fr; } }
+
+/* ---------- Forma del tablero ---------- */
+.shape-picker button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding-top: 6px; padding-bottom: 6px; }
+.shape-picker .sh-icon { font-size: 1.25rem; line-height: 1.1; }
+.shape-picker small { font-size: .72rem; }
+.shape-picker button:disabled:not(.active) { opacity: .5; }

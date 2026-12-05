@@ -1,6 +1,17 @@
 // "Contenido del tablero": muestra cuántas serpientes, escaleras, etc. trae el tablero
 // y, en modo Personalizado, deja cambiarlas (mínimo 1). Lo usan la partida local y la sala en línea.
-import { BOARD_ITEMS, defaultCounts, itemMax, cellsNeeded, cellsAvailable } from './config.js';
+import { BOARD_ITEMS, defaultCounts, itemMax, cellsNeeded, cellsAvailable, BOARD_SHAPES } from './config.js';
+
+/** Selector de forma del tablero (vertical, horizontal, caracol, triángulo). */
+export function renderShapePicker(el, { shape, editable, onChange }) {
+  el.innerHTML = Object.entries(BOARD_SHAPES).map(([k, s]) => `
+    <button data-shape="${k}" class="${k === shape ? 'active' : ''}" title="${s.desc}" ${editable ? '' : 'disabled'}>
+      <span class="sh-icon">${s.icon}</span><small>${s.name}</small>
+    </button>`).join('');
+  if (editable) el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.shape !== shape) onChange(b.dataset.shape);
+  }));
+}
 
 /**
  * el: contenedor · total: tamaño del tablero · counts: null (predeterminado) u objeto (personalizado)

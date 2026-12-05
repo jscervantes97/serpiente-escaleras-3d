@@ -96,6 +96,13 @@ Variables de entorno opcionales: `DATA_DIR` (carpeta de perfiles), `AFK_MS` (ina
 - **Sorteo inicial**: antes de empezar, todos tiran un dado y el más alto empieza; los demás siguen en orden de su tiro. Si hay empate, sólo los empatados vuelven a tirar.
 - **Dados**: 1 en el tablero de 100; hasta 2 en el de 200 y hasta 3 en el de 300. Se suman.
 - **Ranking** en vivo ordenado por cercanía a la meta.
+- **Forma del tablero** (se elige al crear la partida; en línea la elige el anfitrión):
+  - ↕️ **Vertical**: filas de 10 hacia arriba (100 = 10×10, 200 = 10×20, 300 = 10×30).
+  - ↔️ **Horizontal**: a lo ancho (100 = 20×5, 200 = 20×10, 300 = 30×10).
+  - 🌀 **Caracol**: el camino da vueltas por la orilla hacia adentro y la meta queda al centro.
+  - 🔺 **Triángulo**: pirámide de filas cada vez más cortas; la meta está en la punta.
+  - Las ranitas, la ranita robot y la bomba brincan por la figura y rebotan en sus orillas.
+- **Contador de casillas**: mientras tu ficha avanza, un globito encima de ella muestra cuántas casillas le faltan.
 - **Contenido del tablero**: en *Predeterminado* se muestra lo que trae cada tamaño (por cada 100 casillas: 10 serpientes, 10 escaleras, 10 tuberías, 5 misteriosas, 5 ranitas, 2 ranitas robot, 5 cucharas y 2 cañones). En *Personalizado* aparecen esos mismos valores para cambiarlos: mínimo 1 de cada uno, con un tope por tipo y por el espacio del tablero. La zona final siempre agrega 1 serpiente, 1 escalera y 1 tubería más, así que con el mínimo habrá 2 de esas. En línea sólo el anfitrión lo cambia.
 - **¡Pal lobby!** 🏠: cuando a alguien lo regresan a la salida aparece al azar *Pal lobby pa*, *Pal lobby* o *Pal Lobby Crack*; y si una casilla misteriosa manda a todos al inicio: *¡Órale todos, a chingar a su madre pa' allá!*
 - **Tuberías** 🟢: al caer en una entras y sales por otra al azar — puedes avanzar o retroceder.
@@ -106,8 +113,8 @@ Variables de entorno opcionales: `DATA_DIR` (carpeta de perfiles), `AFK_MS` (ina
   - 🎯 **Disparo al rival**: te dispara a la casilla de otro jugador y se arma un duelo.
   - 💣 **Bala rebotadora**: rebota 5 veces por el tablero; a quien le pegue en el último rebote queda **aturdido 2 turnos**.
   - 💥 **Bala directa**: le dispara a un jugador al azar, que queda **aturdido 2 turnos**.
-- **Bomba escondida** 💣: al caer en una casilla sin efecto hay un 30% de que explote una bomba. Te lanza de 1 a 3 casillas en una dirección al azar y quedas **aturdido de 2 a 4 turnos** (no te puedes mover; se ven estrellitas 💫 sobre tu ficha).
-- **Cuchara** 🥄 (5 por cada 100): aparece el letrero *¿Cuchara? 😎* y la cuchara te lanza como catapulta a una casilla al azar de todo el tablero (nunca a la meta). Donde caigas se activan escaleras, serpientes y tuberías.
+- **Bomba escondida** 💣: al caer en una casilla sin efecto hay un 10% de que explote una bomba. Sales volando en parábola, girando, de 1 a 3 casillas en una dirección al azar y quedas **aturdido de 2 a 4 turnos** (no te puedes mover; se ven estrellitas 💫 sobre tu ficha).
+- **Cuchara** 🥄 (5 por cada 100): aparece el letrero *¿Cuchara?* y la cuchara te lanza como catapulta a una casilla al azar de todo el tablero (nunca a la meta). Donde caigas se activan escaleras, serpientes y tuberías.
 - **Casillas misteriosas** ❓ (5 por cada 100): una ruleta elige un evento. Lo que pase ahí no activa escaleras, serpientes, tuberías ni duelos.
   - 🔀 **Revolución**: todos cambian de lugar al azar.
   - 🔄 **Cambio de lugares**: dos jugadores al azar intercambian posiciones.

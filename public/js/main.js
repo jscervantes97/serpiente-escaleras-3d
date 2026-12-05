@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Board } from './board.js';
 import { Dice } from './dice.js';
 import { DiceView } from './diceview.js';
-import { renderBoardConfig } from './boardconfig.js';
+import { renderBoardConfig, renderShapePicker } from './boardconfig.js';
 import { Confetti } from './confetti.js';
 import { Presenter } from './presenter.js';
 import { LocalMatch } from './local.js';
@@ -12,7 +12,7 @@ import { createUI } from './ui.js';
 import { sfx } from './audio.js';
 import { settings, tween, ease, $, esc } from './utils.js';
 import {
-  PLAYER_COLORS, BOARD_SIZES, DUEL_MODES, generateLayout, maxDiceFor,
+  PLAYER_COLORS, BOARD_SIZES, DUEL_MODES, generateLayout, maxDiceFor, validShape,
   REACTION_EMOJIS, REACTION_PHRASES, REACTION_MAX,
   MAX_PLAYERS, PIECES, pieceBadge, validPiece, validColor, freeColor,
 } from './config.js';
@@ -82,7 +82,7 @@ function homeCameraPosition() {
   const aspect = window.innerWidth / window.innerHeight;
   const vfov = THREE.MathUtils.degToRad(camera.fov);
   const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
-  const halfW = (board ? board.cols : 10) / 2 + 0.9;                     // ancho + marco y salida
+  const halfW = Math.min(board ? board.cols : 10, 16) / 2 + 0.9;         // ancho (hasta 16) + marco y salida
   const halfD = (Math.min(board ? board.rows : 10, 10) / 2 + 0.5) * 0.82; // el fondo se ve en perspectiva
   const dist = Math.max(halfW / Math.tan(hfov / 2), halfD / Math.tan(vfov / 2));
   return homeTarget().addScaledVector(VIEW_DIR, dist);
@@ -185,6 +185,14 @@ function renderBoardContent() {
   });
 }
 renderBoardContent();
+let boardShape = validShape(saved?.shape);
+function renderShape() {
+  renderShapePicker($('#board-shape'), {
+    shape: boardShape, editable: true,
+    onChange: s => { boardShape = s; renderShape(); buildBoard(generateLayout(boardSize, boardCounts, boardShape)); },
+  });
+}
+renderShape();
 const playerDraft = Array.from({ length: MAX_PLAYERS }, (_, i) => ({
   name: saved?.players?.[i]?.name || `Jugador ${i + 1}`,
   cpu: saved?.players?.[i]?.cpu ?? i > 0,
@@ -323,7 +331,7 @@ $('#board-size').addEventListener('click', e => {
   boardCounts = countsBySize[boardSize] || null;
   renderBoardContent();
   renderSetupRows();
-  buildBoard(generateLayout(boardSize, boardCounts));   // vista previa detrás del menú
+  buildBoard(generateLayout(boardSize, boardCounts, boardShape));   // vista previa detrás del menú
   renderDice();
 });
 
@@ -351,7 +359,7 @@ function startLocal() {
   };
   try {
     localStorage.setItem('sye3d', JSON.stringify({
-      count: playerCount, size: boardSize, players: playerDraft, dice: diceCount, countsBySize,
+      count: playerCount, size: boardSize, players: playerDraft, dice: diceCount, countsBySize, shape: boardShape,
       bounce: options.bounce, six: options.sixExtra, duel: options.duels, duelMode: options.duelMode,
     }));
   } catch { /* sin almacenamiento */ }
@@ -361,7 +369,7 @@ function startLocal() {
 
 function launchLocal() {
   mode = 'local';
-  buildBoard(generateLayout(boardSize, boardCounts));   // reparto nuevo al azar en cada partida
+  buildBoard(generateLayout(boardSize, boardCounts, boardShape));   // reparto nuevo al azar en cada partida
   local = new LocalMatch(presenter);
   local.start(board, lastLocal.configs, lastLocal.options);
   $('#btn-again').disabled = false;
@@ -673,7 +681,7 @@ await Promise.race([
   document.fonts?.load('bold 56px Fredoka').catch(() => {}),
   new Promise(r => setTimeout(r, 2000)),
 ]);
-buildBoard(generateLayout(boardSize, boardCounts));
+buildBoard(generateLayout(boardSize, boardCounts, boardShape));
 renderSetupRows();
 renderDice();
 renderDuelMode();

@@ -6,6 +6,83 @@ export const TILE_TOP = 0.12;     // altura de la cara superior de las casillas
 export const PIPE_H = 0.5;        // altura de las tuberías
 export const BOARD_SIZES = [100, 200, 300];
 
+/* =========================================================
+   Forma del tablero
+   ========================================================= */
+export const BOARD_SHAPES = {
+  vertical:   { icon: '↕️', name: 'Vertical',   desc: 'Filas de 10, hacia arriba' },
+  horizontal: { icon: '↔️', name: 'Horizontal', desc: 'Tablero a lo ancho' },
+  spiral:     { icon: '🌀', name: 'Caracol',    desc: 'Espiral de afuera hacia el centro' },
+  triangle:   { icon: '🔺', name: 'Triángulo',  desc: 'Pirámide: la meta en la punta' },
+};
+export const SHAPE_KEYS = Object.keys(BOARD_SHAPES);
+export const validShape = s => (SHAPE_KEYS.includes(s) ? s : 'vertical');
+
+/**
+ * Geometría de un tablero: posición (x = columna, y = fila; la fila 0 es la de enfrente)
+ * de cada casilla 1..total. x puede ser .5 en el triángulo (filas como ladrillos).
+ * Devuelve { shape, cols, rows, xy: [null, [x, y], ...], band: [null, n...], at(x, y) → casilla|null }.
+ */
+const gridCache = new Map();
+export function boardGrid(total, shape = 'vertical') {
+  shape = validShape(shape);
+  const key = `${shape}:${total}`;
+  if (gridCache.has(key)) return gridCache.get(key);
+  const xy = [null], band = [null];
+  let cols, rows;
+  const snake = (W, H) => {   // filas en zigzag, de abajo hacia arriba
+    for (let n = 0; n < W * H; n++) {
+      const r = Math.floor(n / W);
+      const c = n % W;
+      xy.push([r % 2 ? W - 1 - c : c, r]);
+      band.push(r);
+    }
+  };
+  if (shape === 'horizontal') {
+    cols = total <= 100 ? 20 : total / 10;
+    rows = total / cols;
+    snake(cols, rows);
+  } else if (shape === 'spiral') {
+    cols = total <= 100 ? 10 : 20;
+    rows = total / cols;
+    // de la esquina de enfrente a la izquierda, por la orilla y hacia adentro (meta al centro)
+    let x0 = 0, x1 = cols - 1, y0 = 0, y1 = rows - 1, ring = 0;
+    while (xy.length <= total) {
+      for (let x = x0; x <= x1 && xy.length <= total; x++) { xy.push([x, y0]); band.push(ring); }
+      for (let y = y0 + 1; y <= y1 && xy.length <= total; y++) { xy.push([x1, y]); band.push(ring); }
+      for (let x = x1 - 1; x >= x0 && y1 > y0 && xy.length <= total; x--) { xy.push([x, y1]); band.push(ring); }
+      for (let y = y1 - 1; y > y0 && x1 > x0 && xy.length <= total; y--) { xy.push([x0, y]); band.push(ring); }
+      x0++; x1--; y0++; y1--; ring++;
+    }
+  } else if (shape === 'triangle') {
+    // filas impares de largo (1, 3, 5…) de la punta a la base; lo que sobra alarga las filas de abajo
+    const n = Math.floor(Math.sqrt(total));
+    const lens = Array.from({ length: n }, (_, i) => 2 * (n - 1 - i) + 1);   // de la base a la punta
+    for (let i = 0, extra = total - n * n; extra > 0; i = (i + 1) % n, extra--) lens[i]++;
+    rows = n;
+    cols = lens[0];
+    lens.forEach((len, r) => {
+      const left = (cols - len) / 2;
+      for (let c = 0; c < len; c++) {
+        xy.push([left + (r % 2 ? len - 1 - c : c), r]);
+        band.push(r);
+      }
+    });
+  } else {
+    cols = 10;
+    rows = total / cols;
+    snake(cols, rows);
+  }
+  const index = new Map();
+  for (let i = 1; i <= total; i++) index.set(`${xy[i][0] * 2}:${xy[i][1]}`, i);
+  // casilla en (x, y): exacta o, en filas desfasadas, la que quede a media casilla
+  const at = (x, y) => index.get(`${Math.round(x * 2)}:${y}`)
+    ?? index.get(`${Math.round(x * 2) - 1}:${y}`) ?? index.get(`${Math.round(x * 2) + 1}:${y}`) ?? null;
+  const g = { shape, total, cols, rows, xy, band, at };
+  gridCache.set(key, g);
+  return g;
+}
+
 export const PLAYER_COLORS = [
   { name: 'Rojo',     hex: 0xe63946, css: '#e63946' },
   { name: 'Azul',     hex: 0x3a86ff, css: '#3a86ff' },
@@ -125,10 +202,12 @@ export function sanitizeCounts(total, counts) {
  * counts (opcional): cantidades personalizadas { snakes, ladders, pipes, mystery, frogs, robots, spoons, cannons };
  * a cada una se le suman las de la zona final.
  */
-export function generateLayout(total, counts = null) {
+export function generateLayout(total, counts = null, shape = 'vertical') {
+  shape = validShape(shape);
   const N = counts ? sanitizeCounts(total, counts) : defaultCounts(total);
-  const rows = total / COLS;
-  const rowOf = n => Math.floor((n - 1) / COLS);
+  const G = boardGrid(total, shape);
+  const { cols, rows } = G;
+  const rowOf = n => G.xy[n][1];
   const used = new Set([1, total, total - 1]);   // la penúltima siempre queda vacía
   const ladders = {};
   const snakes = {};
@@ -232,7 +311,7 @@ export function generateLayout(total, counts = null) {
   const cannons = [];
   spread(cannons, N.cannons, 5, total - 6);
 
-  return { total, cols: COLS, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons };
+  return { total, shape, cols, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons };
 }
 
 // Consecuencias posibles de un duelo

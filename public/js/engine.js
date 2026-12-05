@@ -4,6 +4,7 @@
 import {
   DUEL_MODES, MYSTERY_EVENTS, FROG_DIRS, FROG_MAX_JUMPS,
   CANNON_BOUNCES, CANNON_FREEZE, CANNON_AIM, BOMB_CHANCE, BOMB_MAX_JUMPS, BOMB_STUN,
+  boardGrid,
 } from './config.js';
 
 const MAX_CHAIN = 6;   // máximo de casillas especiales encadenadas en una misma jugada
@@ -13,20 +14,26 @@ const MAX_CHAIN = 6;   // máximo de casillas especiales encadenadas en una mism
  * (rebota en las orillas). Función pura: la usan el motor y la vista previa de la ranita robot.
  */
 export function frogPath(layout, pos, dirIdx, jumps) {
-  const { cols, rows } = layout;
-  let row = Math.floor((pos - 1) / cols);
-  let col = (pos - 1) % cols;
-  if (row % 2 === 1) col = cols - 1 - col;
+  const G = boardGrid(layout.total, layout.shape);
+  let cell = pos;
   let { dr, dc } = FROG_DIRS[dirIdx];
   const path = [], bounces = [];
   for (let k = 0; k < jumps; k++) {
-    let bounced = false;
-    if (col + dc < 0 || col + dc >= cols) { dc = -dc; bounced = true; }
-    if (row + dr < 0 || row + dr >= rows) { dr = -dr; bounced = true; }
-    if (bounced) bounces.push(k);
-    row += dr;
-    col += dc;
-    path.push(row * cols + (row % 2 === 1 ? cols - 1 - col : col) + 1);
+    const [x, y] = G.xy[cell];
+    let next = G.at(x + dc, y + dr);
+    if (next == null) {
+      // topó con la orilla: rebota (cambia de sentido de lado, de fondo o ambos)
+      // (en la punta del triángulo, si no hay ninguna, se baja o se va de lado)
+      for (const [a, b] of [[-dc, dr], [dc, -dr], [-dc, -dr], [dc, -1], [-dc, -1], [0, -1], [1, 0], [-1, 0], [0, 1]]) {
+        if (!a && !b) continue;
+        next = G.at(x + a, y + b);
+        if (next != null) { dc = a; dr = b; break; }
+      }
+      if (next == null) break;   // sin salida (no debería pasar)
+      bounces.push(k);
+    }
+    cell = next;
+    path.push(cell);
   }
   return { path, bounces };
 }
@@ -315,19 +322,6 @@ export class Engine {
   }
 
   /* ---------- Ranita 🐸 ---------- */
-  rowCol(n) {
-    const cols = this.layout.cols;
-    const row = Math.floor((n - 1) / cols);
-    let col = (n - 1) % cols;
-    if (row % 2 === 1) col = cols - 1 - col;
-    return { row, col };
-  }
-
-  cellAt(row, col) {
-    const cols = this.layout.cols;
-    return row * cols + (row % 2 === 1 ? cols - 1 - col : col) + 1;
-  }
-
   /**
    * Brinco de ranita: una ruleta elige la dirección (8 posibles) y cuántas casillas (1 a 6).
    * Brinca de una en una; si topa con la orilla del tablero rebota (como al pasarse de la meta).
