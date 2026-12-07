@@ -1393,26 +1393,22 @@ const shuffle = arr => {
 /* =========================================================
    Contenido del tablero (predeterminado o personalizado)
    ========================================================= */
-// per100: cantidad predeterminada por cada 100 casillas
-// base + grow: en 100 casillas hay `base` y por cada 100 casillas más se suman `grow`
-//   (serpientes y tuberías: 10 en 100, 15 en 200, 20 en 300)
+// per100: cantidad predeterminada por cada 100 casillas (en 200 es el doble y en 300 el triple)
 // max100: tope por cada 100 · cells: casillas que ocupa cada una · extra: las que agrega la zona final (siempre)
 const BOARD_ITEMS = [
-  { key: 'snakes',  icon: '🐍', name: 'Serpientes',    base: 10, grow: 5,   max100: 15, cells: 2, extra: 1 },
-  { key: 'ladders', icon: '🪜', name: 'Escaleras',     per100: 10,          max100: 15, cells: 2, extra: 1 },
-  { key: 'pipes',   icon: '🟢', name: 'Tuberías',      base: 10, grow: 5,   max100: 15, cells: 1, extra: 1 },
-  { key: 'mystery', icon: '❓', name: 'Misteriosas',   per100: 5,           max100: 10, cells: 1, extra: 0 },
-  { key: 'frogs',   icon: '🐸', name: 'Ranitas',       per100: 5,           max100: 10, cells: 1, extra: 0 },
-  { key: 'robots',  icon: '🤖', name: 'Ranitas robot', base: 5, grow: 2.5,  max100: 8,  cells: 1, extra: 0 },
-  { key: 'spoons',  icon: '🥄', name: 'Cucharas',      per100: 5,           max100: 10, cells: 1, extra: 0 },
-  { key: 'cannons', icon: '💣', name: 'Cañones',       base: 5, grow: 2.5,  max100: 8,  cells: 1, extra: 0 },
-  { key: 'rockets', icon: '🚀', name: 'Cohetes',       base: 2, grow: 1,    max100: 5,  cells: 1, extra: 0 },
+  { key: 'snakes',  icon: '🐍', name: 'Serpientes',    per100: 10, max100: 15, cells: 2, extra: 1 },
+  { key: 'ladders', icon: '🪜', name: 'Escaleras',     per100: 10, max100: 15, cells: 2, extra: 1 },
+  { key: 'pipes',   icon: '🟢', name: 'Tuberías',      per100: 5,  max100: 10, cells: 1, extra: 1 },
+  { key: 'mystery', icon: '❓', name: 'Misteriosas',   per100: 5,  max100: 10, cells: 1, extra: 0 },
+  { key: 'frogs',   icon: '🐸', name: 'Ranitas',       per100: 5,  max100: 10, cells: 1, extra: 0 },
+  { key: 'robots',  icon: '🤖', name: 'Ranitas robot', per100: 5,  max100: 10, cells: 1, extra: 0 },
+  { key: 'spoons',  icon: '🥄', name: 'Cucharas',      per100: 5,  max100: 10, cells: 1, extra: 0 },
+  { key: 'cannons', icon: '💣', name: 'Cañones',       per100: 5,  max100: 10, cells: 1, extra: 0 },
+  { key: 'rockets', icon: '🚀', name: 'Cohetes',       per100: 5,  max100: 10, cells: 1, extra: 0 },
 ];
 
 /** Cantidad predeterminada de un tipo para un tablero de `total` casillas. */
-const itemDefault = (item, total) => item.per100 != null
-  ? Math.round(item.per100 * total / 100)
-  : Math.round(item.base + item.grow * (total / 100 - 1));
+const itemDefault = (item, total) => Math.round(item.per100 * total / 100);
 
 /** Cantidades predeterminadas para un tablero (sin contar los extra de la zona final). */
 const defaultCounts = total =>
