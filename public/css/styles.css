@@ -721,3 +721,103 @@ html { font-size: 18px; }
 .shape-picker .sh-icon { font-size: 1.25rem; line-height: 1.1; }
 .shape-picker small { font-size: .72rem; }
 .shape-picker button:disabled:not(.active) { opacity: .5; }
+
+/* ---------- Bomba con cables 💣 ---------- */
+#wires, #aim {
+  --tf: translate(-50%, -50%);
+  position: fixed; top: 50%; left: 50%; transform: var(--tf);
+  width: min(400px, calc(100% - 24px)); z-index: 14;
+  color: #fff; border-radius: 20px; padding: 14px 16px 16px; text-align: center;
+  box-shadow: 0 16px 40px rgba(0,0,0,.55), 0 0 0 2px rgba(255, 90, 60, .6);
+  background: linear-gradient(160deg, rgba(70, 22, 18, .97), rgba(22, 12, 12, .97));
+  animation: pop-panel .3s ease-out;
+}
+@keyframes pop-panel { from { transform: var(--tf) scale(.92); opacity: 0; } to { transform: var(--tf) scale(1); opacity: 1; } }
+.wires-title { color: #ffd2a8; text-shadow: 0 0 14px rgba(255, 80, 40, .8); }
+.wires-who, .aim-who { margin-top: 4px; font-size: .9rem; opacity: .92; }
+.wires-bomb {
+  margin: 12px auto 0; padding: 10px 12px 14px; border-radius: 16px; max-width: 330px;
+  background: linear-gradient(180deg, #3a3f4a, #23262e); box-shadow: inset 0 0 0 3px #555c6b, 0 6px 16px rgba(0,0,0,.4);
+}
+.wires-timer {
+  display: inline-block; font: 700 1.5rem/1 'Courier New', monospace; color: #ff4d3d; letter-spacing: 3px;
+  background: #120707; padding: 6px 12px; border-radius: 8px; box-shadow: inset 0 0 8px rgba(255, 60, 40, .5);
+  text-shadow: 0 0 8px rgba(255, 60, 40, .9);
+}
+.wires-blink { animation: wires-blink 1s steps(1) infinite; }
+@keyframes wires-blink { 50% { opacity: .2; } }
+.wires-row { display: flex; justify-content: center; gap: 14px; margin-top: 12px; height: 120px; }
+.wire {
+  position: relative; width: 38px; border: 0; padding: 0; background: transparent; cursor: pointer;
+  --c: #e5484d;
+}
+.wire::before, .wire::after {   /* terminales */
+  content: ''; position: absolute; left: 50%; width: 22px; height: 10px; margin-left: -11px;
+  background: #b9bec9; border-radius: 3px; box-shadow: inset 0 -2px 0 rgba(0,0,0,.25);
+}
+.wire::before { top: 0; }
+.wire::after { bottom: 0; }
+.wire i {   /* las dos mitades del cable */
+  position: absolute; left: 50%; width: 10px; margin-left: -5px; background: var(--c); border-radius: 5px;
+  box-shadow: inset -2px 0 0 rgba(0,0,0,.25); transition: transform .35s ease-out;
+}
+.wire .w-top { top: 8px; height: 52px; transform-origin: top center; }
+.wire .w-bot { bottom: 8px; height: 52px; transform-origin: bottom center; }
+.wire:not(:disabled):hover i { filter: brightness(1.2); box-shadow: 0 0 10px var(--c); }
+.wire:not(:disabled):hover .w-top { transform: translateY(-2px); }
+.wire:disabled { cursor: default; }
+.wire.cut .w-top { height: 44px; transform: rotate(14deg); }
+.wire.cut .w-bot { height: 44px; transform: rotate(-14deg); }
+.wire .w-mark {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0); font-size: 1.3rem;
+  transition: transform .3s cubic-bezier(.3, 1.6, .5, 1);
+}
+.wire.cut .w-mark { transform: translate(-50%, -50%) scale(1); }
+.wire.ok .w-mark::before { content: '✅'; }
+.wire.bad .w-mark::before { content: '💥'; }
+.wires-status { margin-top: 12px; font-size: .95rem; min-height: 2.6em; }
+.wires-status small { opacity: .75; }
+#wires.waiting .wires-bomb { opacity: .85; }
+#wires.boom { animation: wires-shake .5s ease-in-out; box-shadow: 0 0 0 3px #ff3b1f, 0 0 60px rgba(255, 80, 30, .8); }
+#wires.safe { box-shadow: 0 0 0 3px #3ecf6e, 0 0 40px rgba(62, 207, 110, .6); }
+#wires.safe .wires-timer { color: #3ecf6e; text-shadow: 0 0 8px rgba(62, 207, 110, .9); }
+#wires.safe .wires-blink, #wires.boom .wires-blink { animation: none; }
+@keyframes wires-shake {
+  0%, 100% { transform: var(--tf); }
+  20% { transform: var(--tf) translate(-10px, 4px); }
+  40% { transform: var(--tf) translate(9px, -5px); }
+  60% { transform: var(--tf) translate(-6px, 3px); }
+  80% { transform: var(--tf) translate(4px, 0); }
+}
+
+
+/* ---------- Cañón: elegir a quién dispararle 🎯 ---------- */
+#aim { box-shadow: 0 16px 40px rgba(0,0,0,.55), 0 0 0 2px rgba(255, 159, 90, .65);
+  background: linear-gradient(160deg, rgba(90, 40, 16, .97), rgba(30, 18, 12, .97)); }
+.aim-title { color: #ffd2a8; text-shadow: 0 0 14px rgba(255, 120, 40, .8); }
+.aim-list { display: grid; gap: 6px; margin-top: 10px; max-height: 46vh; overflow-y: auto; }
+.aim-t {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: 12px;
+  background: rgba(255,255,255,.1); color: #fff; font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+}
+.aim-t .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px rgba(255,255,255,.6); }
+.aim-t .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aim-t small { opacity: .7; }
+.aim-t:hover:not(:disabled) { background: rgba(255,255,255,.18); }
+.aim-t.on { background: rgba(229, 72, 77, .55); box-shadow: 0 0 0 2px #ff6b5a; }
+.aim-t.on .nm::after { content: ' 🎯'; }
+.aim-t:disabled { cursor: default; }
+.aim-go { width: 100%; margin-top: 10px; font-size: 1.15rem; }
+
+@media (max-width: 760px) {
+  #wires, #aim { --tf: translateX(-50%); top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
+  .wires-row { height: 96px; }
+  .wire .w-top, .wire .w-bot { height: 40px; }
+  .wire.cut .w-top, .wire.cut .w-bot { height: 34px; }
+  .aim-list { max-height: 30vh; }
+}
+@media (max-height: 500px) {
+  #wires, #aim { --tf: translateX(-50%); top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
+  .wires-row { height: 80px; }
+  .wire .w-top, .wire .w-bot { height: 32px; }
+}

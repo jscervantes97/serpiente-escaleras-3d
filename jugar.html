@@ -731,6 +731,106 @@ html { font-size: 18px; }
 .shape-picker .sh-icon { font-size: 1.25rem; line-height: 1.1; }
 .shape-picker small { font-size: .72rem; }
 .shape-picker button:disabled:not(.active) { opacity: .5; }
+
+/* ---------- Bomba con cables 💣 ---------- */
+#wires, #aim {
+  --tf: translate(-50%, -50%);
+  position: fixed; top: 50%; left: 50%; transform: var(--tf);
+  width: min(400px, calc(100% - 24px)); z-index: 14;
+  color: #fff; border-radius: 20px; padding: 14px 16px 16px; text-align: center;
+  box-shadow: 0 16px 40px rgba(0,0,0,.55), 0 0 0 2px rgba(255, 90, 60, .6);
+  background: linear-gradient(160deg, rgba(70, 22, 18, .97), rgba(22, 12, 12, .97));
+  animation: pop-panel .3s ease-out;
+}
+@keyframes pop-panel { from { transform: var(--tf) scale(.92); opacity: 0; } to { transform: var(--tf) scale(1); opacity: 1; } }
+.wires-title { color: #ffd2a8; text-shadow: 0 0 14px rgba(255, 80, 40, .8); }
+.wires-who, .aim-who { margin-top: 4px; font-size: .9rem; opacity: .92; }
+.wires-bomb {
+  margin: 12px auto 0; padding: 10px 12px 14px; border-radius: 16px; max-width: 330px;
+  background: linear-gradient(180deg, #3a3f4a, #23262e); box-shadow: inset 0 0 0 3px #555c6b, 0 6px 16px rgba(0,0,0,.4);
+}
+.wires-timer {
+  display: inline-block; font: 700 1.5rem/1 'Courier New', monospace; color: #ff4d3d; letter-spacing: 3px;
+  background: #120707; padding: 6px 12px; border-radius: 8px; box-shadow: inset 0 0 8px rgba(255, 60, 40, .5);
+  text-shadow: 0 0 8px rgba(255, 60, 40, .9);
+}
+.wires-blink { animation: wires-blink 1s steps(1) infinite; }
+@keyframes wires-blink { 50% { opacity: .2; } }
+.wires-row { display: flex; justify-content: center; gap: 14px; margin-top: 12px; height: 120px; }
+.wire {
+  position: relative; width: 38px; border: 0; padding: 0; background: transparent; cursor: pointer;
+  --c: #e5484d;
+}
+.wire::before, .wire::after {   /* terminales */
+  content: ''; position: absolute; left: 50%; width: 22px; height: 10px; margin-left: -11px;
+  background: #b9bec9; border-radius: 3px; box-shadow: inset 0 -2px 0 rgba(0,0,0,.25);
+}
+.wire::before { top: 0; }
+.wire::after { bottom: 0; }
+.wire i {   /* las dos mitades del cable */
+  position: absolute; left: 50%; width: 10px; margin-left: -5px; background: var(--c); border-radius: 5px;
+  box-shadow: inset -2px 0 0 rgba(0,0,0,.25); transition: transform .35s ease-out;
+}
+.wire .w-top { top: 8px; height: 52px; transform-origin: top center; }
+.wire .w-bot { bottom: 8px; height: 52px; transform-origin: bottom center; }
+.wire:not(:disabled):hover i { filter: brightness(1.2); box-shadow: 0 0 10px var(--c); }
+.wire:not(:disabled):hover .w-top { transform: translateY(-2px); }
+.wire:disabled { cursor: default; }
+.wire.cut .w-top { height: 44px; transform: rotate(14deg); }
+.wire.cut .w-bot { height: 44px; transform: rotate(-14deg); }
+.wire .w-mark {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0); font-size: 1.3rem;
+  transition: transform .3s cubic-bezier(.3, 1.6, .5, 1);
+}
+.wire.cut .w-mark { transform: translate(-50%, -50%) scale(1); }
+.wire.ok .w-mark::before { content: '✅'; }
+.wire.bad .w-mark::before { content: '💥'; }
+.wires-status { margin-top: 12px; font-size: .95rem; min-height: 2.6em; }
+.wires-status small { opacity: .75; }
+#wires.waiting .wires-bomb { opacity: .85; }
+#wires.boom { animation: wires-shake .5s ease-in-out; box-shadow: 0 0 0 3px #ff3b1f, 0 0 60px rgba(255, 80, 30, .8); }
+#wires.safe { box-shadow: 0 0 0 3px #3ecf6e, 0 0 40px rgba(62, 207, 110, .6); }
+#wires.safe .wires-timer { color: #3ecf6e; text-shadow: 0 0 8px rgba(62, 207, 110, .9); }
+#wires.safe .wires-blink, #wires.boom .wires-blink { animation: none; }
+@keyframes wires-shake {
+  0%, 100% { transform: var(--tf); }
+  20% { transform: var(--tf) translate(-10px, 4px); }
+  40% { transform: var(--tf) translate(9px, -5px); }
+  60% { transform: var(--tf) translate(-6px, 3px); }
+  80% { transform: var(--tf) translate(4px, 0); }
+}
+
+
+/* ---------- Cañón: elegir a quién dispararle 🎯 ---------- */
+#aim { box-shadow: 0 16px 40px rgba(0,0,0,.55), 0 0 0 2px rgba(255, 159, 90, .65);
+  background: linear-gradient(160deg, rgba(90, 40, 16, .97), rgba(30, 18, 12, .97)); }
+.aim-title { color: #ffd2a8; text-shadow: 0 0 14px rgba(255, 120, 40, .8); }
+.aim-list { display: grid; gap: 6px; margin-top: 10px; max-height: 46vh; overflow-y: auto; }
+.aim-t {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: 12px;
+  background: rgba(255,255,255,.1); color: #fff; font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+}
+.aim-t .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px rgba(255,255,255,.6); }
+.aim-t .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aim-t small { opacity: .7; }
+.aim-t:hover:not(:disabled) { background: rgba(255,255,255,.18); }
+.aim-t.on { background: rgba(229, 72, 77, .55); box-shadow: 0 0 0 2px #ff6b5a; }
+.aim-t.on .nm::after { content: ' 🎯'; }
+.aim-t:disabled { cursor: default; }
+.aim-go { width: 100%; margin-top: 10px; font-size: 1.15rem; }
+
+@media (max-width: 760px) {
+  #wires, #aim { --tf: translateX(-50%); top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
+  .wires-row { height: 96px; }
+  .wire .w-top, .wire .w-bot { height: 40px; }
+  .wire.cut .w-top, .wire.cut .w-bot { height: 34px; }
+  .aim-list { max-height: 30vh; }
+}
+@media (max-height: 500px) {
+  #wires, #aim { --tf: translateX(-50%); top: calc(8px + var(--safe-t)); bottom: auto; width: min(380px, 60vw); }
+  .wires-row { height: 80px; }
+  .wire .w-top, .wire .w-bot { height: 32px; }
+}
 </style>
   <script type="importmap">
     {
@@ -1051,6 +1151,23 @@ html { font-size: 18px; }
     <button class="btn primary robot-go">🚀 ¡Brincar!</button>
   </div>
 
+  <div id="wires" class="hidden">
+    <div class="duel-title wires-title">💣 ¡BOMBA! 💣</div>
+    <div class="wires-who"></div>
+    <div class="wires-bomb">
+      <div class="wires-timer">00:0<span class="wires-blink">3</span></div>
+      <div class="wires-row"></div>
+    </div>
+    <div class="wires-status"></div>
+  </div>
+
+  <div id="aim" class="hidden">
+    <div class="duel-title aim-title">🎯 ¡TÚ APUNTAS! 🎯</div>
+    <div class="aim-who"></div>
+    <div class="aim-list"></div>
+    <button class="btn primary aim-go" disabled>🔥 ¡Fuego!</button>
+  </div>
+
   <div id="draw" class="hidden">
     <div class="duel-title draw-title">🎲 ¿QUIÉN EMPIEZA? 🎲</div>
     <div class="draw-status">Todos tiran un dado: el más alto empieza</div>
@@ -1276,31 +1393,39 @@ const shuffle = arr => {
 /* =========================================================
    Contenido del tablero (predeterminado o personalizado)
    ========================================================= */
-// per100: cantidad predeterminada por cada 100 casillas · max100: tope por cada 100
-// cells: casillas que ocupa cada una · extra: las que agrega la zona final (siempre)
+// per100: cantidad predeterminada por cada 100 casillas
+// base + grow: en 100 casillas hay `base` y por cada 100 casillas más se suman `grow`
+//   (serpientes y tuberías: 10 en 100, 15 en 200, 20 en 300)
+// max100: tope por cada 100 · cells: casillas que ocupa cada una · extra: las que agrega la zona final (siempre)
 const BOARD_ITEMS = [
-  { key: 'snakes',  icon: '🐍', name: 'Serpientes',    per100: 10, max100: 15, cells: 2, extra: 1 },
-  { key: 'ladders', icon: '🪜', name: 'Escaleras',     per100: 10, max100: 15, cells: 2, extra: 1 },
-  { key: 'pipes',   icon: '🟢', name: 'Tuberías',      per100: 10, max100: 15, cells: 1, extra: 1 },
-  { key: 'mystery', icon: '❓', name: 'Misteriosas',   per100: 5,  max100: 10, cells: 1, extra: 0 },
-  { key: 'frogs',   icon: '🐸', name: 'Ranitas',       per100: 5,  max100: 10, cells: 1, extra: 0 },
-  { key: 'robots',  icon: '🤖', name: 'Ranitas robot', per100: 2,  max100: 5,  cells: 1, extra: 0 },
-  { key: 'spoons',  icon: '🥄', name: 'Cucharas',      per100: 5,  max100: 10, cells: 1, extra: 0 },
-  { key: 'cannons', icon: '💣', name: 'Cañones',       per100: 2,  max100: 5,  cells: 1, extra: 0 },
+  { key: 'snakes',  icon: '🐍', name: 'Serpientes',    base: 10, grow: 5,   max100: 15, cells: 2, extra: 1 },
+  { key: 'ladders', icon: '🪜', name: 'Escaleras',     per100: 10,          max100: 15, cells: 2, extra: 1 },
+  { key: 'pipes',   icon: '🟢', name: 'Tuberías',      base: 10, grow: 5,   max100: 15, cells: 1, extra: 1 },
+  { key: 'mystery', icon: '❓', name: 'Misteriosas',   per100: 5,           max100: 10, cells: 1, extra: 0 },
+  { key: 'frogs',   icon: '🐸', name: 'Ranitas',       per100: 5,           max100: 10, cells: 1, extra: 0 },
+  { key: 'robots',  icon: '🤖', name: 'Ranitas robot', base: 5, grow: 2.5,  max100: 8,  cells: 1, extra: 0 },
+  { key: 'spoons',  icon: '🥄', name: 'Cucharas',      per100: 5,           max100: 10, cells: 1, extra: 0 },
+  { key: 'cannons', icon: '💣', name: 'Cañones',       base: 5, grow: 2.5,  max100: 8,  cells: 1, extra: 0 },
+  { key: 'rockets', icon: '🚀', name: 'Cohetes',       base: 2, grow: 1,    max100: 5,  cells: 1, extra: 0 },
 ];
+
+/** Cantidad predeterminada de un tipo para un tablero de `total` casillas. */
+const itemDefault = (item, total) => item.per100 != null
+  ? Math.round(item.per100 * total / 100)
+  : Math.round(item.base + item.grow * (total / 100 - 1));
 
 /** Cantidades predeterminadas para un tablero (sin contar los extra de la zona final). */
 const defaultCounts = total =>
-  Object.fromEntries(BOARD_ITEMS.map(i => [i.key, Math.round(i.per100 * total / 100)]));
+  Object.fromEntries(BOARD_ITEMS.map(i => [i.key, itemDefault(i, total)]));
 
-const itemMax = (item, total) => Math.round(item.max100 * total / 100);
+const itemMax = (item, total) => Math.max(Math.round(item.max100 * total / 100), itemDefault(item, total));
 
 /** Casillas que ocuparía ese contenido (incluye la zona final, la casilla 1 y la meta). */
 const cellsNeeded = counts =>
   BOARD_ITEMS.reduce((s, i) => s + i.cells * ((counts[i.key] ?? 0) + i.extra), 0) + 3;
 
 /** Máximo de casillas especiales que caben (deja aire para que el generador las acomode). */
-const cellsAvailable = total => Math.floor(total * 0.82);
+const cellsAvailable = total => Math.floor(total * 0.88);
 
 /** Limpia unas cantidades personalizadas: enteros entre 1 y el tope de cada tipo. */
 function sanitizeCounts(total, counts) {
@@ -1313,7 +1438,7 @@ function sanitizeCounts(total, counts) {
 
 /**
  * Genera una distribución aleatoria del tablero.
- * counts (opcional): cantidades personalizadas { snakes, ladders, pipes, mystery, frogs, robots, spoons, cannons };
+ * counts (opcional): cantidades personalizadas { snakes, ladders, pipes, mystery, frogs, robots, spoons, cannons, rockets };
  * a cada una se le suman las de la zona final.
  */
 function generateLayout(total, counts = null, shape = 'vertical') {
@@ -1424,8 +1549,10 @@ function generateLayout(total, counts = null, shape = 'vertical') {
   // ---- cañones 💣: 2 por cada 5 cucharas ----
   const cannons = [];
   spread(cannons, N.cannons, 5, total - 6);
+  const rockets = [];
+  spread(rockets, N.rockets, 5, total - 6);
 
-  return { total, shape, cols, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons };
+  return { total, shape, cols, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons, rockets };
 }
 
 // Consecuencias posibles de un duelo
@@ -1478,18 +1605,25 @@ const FROG_MAX_JUMPS = 6;
 
 // Cañón 💣: la ruleta elige uno de estos dos disparos
 const CANNON_MODES = {
-  launch: { icon: '🎯', title: 'Disparo al rival', desc: 'Te dispara a la casilla de otro jugador… ¡y se arma el duelo!' },
+  aim: { icon: '🎯', title: 'Tú apuntas', desc: 'Tú eliges a qué jugador dispararle: queda aturdido 2 turnos.' },
+  launch: { icon: '💨', title: 'Disparo al rival', desc: 'Te dispara a la casilla de otro jugador… ¡y se arma el duelo!' },
   ball: { icon: '💣', title: 'Bala rebotadora', desc: 'La bala rebota 5 veces por el tablero: a quien le pegue en el último rebote queda aturdido 2 turnos.' },
   shoot: { icon: '💥', title: 'Bala directa', desc: 'El cañón le dispara a un jugador al azar: queda aturdido 2 turnos.' },
 };
 const CANNON_BOUNCES = 5;
 const CANNON_FREEZE = 2;      // turnos que queda aturdido a quien le pega una bala
+const CANNON_CHOOSE = 0.55;   // 55%: el jugador elige a quién dispararle; 45%: disparo al azar
 const CANNON_AIM = 0.55;      // probabilidad de que el último rebote vaya hacia un jugador
 
 // Bomba escondida 💣: en casillas sin efecto, a veces hay una bomba
-const BOMB_CHANCE = 0.1;      // 10% al caer en una casilla normal
+const BOMB_CHANCE = 0.2;      // 20% al caer en una casilla normal
+const BOMB_WIRES = [2, 5];    // la bomba trae de 2 a 5 cables (hay que cortar los buenos)
 const BOMB_MAX_JUMPS = 3;     // te lanza de 1 a 3 casillas a la redonda
 const BOMB_STUN = [2, 4];     // y quedas aturdido de 2 a 4 turnos
+
+// Cohete 🚀: cae en cualquier parte del tablero y aturde a todos en una zona cuadrada
+const ROCKET_AREA = [2, 5];   // de 2×2 a 5×5 casillas
+const ROCKET_STUN = [1, 5];   // cada jugador en la zona: de 1 a 5 turnos (al azar)
 
 const MYSTERY_ZONES = ['🏁 Salida', '⛰️ Mitad', '🏆 Casi meta'];
 
@@ -1581,6 +1715,8 @@ class Engine {
     this.frogSet = new Set(layout.frogs || []);
     this.robotSet = new Set(layout.robots || []);
     this.cannonSet = new Set(layout.cannons || []);
+    this.rocketSet = new Set(layout.rockets || []);
+    this.pending = null;        // { kind: 'wires' | 'aim', p, … } mientras el jugador corta cables o apunta
     this.robotPending = null;   // { p, at } mientras el jugador elige el brinco de la ranita robot
     this.canPause = false;      // sólo durante el movimiento del turno se puede pausar para elegir
     this.spoonSet = new Set(layout.spoons || []);
@@ -1589,7 +1725,7 @@ class Engine {
     this.players = players.map((p, i) => ({
       id: p.id ?? null, name: p.name, color: p.color, cpu: !!p.cpu,
       index: i, pos: 0, frozen: 0, frozenKind: null,
-      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, spoons: 0, robots: 0, cannons: 0, duelsWon: 0, duelsLost: 0 },
+      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, spoons: 0, robots: 0, cannons: 0, rockets: 0, bombs: 0, defused: 0, duelsWon: 0, duelsLost: 0 },
     }));
     this.order = this.players.map((_, i) => i);   // orden de turnos (lo decide el sorteo)
     this.current = 0;
@@ -1606,7 +1742,32 @@ class Engine {
     if (this.phase === 'turn') return this.current;
     if (this.phase === 'duel') return this.duel.ra == null ? this.duel.a : this.duel.b;
     if (this.phase === 'robot') return this.robotPending.p;
+    if (this.phase === 'wires' || this.phase === 'aim') return this.pending.p;
     return null;
+  }
+
+  /** Lo que se puede contar de la pausa actual (sin revelar cuáles cables son los buenos). */
+  pendingView() {
+    const q = this.pending;
+    if (!q) return null;
+    if (q.kind === 'wires') return { kind: q.kind, p: q.p, at: q.at, wires: q.wires, need: q.need, cut: q.cut.map(c => ({ ...c })) };
+    return { kind: q.kind, p: q.p, at: q.at, targets: [...q.targets] };
+  }
+
+  /** ¿Se puede detener aquí para que el jugador decida? (sólo en su propio movimiento) */
+  canAsk(p) { return this.canPause && p.index === this.current && !this.robotPending && !this.pending; }
+
+  awaitPending(ev) {
+    this.phase = this.pending.kind;
+    ev.push({ t: 'await', ctx: this.pending.kind, ...this.pendingView() });
+    return ev;
+  }
+
+  /** Después de una pausa (o del movimiento): otra pausa, o lo que sigue del turno. */
+  continueTurn(pi, ev) {
+    if (this.robotPending) return this.awaitRobot(ev);
+    if (this.pending) return this.awaitPending(ev);
+    return this.afterMove(pi, ev);
   }
 
   /** Sorteo inicial: todos tiran un dado; el más alto empieza. Los empatados vuelven a tirar entre ellos. */
@@ -1636,6 +1797,8 @@ class Engine {
     if (this.phase === 'over' || pi !== this.actor) return null;
     this.chain = 0;
     if (this.phase === 'robot') return this.robotChoose(pi, choice);
+    if (this.phase === 'wires') return this.wiresCut(pi, choice);
+    if (this.phase === 'aim') return this.aimChoose(pi, choice);
     return this.phase === 'turn' ? this.turnRoll(pi) : this.duelRoll(pi);
   }
 
@@ -1651,8 +1814,7 @@ class Engine {
     const moved = this.move(p, sum(values), ev);
     this.canPause = false;
     this.turnCtx = { values, moved };
-    if (this.robotPending) return this.awaitRobot(ev);
-    return this.afterMove(pi, ev);
+    return this.continueTurn(pi, ev);
   }
 
   /** Lo que sigue después de mover en el turno: ¿ganó?, ¿duelo?, siguiente turno. */
@@ -1798,10 +1960,12 @@ class Engine {
       this.robot(p, ev);
     } else if (chain && this.cannonSet.has(p.pos)) {
       this.cannon(p, ev);
+    } else if (chain && this.rocketSet.has(p.pos)) {
+      this.rocket(p, ev);
     } else if (chain && this.mysterySet.has(p.pos)) {
       this.mystery(p, ev);
     } else if (chain && p.pos < this.total - 1 && this.rng() < BOMB_CHANCE) {
-      this.bomb(p, ev);   // casilla sin efecto… ¡pero había una bomba escondida!
+      this.bombFound(p, ev);   // casilla sin efecto… ¡pero había una bomba escondida!
     }
   }
 
@@ -1840,7 +2004,7 @@ class Engine {
   /* ---------- Ranita robot 🤖 ---------- */
   /** Cae en ranita robot: si es su turno, se pausa para que elija; si no, brinca sola al mejor lugar. */
   robot(p, ev) {
-    if (this.canPause && p.index === this.current && !this.robotPending) {
+    if (this.canAsk(p)) {
       this.robotPending = { p: p.index, at: p.pos };
       ev.push({ t: 'robotStart', p: p.index, at: p.pos });
       return;
@@ -1871,8 +2035,7 @@ class Engine {
     this.canPause = true;               // puede caer en otra ranita robot y volver a elegir
     this.robotJump(p, dir, jumps, ev, auto);
     this.canPause = false;
-    if (this.robotPending) return this.awaitRobot(ev);
-    return this.afterMove(pi, ev);
+    return this.continueTurn(pi, ev);
   }
 
   robotJump(p, dir, jumps, ev, auto) {
@@ -1905,13 +2068,72 @@ class Engine {
   }
 
   /* ---------- Bomba escondida 💣 ---------- */
+  /**
+   * Aparece una bomba con 2 a 5 cables: hay que cortar los `need` cables buenos antes de tocar uno malo.
+   * En su propio movimiento el jugador los corta uno por uno; si no (o la CPU), se cortan al azar.
+   */
+  bombFound(p, ev) {
+    const wires = this.rint(BOMB_WIRES[0], BOMB_WIRES[1]);
+    const need = this.rint(1, wires - 1);
+    const idx = Array.from({ length: wires }, (_, i) => i);
+    for (let i = idx.length - 1; i > 0; i--) { const j = this.rint(0, i); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    const state = { kind: 'wires', p: p.index, at: p.pos, wires, need, good: new Set(idx.slice(0, need)), cut: [] };
+    this.mysteryHit = true;   // con bomba (explote o no) no hay duelo
+    const ask = this.canAsk(p);
+    ev.push({ t: 'bombFound', p: p.index, at: p.pos, wires, need, ask });
+    if (ask) { this.pending = state; return; }
+    while (this.cutWire(state, this.randomWire(state), ev, true) === 'more');
+  }
+
+  randomWire(state) {
+    const left = [];
+    for (let w = 0; w < state.wires; w++) if (!state.cut.some(c => c.wire === w)) left.push(w);
+    return left[this.rint(0, left.length - 1)];
+  }
+
+  /** Corta un cable: 'more' (faltan buenos), 'boom' (era malo) o 'safe' (desactivada). */
+  cutWire(state, wire, ev, auto) {
+    const p = this.players[state.p];
+    const ok = state.good.has(wire);
+    state.cut.push({ wire, ok });
+    const left = state.need - state.cut.filter(c => c.ok).length;
+    ev.push({ t: 'wireCut', p: state.p, wire, ok, left, auto });
+    if (ok && left > 0) return 'more';
+    if (this.pending === state) this.pending = null;
+    if (ok) {
+      p.stats.defused++;
+      ev.push({ t: 'bombDefused', p: state.p, at: state.at });
+      return 'safe';
+    }
+    this.bomb(p, ev);
+    return 'boom';
+  }
+
+  /** El jugador corta un cable (sin elección válida, se corta uno al azar). */
+  wiresCut(pi, choice) {
+    const ev = [];
+    const state = this.pending;
+    let wire = choice?.wire, auto = false;
+    if (!Number.isInteger(wire) || wire < 0 || wire >= state.wires || state.cut.some(c => c.wire === wire)) {
+      wire = this.randomWire(state);
+      auto = true;
+    }
+    this.phase = 'turn';
+    this.canPause = true;      // si explota puede caer en algo donde vuelva a elegir
+    const r = this.cutWire(state, wire, ev, auto);
+    this.canPause = false;
+    if (r === 'more') return this.awaitPending(ev);
+    return this.continueTurn(pi, ev);
+  }
+
+  /** ¡Explota! Sale volando de 1 a 3 casillas y queda aturdido de 2 a 4 turnos. */
   bomb(p, ev) {
     const dir = this.rint(0, FROG_DIRS.length - 1);
     const jumps = this.rint(1, BOMB_MAX_JUMPS);
     const turns = this.rint(BOMB_STUN[0], BOMB_STUN[1]);
     const { path, bounces } = frogPath(this.layout, p.pos, dir, jumps);
     this.stun(p, turns);
-    p.stats.bombs = (p.stats.bombs || 0) + 1;
+    p.stats.bombs++;
     this.mysteryHit = true;   // después de la explosión no hay duelo
     ev.push({ t: 'bomb', p: p.index, at: p.pos, dir, jumps, path, bounces, turns });
     p.pos = path[path.length - 1];
@@ -1923,8 +2145,18 @@ class Engine {
     const at = p.pos;
     const others = this.players.filter(o => o !== p && o.pos > 0 && o.pos < this.total);
     const modes = others.length ? ['launch', 'ball', 'shoot'] : ['ball'];   // sin rivales, sólo la bala que rebota
-    const mode = modes[this.rint(0, modes.length - 1)];
     p.stats.cannons++;
+
+    // 55%: el jugador elige a quién dispararle (con la mira 🎯)
+    if (others.length && this.rng() < CANNON_CHOOSE) {
+      const targets = others.map(o => o.index);
+      const ask = this.canAsk(p);
+      ev.push({ t: 'cannon', p: p.index, at, mode: 'aim', targets, ask });
+      if (ask) { this.pending = { kind: 'aim', p: p.index, at, targets }; return; }
+      this.cannonShot(p, at, this.bestTarget(targets), ev, true);
+      return;
+    }
+    const mode = modes[this.rint(0, modes.length - 1)];
 
     if (mode === 'shoot') {
       const t = others[this.rint(0, others.length - 1)];
@@ -1951,6 +2183,60 @@ class Engine {
     const hit = this.players.filter(o => o !== p && o.pos === last).map(o => o.index);
     hit.forEach(i => this.stun(this.players[i], CANNON_FREEZE));
     ev.push({ t: 'cannon', p: p.index, at, mode, bounces, hit, turns: CANNON_FREEZE });
+  }
+
+  /** A quién le dispara la CPU: al que va más adelante (empates al azar). */
+  bestTarget(targets) {
+    const top = Math.max(...targets.map(i => this.players[i].pos));
+    const best = targets.filter(i => this.players[i].pos === top);
+    return best[this.rint(0, best.length - 1)];
+  }
+
+  cannonShot(p, at, ti, ev, auto) {
+    const t = this.players[ti];
+    this.stun(t, CANNON_FREEZE);
+    ev.push({ t: 'cannonShot', p: p.index, at, target: ti, to: t.pos, hit: [ti], turns: CANNON_FREEZE, auto });
+  }
+
+  /** El jugador eligió a quién dispararle (sin elección válida, al que va más adelante). */
+  aimChoose(pi, choice) {
+    const ev = [];
+    const state = this.pending;
+    let ti = choice?.target, auto = false;
+    if (!state.targets.includes(ti)) { ti = this.bestTarget(state.targets); auto = true; }
+    this.pending = null;
+    this.phase = 'turn';
+    this.cannonShot(this.players[pi], state.at, ti, ev, auto);
+    return this.continueTurn(pi, ev);
+  }
+
+  /* ---------- Cohete 🚀 ---------- */
+  /**
+   * El cohete cae en cualquier parte del tablero y explota en una zona de 2×2 a 5×5 casillas:
+   * cada jugador que esté ahí (incluso quien lo lanzó) queda aturdido de 1 a 5 turnos, al azar.
+   */
+  rocket(p, ev) {
+    const G = boardGrid(this.total, this.layout.shape);
+    let size, x0, y0, cells = [];
+    for (let tries = 0; tries < 30 && !cells.length; tries++) {
+      size = Math.min(this.rint(ROCKET_AREA[0], ROCKET_AREA[1]), G.cols, G.rows);
+      x0 = this.rint(0, G.cols - size);
+      y0 = this.rint(0, G.rows - size);
+      cells = [];
+      for (let n = 1; n < this.total; n++) {
+        const [x, y] = G.xy[n];
+        if (x >= x0 - 0.5 && x < x0 + size - 0.5 && y >= y0 && y < y0 + size) cells.push(n);
+      }
+    }
+    const inside = new Set(cells);
+    const hits = this.players.filter(o => inside.has(o.pos)).map(o => {
+      const turns = this.rint(ROCKET_STUN[0], ROCKET_STUN[1]);
+      this.stun(o, turns);
+      return { p: o.index, turns };
+    });
+    p.stats.rockets++;
+    this.mysteryHit = true;   // después del cohete no hay duelo
+    ev.push({ t: 'rocket', p: p.index, at: p.pos, size, x0, y0, cells, hits });
   }
 
   /** Casilla misteriosa ❓: ruleta de eventos. No activa escaleras, serpientes, tuberías ni duelos. */
@@ -2349,6 +2635,8 @@ class Board {
     this.robotSet = new Set(layout.robots || []);
     this.cannonSet = new Set(layout.cannons || []);
     this.cannons = {};      // casilla -> { group (gira), barrel (se inclina), muzzle }
+    this.rocketSet = new Set(layout.rockets || []);
+    this.rockets = {};      // casilla -> grupo del cohete (se esconde mientras vuela)
     this.previewCells = []; // casillas iluminadas por la vista previa de la ranita robot
     this.spoons = {};       // casilla -> { group (gira para apuntar), arm (pivote), bowl }
     this.tongues = [];
@@ -2364,6 +2652,7 @@ class Board {
     (layout.spoons || []).forEach(n => this.buildSpoon(n));
     (layout.robots || []).forEach(n => this.buildFrog(n, true));
     (layout.cannons || []).forEach(n => this.buildCannon(n));
+    (layout.rockets || []).forEach(n => this.buildRocket(n));
   }
 
   /* ---------------- Coordenadas ---------------- */
@@ -2529,6 +2818,23 @@ class Board {
       g.fillStyle = '#2b2b35';
       g.font = 'bold 30px Fredoka, sans-serif';
       g.fillText(String(n), 64, 66);
+    } else if (this.rocketSet.has(n)) {
+      // casilla de cohete: cielo de noche con estrellas
+      const grad = g.createLinearGradient(0, 0, 0, 128);
+      grad.addColorStop(0, '#13163a');
+      grad.addColorStop(1, '#3b2a6b');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      g.fillStyle = 'rgba(255,255,255,0.85)';
+      [[18, 20], [104, 16], [30, 60], [96, 54], [16, 104], [110, 100], [64, 14], [74, 108]].forEach(([x, y], i) => {
+        g.beginPath(); g.arc(x, y, i % 3 ? 1.6 : 2.6, 0, Math.PI * 2); g.fill();
+      });
+      g.strokeStyle = 'rgba(255, 200, 90, 0.8)';
+      g.lineWidth = 4;
+      g.strokeRect(6, 6, 116, 116);
+      g.fillStyle = '#ffd166';
+      g.font = 'bold 30px Fredoka, sans-serif';
+      g.fillText(String(n), 64, 102);
     } else if (this.spoonSet.has(n)) {
       // casilla de cuchara: mantel a cuadros rojo y blanco
       g.fillStyle = '#fff6ea';
@@ -3122,6 +3428,49 @@ class Board {
     this.cannons[n] = { group, barrel, muzzle };
   }
 
+  /* ---------------- Cohete 🚀 ---------------- */
+  /** Modelo de cohete (también lo usa la animación del lanzamiento). */
+  static makeRocket() {
+    const white = new THREE.MeshStandardMaterial({ color: 0xf4f4f8, roughness: 0.35, metalness: 0.2 });
+    const red = new THREE.MeshStandardMaterial({ color: 0xe5484d, roughness: 0.4 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x6ad7ff, roughness: 0.1, metalness: 0.4, emissive: 0x1a5a7a });
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.42, 18), white);
+    body.position.y = 0.27;
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.2, 18), red);
+    nose.position.y = 0.58;
+    const window_ = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), glass);
+    window_.position.set(0, 0.34, 0.085);
+    g.add(body, nose, window_);
+    for (let k = 0; k < 3; k++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.14, 0.1), red);
+      const a = (k / 3) * Math.PI * 2;
+      fin.position.set(Math.sin(a) * 0.1, 0.12, Math.cos(a) * 0.1);
+      fin.rotation.y = a;
+      g.add(fin);
+    }
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    return g;
+  }
+
+  buildRocket(n) {
+    const p = this.tilePosition(n);
+    const group = Board.makeRocket();
+    group.position.set(p.x + 0.24, TILE_TOP, p.z - 0.24);
+    group.scale.setScalar(0.85);
+    this.group.add(group);
+    this.rockets[n] = group;
+  }
+
+  /** El cohete de la casilla n despega (se esconde) o vuelve a aparecer. */
+  rocketVisible(n, v) { if (this.rockets[n]) this.rockets[n].visible = v; }
+  rocketBase(n) { return this.rockets[n]?.position.clone() ?? this.tilePosition(n); }
+
+  /** Punto del mundo de una posición de la cuadrícula (x = columna, y = fila; acepta .5). */
+  gridPoint(x, y) {
+    return new THREE.Vector3((x - this.halfX) * CELL, TILE_TOP, (this.halfZ - y) * CELL);
+  }
+
   /** Punto (en el mundo) de la boca del cañón. */
   cannonMuzzle(n) {
     const c = this.cannons[n];
@@ -3189,6 +3538,7 @@ class Board {
     if (this.frogSet.has(n)) return '🐸 ranita';
     if (this.spoonSet.has(n)) return '🥄 cuchara';
     if (this.cannonSet.has(n)) return '💣 cañón';
+    if (this.rocketSet.has(n)) return '🚀 cohete';
     if (this.mysterySet?.has(n)) return '❓ misteriosa';
     return '';
   }
@@ -4233,6 +4583,117 @@ function createUI({ onTurnColor }) {
     },
 
     /**
+     * Bomba con cables: hay que cortar los buenos antes de tocar uno malo.
+     * opts: { wires, need, cut: [{ wire, ok }], canChoose, isCpu, onCut(wire) }
+     */
+    wires: {
+      COLORS: [['#e5484d', 'rojo'], ['#3e8bff', 'azul'], ['#ffd23f', 'amarillo'], ['#3ecf6e', 'verde'], ['#f1f1f1', 'blanco']],
+      open(p, opts) {
+        const box = $('#wires');
+        this.opts = opts;
+        this.p = p;
+        box.classList.remove('boom', 'safe');
+        box.querySelector('.wires-who').innerHTML = opts.canChoose
+          ? `<span style="color:${p.color.css}">●</span> ${esc(p.name)}, ¡corta los cables buenos!`
+          : `<span style="color:${p.color.css}">●</span> ${esc(p.name)} ${opts.isCpu ? 'está cortando cables…' : 'está eligiendo qué cable cortar…'}`;
+        box.querySelector('.wires-row').innerHTML = Array.from({ length: opts.wires }, (_, w) => {
+          const [c, name] = this.COLORS[w];
+          const done = opts.cut.find(x => x.wire === w);
+          const cls = done ? `cut ${done.ok ? 'ok' : 'bad'}` : '';
+          return `<button class="wire ${cls}" data-w="${w}" style="--c:${c}" aria-label="Cable ${name}"
+            ${opts.canChoose && !done ? '' : 'disabled'}><i class="w-top"></i><i class="w-bot"></i><b class="w-mark"></b></button>`;
+        }).join('');
+        this.status();
+        box.classList.toggle('waiting', !opts.canChoose);
+        box.classList.remove('hidden');
+        if (!box.dataset.bound) {
+          box.dataset.bound = '1';
+          box.addEventListener('click', e => {
+            const b = e.target.closest('.wire');
+            const o = ui.wires.opts;
+            if (!b || b.disabled || !o?.canChoose) return;
+            o.canChoose = false;
+            box.querySelectorAll('.wire').forEach(x => { x.disabled = true; });
+            sfx.tick();
+            o.onCut?.(+b.dataset.w);
+          });
+        }
+      },
+      status(text) {
+        const o = this.opts;
+        const left = o.need - o.cut.filter(c => c.ok).length;
+        $('#wires .wires-status').innerHTML = text ?? (
+          `Hay que cortar <b>${o.need}</b> de ${o.wires} cables` +
+          (o.cut.length ? ` · faltan <b>${left}</b>` : '') + '<br><small>Si cortas uno malo… 💥</small>');
+      },
+      /** Animación del corte de un cable. */
+      cut(wire, ok, left) {
+        if (!this.opts) return;
+        this.opts.cut.push({ wire, ok });
+        const b = $(`#wires .wire[data-w="${wire}"]`);
+        if (b) { b.disabled = true; b.classList.add('cut', ok ? 'ok' : 'bad'); }
+        if (ok && left > 0) this.status();
+      },
+      boom() {
+        $('#wires').classList.add('boom');
+        this.status('💥 <b>¡BOOM!</b> Ese era el cable equivocado');
+      },
+      defused() {
+        $('#wires').classList.add('safe');
+        this.status('✅ <b>¡Bomba desactivada!</b>');
+      },
+      isChoosing() { return !$('#wires').classList.contains('hidden') && !!this.opts?.canChoose; },
+      hide() { $('#wires').classList.add('hidden'); this.opts = null; },
+    },
+
+    /**
+     * Cañón: el jugador elige a quién dispararle.
+     * opts: { targets: [jugadores], canChoose, isCpu, onSelect(i), onChoose(i) }
+     */
+    aim: {
+      open(p, opts) {
+        const box = $('#aim');
+        this.opts = opts;
+        this.sel = null;
+        box.querySelector('.aim-who').innerHTML = opts.canChoose
+          ? `<span style="color:${p.color.css}">●</span> ${esc(p.name)}, elige a quién dispararle`
+          : `<span style="color:${p.color.css}">●</span> ${esc(p.name)} ${opts.isCpu ? 'está apuntando…' : 'está eligiendo a quién dispararle…'}`;
+        box.querySelector('.aim-list').innerHTML = opts.targets.map(t => `
+          <button class="aim-t" data-t="${t.index}" ${opts.canChoose ? '' : 'disabled'}>
+            <span class="dot" style="background:${t.color.css}"></span>
+            <span class="nm">${esc(t.name)}</span><small>casilla ${t.pos}</small>
+          </button>`).join('');
+        const go = box.querySelector('.aim-go');
+        go.classList.toggle('hidden', !opts.canChoose);
+        go.disabled = true;
+        box.classList.remove('hidden');
+        if (!box.dataset.bound) {
+          box.dataset.bound = '1';
+          box.addEventListener('click', e => {
+            const o = ui.aim.opts;
+            if (!o?.canChoose) return;
+            const t = e.target.closest('.aim-t');
+            if (t) {
+              ui.aim.sel = +t.dataset.t;
+              box.querySelectorAll('.aim-t').forEach(b => b.classList.toggle('on', b === t));
+              box.querySelector('.aim-go').disabled = false;
+              sfx.tick();
+              o.onSelect?.(ui.aim.sel);
+            }
+            if (e.target.closest('.aim-go') && ui.aim.sel != null) {
+              o.canChoose = false;
+              box.querySelectorAll('button').forEach(b => { b.disabled = true; });
+              sfx.stake();
+              o.onChoose?.(ui.aim.sel);
+            }
+          });
+        }
+      },
+      isChoosing() { return !$('#aim').classList.contains('hidden') && !!this.opts?.canChoose; },
+      hide() { $('#aim').classList.add('hidden'); this.opts = null; },
+    },
+
+    /**
      * Panel con ruleta de eventos. Lo usan la casilla misteriosa y el cañón
      * (opts: { title, who, label, icon } para cambiar los textos).
      */
@@ -4373,7 +4834,7 @@ function tweenArc(duration, obj, from, to, h) {
   });
 }
 
-const CHAINED = ['ladder', 'snake', 'pipe', 'frog', 'spoon', 'mystery', 'cannon', 'robotStart', 'bomb'];
+const CHAINED = ['ladder', 'snake', 'pipe', 'frog', 'spoon', 'mystery', 'cannon', 'robotStart', 'bomb', 'bombFound', 'rocket'];
 
 // Mensajes cuando alguien regresa a la salida (se elige uno "al azar", igual para todos los jugadores)
 const PAL_LOBBY = ['Pal lobby pa', 'Pal lobby', 'Pal Lobby Crack'];
@@ -4424,6 +4885,9 @@ class Presenter {
     this.ui.frog.hide();
     this.ui.spoon.hide();
     this.ui.robot.hide();
+    this.ui.wires.hide();
+    this.ui.aim.hide();
+    this.setReticle(null);
     this.board?.clearPreview();
     this.focus = null;
   }
@@ -4476,6 +4940,10 @@ class Presenter {
       this.ui.setTurn(this.players[snap.current], false);
     } else if (snap.phase === 'robot' && snap.robot) {
       this.robotAwait(this.players[snap.robot.p], snap.robot);
+    } else if (snap.phase === 'wires' && snap.pending) {
+      this.wiresAwait(this.players[snap.pending.p], snap.pending);
+    } else if (snap.phase === 'aim' && snap.pending) {
+      this.aimAwait(this.players[snap.pending.p], snap.pending);
     } else {
       this.ui.setTurn(actor, this.canAct(snap.actor));
     }
@@ -4656,7 +5124,24 @@ class Presenter {
       case 'await':
         this.focus = p.pawn.group;
         if (e.ctx === 'robot') this.robotAwait(p, e);
+        else if (e.ctx === 'wires') this.wiresAwait(p, e);
+        else if (e.ctx === 'aim') this.aimAwait(p, e);
         else this.ui.duel.prompt(e.side, this.canAct(e.p), p.cpu);
+        break;
+      case 'bombFound':
+        await this.bombFound(p, e);
+        break;
+      case 'wireCut':
+        await this.wireCut(p, e);
+        break;
+      case 'bombDefused':
+        await this.bombDefused(p, e, next);
+        break;
+      case 'cannonShot':
+        await this.cannonShot(p, e);
+        break;
+      case 'rocket':
+        await this.rocket(p, e, next);
         break;
       case 'robotStart':
         this.focus = p.pawn.group;
@@ -4907,6 +5392,236 @@ class Presenter {
     });
   }
 
+  /** La bala sale del cañón directo a la ficha de e.target y la deja aturdida. */
+  async fireAt(p, e, subtitle) {
+    const B = this.board;
+    const victim = this.players[e.target];
+    const target = victim.pawn.position.clone().add(new THREE.Vector3(0, victim.pawn.worldHeight * 0.5, 0));
+    await B.cannonAim(e.at, target);
+    const shot = makeBall();
+    shot.position.copy(B.cannonMuzzle(e.at));
+    this.scene.add(shot);
+    sfx.boom();
+    B.cannonRecoil(e.at);
+    this.focus = shot;
+    const dist = shot.position.distanceTo(target);
+    await tweenArc(0.5 + dist * 0.05, shot, shot.position.clone(), target, 0.6 + dist * 0.08);
+    this.scene.remove(shot);
+    shot.geometry.dispose();
+    B.cannonReset(e.at);
+    this.setReticle(null);
+    await this.stunHit(e.hit, e.turns, target, subtitle);
+    this.refresh();
+    this.focus = p.pawn.group;
+    await wait(0.4);
+  }
+
+  /* ---------- Mira 🎯 sobre la ficha a la que se apunta ---------- */
+  /** Pone la mira sobre la ficha del jugador i (null la quita). Se "cierra" sobre la ficha al aparecer. */
+  setReticle(i) {
+    if (this.reticle) {
+      this.scene.remove(this.reticle.group);
+      this.reticle.group.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+      this.reticle = null;
+    }
+    if (i == null || !this.players[i]) return;
+    const pawn = this.players[i].pawn;
+    const mat = () => new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.95, depthTest: false, side: THREE.DoubleSide });
+    const group = new THREE.Group();
+    const spin = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.53, 48), mat());
+    const inner = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.235, 32), mat());
+    spin.add(ring, inner);
+    for (let k = 0; k < 4; k++) {   // las 4 marcas de la mira
+      const tick = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.24), mat());
+      const a = (k / 4) * Math.PI * 2;
+      tick.position.set(Math.sin(a) * 0.56, Math.cos(a) * 0.56, 0);
+      tick.rotation.z = -a;
+      spin.add(tick);
+    }
+    spin.rotation.x = -Math.PI / 2;
+    group.add(spin);
+    group.renderOrder = 30;
+    group.traverse(o => { o.renderOrder = 30; });
+    const t0 = performance.now();
+    ring.onBeforeRender = () => {
+      const t = (performance.now() - t0) / 1000;
+      const lock = Math.min(1, t / 0.45);                  // se cierra sobre la ficha
+      const s = (1 + (1 - lock) * 1.6) * (1 + Math.sin(t * 7) * 0.05 * lock);
+      group.position.set(pawn.position.x, 0.14 + (TILE_LIFT), pawn.position.z);
+      group.scale.setScalar(s * 1.15);
+      spin.rotation.z = t * 1.4;
+    };
+    this.scene.add(group);
+    this.reticle = { group, i };
+    sfx.tick();
+  }
+
+  /** Panel de la mira: elegir a quién dispararle. */
+  aimAwait(p, e) {
+    this.ui.setTurn(p, false);
+    const canChoose = this.canAct(e.p);
+    this.ui.aim.open(p, {
+      targets: e.targets.map(i => this.players[i]),
+      canChoose,
+      isCpu: p.cpu,
+      onSelect: i => { this.setReticle(i); this.focus = this.players[i].pawn.group; },
+      onChoose: i => this.onRobotChoose?.({ target: i }),
+    });
+    this.focus = p.pawn.group;
+  }
+
+  /** Se eligió a quién dispararle: la mira se fija en su ficha y ¡fuego! */
+  async cannonShot(p, e) {
+    this.ui.aim.hide();
+    const victim = this.players[e.target];
+    if (this.reticle?.i !== e.target) this.setReticle(e.target);
+    this.focus = victim.pawn.group;
+    this.ui.toast(`🎯 ¡${esc(p.name)} apunta a ${esc(victim.name)}!`);
+    sfx.stake();
+    await wait(1.2);
+    await this.fireAt(p, e, '🎯 ¡En el blanco!');
+    this.ui.log(`🎯 ${this.name(e.p)} eligió dispararle a ${this.name(e.target)}`);
+  }
+
+  /* ---------- Bomba con cables 💣 ---------- */
+  async bombFound(p, e) {
+    this.focus = p.pawn.group;
+    this.board.flashTile(e.at, 0xff3b1f);
+    sfx.mystery();
+    this.ui.toast('💣 ¡Oh no, una bomba se escondía aquí!', `Corta ${e.need} cable${e.need === 1 ? '' : 's'} bueno${e.need === 1 ? '' : 's'} para desactivarla`);
+    this.ui.log(`💣 ¡Oh no! Una bomba se escondía en la casilla ${e.at}: tiene ${e.wires} cables y hay que cortar ${e.need}`);
+    this.ui.wires.open(p, { wires: e.wires, need: e.need, cut: [], canChoose: false, isCpu: p.cpu || !e.ask });
+    await wait(1.1);
+  }
+
+  wiresAwait(p, e) {
+    this.ui.setTurn(p, false);
+    this.focus = p.pawn.group;
+    this.ui.wires.open(p, {
+      wires: e.wires, need: e.need, cut: e.cut.map(c => ({ ...c })),
+      canChoose: this.canAct(e.p), isCpu: p.cpu,
+      onCut: wire => this.onRobotChoose?.({ wire }),
+    });
+  }
+
+  async wireCut(p, e) {
+    if (!this.ui.wires.opts) await this.bombFound(p, { ...e, at: p.pos, wires: 5, need: 1 });
+    sfx.tick();
+    this.ui.wires.cut(e.wire, e.ok, e.left);
+    await wait(e.ok ? 0.6 : 0.3);
+    if (!e.ok) {
+      this.ui.wires.boom();
+      sfx.boom();
+      await wait(1.1);
+      this.ui.wires.hide();
+    }
+  }
+
+  async bombDefused(p, e, next) {
+    this.ui.wires.defused();
+    sfx.stake();
+    this.ui.toast('✅ ¡Bomba desactivada!', `${esc(p.name)} cortó los cables correctos`);
+    this.ui.log(`✅ ${this.name(e.p)} desactivó la bomba de la casilla ${e.at}`);
+    this.board.flashTile(e.at, 0x3ecf6e);
+    await wait(1.3);
+    this.ui.wires.hide();
+    const special = next && next.p === e.p && CHAINED.includes(next.t);
+    if (!special) await this.layoutCell(p.pos);
+  }
+
+  /* ---------- Cohete 🚀 ---------- */
+  async rocket(p, e, next) {
+    const B = this.board;
+    const name = this.name(e.p);
+    this.focus = p.pawn.group;
+    B.flashTile(e.at, 0xffd166);
+    sfx.mystery();
+    this.ui.toast('🚀 ¡Cohete!', `Va a caer en una zona de ${e.size}×${e.size}`);
+    this.ui.log(`🚀 ${name} lanzó un cohete: zona de ${e.size}×${e.size}`);
+    await wait(0.8);
+
+    // zona donde va a caer (parpadea en rojo mientras vuela)
+    const c = (e.size - 1) / 2;
+    const center = B.gridPoint(e.x0 + c, e.y0 + c);
+    const zone = new THREE.Mesh(
+      new THREE.PlaneGeometry(e.size * CELL_SIZE, e.size * CELL_SIZE),
+      new THREE.MeshBasicMaterial({ color: 0xff2b1f, transparent: true, opacity: 0.3, depthWrite: false })
+    );
+    zone.rotation.x = -Math.PI / 2;
+    zone.position.copy(center).setY(center.y + 0.05);
+    zone.renderOrder = 5;
+    this.scene.add(zone);
+
+    // despega y vuela en parábola, con la punta hacia donde va
+    const rocket = Board.makeRocket();
+    const from = B.rocketBase(e.at);
+    rocket.position.copy(from);
+    B.rocketVisible(e.at, false);
+    this.scene.add(rocket);
+    this.focus = rocket;
+    sfx.fly();
+    const up = from.clone().setY(from.y + 3.2);
+    const peak = new THREE.Vector3((up.x + center.x) / 2, Math.max(7, up.distanceTo(center) * 0.45 + 5), (up.z + center.z) / 2);
+    const bez = (a, b, d, t) => a.clone().multiplyScalar((1 - t) ** 2).add(b.clone().multiplyScalar(2 * t * (1 - t))).add(d.clone().multiplyScalar(t * t));
+    await tween(0.7, (k, t) => {
+      rocket.position.lerpVectors(from, up, k);
+      zone.material.opacity = 0.15 + Math.abs(Math.sin(t * 9)) * 0.3;
+    }, ease => ease * ease);
+    const dist = up.distanceTo(center);
+    await tween(1 + dist * 0.035, (k, t) => {
+      const pos = bez(up, peak, center, t);
+      const ahead = bez(up, peak, center, Math.min(1, t + 0.02));
+      rocket.position.copy(pos);
+      if (ahead.distanceToSquared(pos) > 1e-6) {
+        rocket.lookAt(ahead);
+        rocket.rotateX(Math.PI / 2);   // el modelo apunta hacia +y
+      }
+      zone.material.opacity = 0.15 + Math.abs(Math.sin(t * 14)) * 0.35;
+    });
+    this.scene.remove(rocket);
+
+    // ¡BOOM!
+    sfx.boom();
+    this.focus = zone;
+    zone.material.opacity = 0.55;
+    e.cells.forEach(n => B.flashTile(n, 0xff3b1f));
+    const bursts = [this.burst(center.clone().setY(center.y + 0.3), 0xff6a1f, 1 + e.size * 0.45, true)];
+    for (let k = 0; k < Math.min(4, e.cells.length); k++) {
+      const n = e.cells[Math.floor(Math.random() * e.cells.length)];
+      bursts.push(wait(0.12 * (k + 1)).then(() => this.burst(B.cellPosition(n).add(new THREE.Vector3(0, 0.3, 0)), 0xffb347, 0.8)));
+    }
+    await Promise.all(bursts);
+
+    if (e.hits.length) {
+      await Promise.all(e.hits.map(h => {
+        const v = this.players[h.p];
+        v.frozen = Math.max(v.frozen || 0, h.turns);
+        v.frozenKind = 'stun';
+        v.pawn.setFrozen(false);
+        v.pawn.setStunned(true);
+        return v.pawn.knock();
+      }));
+      sfx.thud();
+      const list = e.hits.map(h => `${esc(this.players[h.p].name)}: ${h.turns} turno${h.turns === 1 ? '' : 's'}`).join(' · ');
+      this.ui.toast(`💫 ¡Aturdido${e.hits.length === 1 ? '' : 's'} por el cohete!`, list);
+      this.ui.log(`🚀💫 El cohete de ${name} aturdió a ${e.hits.map(h => `${this.name(h.p)} (${h.turns})`).join(', ')}`);
+    } else {
+      this.ui.toast('💨 ¡El cohete no le dio a nadie!');
+      this.ui.log(`🚀 El cohete de ${name} no le dio a nadie`);
+    }
+    this.refresh();
+    await tween(0.5, k => { zone.material.opacity = 0.55 * (1 - k); });
+    this.scene.remove(zone);
+    zone.geometry.dispose();
+    zone.material.dispose();
+    B.rocketVisible(e.at, true);
+    this.focus = p.pawn.group;
+    await wait(0.3);
+    const special = next && next.p === e.p && CHAINED.includes(next.t);
+    if (!special) await this.layoutCell(p.pos);
+  }
+
   /** Cañón: ruleta de disparo y luego la animación del que salió. */
   async cannon(p, e, next) {
     const B = this.board;
@@ -4917,6 +5632,15 @@ class Presenter {
     sfx.mystery();
     this.ui.mystery.show(p, { title: '💣 ¡CAÑÓN! 💣', who: 'cayó en un cañón', label: 'Disparo', icon: '💣', theme: 'cannon' });
     await this.ui.mystery.spin(e.mode, CANNON_MODES, 10);
+
+    // ---- tú eliges a quién dispararle (el panel de la mira llega con el 'await') ----
+    if (e.mode === 'aim') {
+      this.ui.mystery.result(`🎯 ¡${esc(p.name)} elige a quién dispararle!`);
+      await wait(1.2);
+      this.ui.mystery.hide();
+      this.ui.log(`🎯 El cañón de ${name}: ¡tú eliges a quién dispararle!`);
+      return;
+    }
 
     if (e.mode === 'launch') {
       const rival = this.players[e.target];
@@ -4949,24 +5673,8 @@ class Presenter {
       this.ui.mystery.result(`💥 ¡Apunta a ${victim.name}!`);
       await wait(1.2);
       this.ui.mystery.hide();
-      const target = victim.pawn.position.clone().add(new THREE.Vector3(0, victim.pawn.worldHeight * 0.5, 0));
-      await B.cannonAim(e.at, target);
-      const shot = makeBall();
-      shot.position.copy(B.cannonMuzzle(e.at));
-      this.scene.add(shot);
-      sfx.boom();
-      B.cannonRecoil(e.at);
-      this.focus = shot;
-      const dist = shot.position.distanceTo(target);
-      await tweenArc(0.5 + dist * 0.05, shot, shot.position.clone(), target, 0.6 + dist * 0.08);
-      this.scene.remove(shot);
-      shot.geometry.dispose();
-      B.cannonReset(e.at);
-      await this.stunHit(e.hit, e.turns, target, '💥 ¡Bala directa!');
+      await this.fireAt(p, e, '💥 ¡Bala directa!');
       this.ui.log(`💥 El cañón de ${name} le disparó a ${this.name(e.target)}`);
-      this.refresh();
-      this.focus = p.pawn.group;
-      await wait(0.4);
       return;
     }
 
@@ -5063,9 +5771,8 @@ class Presenter {
   async bomb(p, e, next) {
     const B = this.board;
     this.focus = p.pawn.group;
-    this.ui.toast('💣 ¡Oh no, una bomba se escondía aquí!');
-    this.ui.log(`💣 ¡Oh no! Una bomba se escondía en la casilla ${e.at}…`);
-    await wait(1.1);
+    this.ui.toast('💥 ¡BOOM! ¡Explotó la bomba!');
+    await wait(0.3);
     const here = B.cellPosition(e.at).add(new THREE.Vector3(0, 0.25, 0));
     sfx.boom();
     B.flashTile(e.at, 0xff3b1f);
@@ -5213,7 +5920,7 @@ class LocalMatch {
     const e = this.engine;
     const a = e.actor;
     if (a == null || e.players[a].cpu) return;
-    if (e.phase === 'robot' && !choice) return;
+    if (['robot', 'wires', 'aim'].includes(e.phase) && !choice) return;   // en esas pausas sólo cuenta la elección
     this.doAct(a, choice);
   }
 
@@ -5439,7 +6146,7 @@ class OnlineClient {
         const board = this.h.buildBoard(msg.layout);
         this.players = msg.players;
         this.actor = msg.resume ? msg.resume.actor : null;
-        this.robotWait = msg.resume?.phase === 'robot';
+        this.robotWait = ['robot', 'wires', 'aim'].includes(msg.resume?.phase);
         this.sentAct = false;
         this.inGame = true;
         this.h.presenter.begin(board, msg.players, msg.options,
@@ -5468,7 +6175,7 @@ class OnlineClient {
         this.sentAct = false;
         // ¿quedó esperando la elección de la ranita robot?
         const last = [...msg.events].reverse().find(e => e.t === 'await' || e.t === 'turn');
-        if (last) this.robotWait = last.t === 'await' && last.ctx === 'robot';
+        if (last) this.robotWait = last.t === 'await' && ['robot', 'wires', 'aim'].includes(last.ctx);
         const seq = msg.seq;
         if (msg.events.some(e => e.t === 'win')) this.inGame = false;
         this.h.presenter.play(msg.events).then(() => this.send({ t: 'ack', seq }));
@@ -5491,7 +6198,7 @@ class OnlineClient {
   /** El usuario quiere tirar (botón, duelo o Espacio). */
   requestAct(choice) {
     if (!this.players || this.sentAct || this.h.presenter.busy) return;
-    if (this.robotWait && !choice) return;   // en la ranita robot sólo cuenta la elección
+    if (this.robotWait && !choice) return;   // en la ranita robot, la bomba o el cañón sólo cuenta la elección
     if (this.amAway) this.resume();
     const p = this.players[this.actor];
     if (!p || p.id !== this.myId) return;
@@ -6261,7 +6968,7 @@ const online = new OnlineClient({
 function requestAct(choice) {
   sfx.unlock();
   if (screen !== 'game') return;
-  if (!choice && ui.robot.isChoosing()) return;   // con el panel de la ranita robot abierto no se tira
+  if (!choice && (ui.robot.isChoosing() || ui.wires.isChoosing() || ui.aim.isChoosing())) return;   // con un panel de elección abierto no se tira
   if (mode === 'local') local?.requestAct(choice);
   else online.requestAct(choice);
 }
@@ -6475,6 +7182,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (board.spoonSet.has(n)) txt += ' · 🥄 cuchara catapulta';
   if (board.robotSet.has(n)) txt += ' · 🤖 ranita robot (tú eliges el brinco)';
   if (board.cannonSet.has(n)) txt += ' · 💣 cañón';
+  if (board.rocketSet.has(n)) txt += ' · 🚀 cohete';
   if (n === board.total - 1) txt += ' · zona final';
   const here = presenter.players.filter(p => p.pos === n).map(p => p.name);
   if (here.length) txt += ` · ${here.join(', ')}`;

@@ -1,10 +1,10 @@
 // Presenter: anima en 3D los eventos que produce el motor (local o servidor).
 import * as THREE from 'three';
-import { slotOffset, startSlot } from './board.js';
+import { Board, slotOffset, startSlot } from './board.js';
 import { Pawn } from './pawn.js';
 import { sfx } from './audio.js';
 import { wait, esc, tween } from './utils.js';
-import { DUEL_MODES, PLAYER_COLORS, MYSTERY_EVENTS, MYSTERY_ZONES, FROG_DIRS, CANNON_MODES } from './config.js';
+import { DUEL_MODES, PLAYER_COLORS, MYSTERY_EVENTS, MYSTERY_ZONES, FROG_DIRS, CANNON_MODES, CELL as CELL_SIZE, TILE_TOP as TILE_LIFT } from './config.js';
 import { frogPath } from './engine.js';
 
 // eventos que siguen a un movimiento en la misma casilla (la ficha no se reacomoda antes de ellos)
@@ -16,7 +16,7 @@ function tweenArc(duration, obj, from, to, h) {
   });
 }
 
-const CHAINED = ['ladder', 'snake', 'pipe', 'frog', 'spoon', 'mystery', 'cannon', 'robotStart', 'bomb'];
+const CHAINED = ['ladder', 'snake', 'pipe', 'frog', 'spoon', 'mystery', 'cannon', 'robotStart', 'bomb', 'bombFound', 'rocket'];
 
 // Mensajes cuando alguien regresa a la salida (se elige uno "al azar", igual para todos los jugadores)
 const PAL_LOBBY = ['Pal lobby pa', 'Pal lobby', 'Pal Lobby Crack'];
@@ -67,6 +67,9 @@ export class Presenter {
     this.ui.frog.hide();
     this.ui.spoon.hide();
     this.ui.robot.hide();
+    this.ui.wires.hide();
+    this.ui.aim.hide();
+    this.setReticle(null);
     this.board?.clearPreview();
     this.focus = null;
   }
@@ -119,6 +122,10 @@ export class Presenter {
       this.ui.setTurn(this.players[snap.current], false);
     } else if (snap.phase === 'robot' && snap.robot) {
       this.robotAwait(this.players[snap.robot.p], snap.robot);
+    } else if (snap.phase === 'wires' && snap.pending) {
+      this.wiresAwait(this.players[snap.pending.p], snap.pending);
+    } else if (snap.phase === 'aim' && snap.pending) {
+      this.aimAwait(this.players[snap.pending.p], snap.pending);
     } else {
       this.ui.setTurn(actor, this.canAct(snap.actor));
     }
@@ -299,7 +306,24 @@ export class Presenter {
       case 'await':
         this.focus = p.pawn.group;
         if (e.ctx === 'robot') this.robotAwait(p, e);
+        else if (e.ctx === 'wires') this.wiresAwait(p, e);
+        else if (e.ctx === 'aim') this.aimAwait(p, e);
         else this.ui.duel.prompt(e.side, this.canAct(e.p), p.cpu);
+        break;
+      case 'bombFound':
+        await this.bombFound(p, e);
+        break;
+      case 'wireCut':
+        await this.wireCut(p, e);
+        break;
+      case 'bombDefused':
+        await this.bombDefused(p, e, next);
+        break;
+      case 'cannonShot':
+        await this.cannonShot(p, e);
+        break;
+      case 'rocket':
+        await this.rocket(p, e, next);
         break;
       case 'robotStart':
         this.focus = p.pawn.group;
@@ -550,6 +574,236 @@ export class Presenter {
     });
   }
 
+  /** La bala sale del cañón directo a la ficha de e.target y la deja aturdida. */
+  async fireAt(p, e, subtitle) {
+    const B = this.board;
+    const victim = this.players[e.target];
+    const target = victim.pawn.position.clone().add(new THREE.Vector3(0, victim.pawn.worldHeight * 0.5, 0));
+    await B.cannonAim(e.at, target);
+    const shot = makeBall();
+    shot.position.copy(B.cannonMuzzle(e.at));
+    this.scene.add(shot);
+    sfx.boom();
+    B.cannonRecoil(e.at);
+    this.focus = shot;
+    const dist = shot.position.distanceTo(target);
+    await tweenArc(0.5 + dist * 0.05, shot, shot.position.clone(), target, 0.6 + dist * 0.08);
+    this.scene.remove(shot);
+    shot.geometry.dispose();
+    B.cannonReset(e.at);
+    this.setReticle(null);
+    await this.stunHit(e.hit, e.turns, target, subtitle);
+    this.refresh();
+    this.focus = p.pawn.group;
+    await wait(0.4);
+  }
+
+  /* ---------- Mira 🎯 sobre la ficha a la que se apunta ---------- */
+  /** Pone la mira sobre la ficha del jugador i (null la quita). Se "cierra" sobre la ficha al aparecer. */
+  setReticle(i) {
+    if (this.reticle) {
+      this.scene.remove(this.reticle.group);
+      this.reticle.group.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+      this.reticle = null;
+    }
+    if (i == null || !this.players[i]) return;
+    const pawn = this.players[i].pawn;
+    const mat = () => new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.95, depthTest: false, side: THREE.DoubleSide });
+    const group = new THREE.Group();
+    const spin = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.53, 48), mat());
+    const inner = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.235, 32), mat());
+    spin.add(ring, inner);
+    for (let k = 0; k < 4; k++) {   // las 4 marcas de la mira
+      const tick = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.24), mat());
+      const a = (k / 4) * Math.PI * 2;
+      tick.position.set(Math.sin(a) * 0.56, Math.cos(a) * 0.56, 0);
+      tick.rotation.z = -a;
+      spin.add(tick);
+    }
+    spin.rotation.x = -Math.PI / 2;
+    group.add(spin);
+    group.renderOrder = 30;
+    group.traverse(o => { o.renderOrder = 30; });
+    const t0 = performance.now();
+    ring.onBeforeRender = () => {
+      const t = (performance.now() - t0) / 1000;
+      const lock = Math.min(1, t / 0.45);                  // se cierra sobre la ficha
+      const s = (1 + (1 - lock) * 1.6) * (1 + Math.sin(t * 7) * 0.05 * lock);
+      group.position.set(pawn.position.x, 0.14 + (TILE_LIFT), pawn.position.z);
+      group.scale.setScalar(s * 1.15);
+      spin.rotation.z = t * 1.4;
+    };
+    this.scene.add(group);
+    this.reticle = { group, i };
+    sfx.tick();
+  }
+
+  /** Panel de la mira: elegir a quién dispararle. */
+  aimAwait(p, e) {
+    this.ui.setTurn(p, false);
+    const canChoose = this.canAct(e.p);
+    this.ui.aim.open(p, {
+      targets: e.targets.map(i => this.players[i]),
+      canChoose,
+      isCpu: p.cpu,
+      onSelect: i => { this.setReticle(i); this.focus = this.players[i].pawn.group; },
+      onChoose: i => this.onRobotChoose?.({ target: i }),
+    });
+    this.focus = p.pawn.group;
+  }
+
+  /** Se eligió a quién dispararle: la mira se fija en su ficha y ¡fuego! */
+  async cannonShot(p, e) {
+    this.ui.aim.hide();
+    const victim = this.players[e.target];
+    if (this.reticle?.i !== e.target) this.setReticle(e.target);
+    this.focus = victim.pawn.group;
+    this.ui.toast(`🎯 ¡${esc(p.name)} apunta a ${esc(victim.name)}!`);
+    sfx.stake();
+    await wait(1.2);
+    await this.fireAt(p, e, '🎯 ¡En el blanco!');
+    this.ui.log(`🎯 ${this.name(e.p)} eligió dispararle a ${this.name(e.target)}`);
+  }
+
+  /* ---------- Bomba con cables 💣 ---------- */
+  async bombFound(p, e) {
+    this.focus = p.pawn.group;
+    this.board.flashTile(e.at, 0xff3b1f);
+    sfx.mystery();
+    this.ui.toast('💣 ¡Oh no, una bomba se escondía aquí!', `Corta ${e.need} cable${e.need === 1 ? '' : 's'} bueno${e.need === 1 ? '' : 's'} para desactivarla`);
+    this.ui.log(`💣 ¡Oh no! Una bomba se escondía en la casilla ${e.at}: tiene ${e.wires} cables y hay que cortar ${e.need}`);
+    this.ui.wires.open(p, { wires: e.wires, need: e.need, cut: [], canChoose: false, isCpu: p.cpu || !e.ask });
+    await wait(1.1);
+  }
+
+  wiresAwait(p, e) {
+    this.ui.setTurn(p, false);
+    this.focus = p.pawn.group;
+    this.ui.wires.open(p, {
+      wires: e.wires, need: e.need, cut: e.cut.map(c => ({ ...c })),
+      canChoose: this.canAct(e.p), isCpu: p.cpu,
+      onCut: wire => this.onRobotChoose?.({ wire }),
+    });
+  }
+
+  async wireCut(p, e) {
+    if (!this.ui.wires.opts) await this.bombFound(p, { ...e, at: p.pos, wires: 5, need: 1 });
+    sfx.tick();
+    this.ui.wires.cut(e.wire, e.ok, e.left);
+    await wait(e.ok ? 0.6 : 0.3);
+    if (!e.ok) {
+      this.ui.wires.boom();
+      sfx.boom();
+      await wait(1.1);
+      this.ui.wires.hide();
+    }
+  }
+
+  async bombDefused(p, e, next) {
+    this.ui.wires.defused();
+    sfx.stake();
+    this.ui.toast('✅ ¡Bomba desactivada!', `${esc(p.name)} cortó los cables correctos`);
+    this.ui.log(`✅ ${this.name(e.p)} desactivó la bomba de la casilla ${e.at}`);
+    this.board.flashTile(e.at, 0x3ecf6e);
+    await wait(1.3);
+    this.ui.wires.hide();
+    const special = next && next.p === e.p && CHAINED.includes(next.t);
+    if (!special) await this.layoutCell(p.pos);
+  }
+
+  /* ---------- Cohete 🚀 ---------- */
+  async rocket(p, e, next) {
+    const B = this.board;
+    const name = this.name(e.p);
+    this.focus = p.pawn.group;
+    B.flashTile(e.at, 0xffd166);
+    sfx.mystery();
+    this.ui.toast('🚀 ¡Cohete!', `Va a caer en una zona de ${e.size}×${e.size}`);
+    this.ui.log(`🚀 ${name} lanzó un cohete: zona de ${e.size}×${e.size}`);
+    await wait(0.8);
+
+    // zona donde va a caer (parpadea en rojo mientras vuela)
+    const c = (e.size - 1) / 2;
+    const center = B.gridPoint(e.x0 + c, e.y0 + c);
+    const zone = new THREE.Mesh(
+      new THREE.PlaneGeometry(e.size * CELL_SIZE, e.size * CELL_SIZE),
+      new THREE.MeshBasicMaterial({ color: 0xff2b1f, transparent: true, opacity: 0.3, depthWrite: false })
+    );
+    zone.rotation.x = -Math.PI / 2;
+    zone.position.copy(center).setY(center.y + 0.05);
+    zone.renderOrder = 5;
+    this.scene.add(zone);
+
+    // despega y vuela en parábola, con la punta hacia donde va
+    const rocket = Board.makeRocket();
+    const from = B.rocketBase(e.at);
+    rocket.position.copy(from);
+    B.rocketVisible(e.at, false);
+    this.scene.add(rocket);
+    this.focus = rocket;
+    sfx.fly();
+    const up = from.clone().setY(from.y + 3.2);
+    const peak = new THREE.Vector3((up.x + center.x) / 2, Math.max(7, up.distanceTo(center) * 0.45 + 5), (up.z + center.z) / 2);
+    const bez = (a, b, d, t) => a.clone().multiplyScalar((1 - t) ** 2).add(b.clone().multiplyScalar(2 * t * (1 - t))).add(d.clone().multiplyScalar(t * t));
+    await tween(0.7, (k, t) => {
+      rocket.position.lerpVectors(from, up, k);
+      zone.material.opacity = 0.15 + Math.abs(Math.sin(t * 9)) * 0.3;
+    }, ease => ease * ease);
+    const dist = up.distanceTo(center);
+    await tween(1 + dist * 0.035, (k, t) => {
+      const pos = bez(up, peak, center, t);
+      const ahead = bez(up, peak, center, Math.min(1, t + 0.02));
+      rocket.position.copy(pos);
+      if (ahead.distanceToSquared(pos) > 1e-6) {
+        rocket.lookAt(ahead);
+        rocket.rotateX(Math.PI / 2);   // el modelo apunta hacia +y
+      }
+      zone.material.opacity = 0.15 + Math.abs(Math.sin(t * 14)) * 0.35;
+    });
+    this.scene.remove(rocket);
+
+    // ¡BOOM!
+    sfx.boom();
+    this.focus = zone;
+    zone.material.opacity = 0.55;
+    e.cells.forEach(n => B.flashTile(n, 0xff3b1f));
+    const bursts = [this.burst(center.clone().setY(center.y + 0.3), 0xff6a1f, 1 + e.size * 0.45, true)];
+    for (let k = 0; k < Math.min(4, e.cells.length); k++) {
+      const n = e.cells[Math.floor(Math.random() * e.cells.length)];
+      bursts.push(wait(0.12 * (k + 1)).then(() => this.burst(B.cellPosition(n).add(new THREE.Vector3(0, 0.3, 0)), 0xffb347, 0.8)));
+    }
+    await Promise.all(bursts);
+
+    if (e.hits.length) {
+      await Promise.all(e.hits.map(h => {
+        const v = this.players[h.p];
+        v.frozen = Math.max(v.frozen || 0, h.turns);
+        v.frozenKind = 'stun';
+        v.pawn.setFrozen(false);
+        v.pawn.setStunned(true);
+        return v.pawn.knock();
+      }));
+      sfx.thud();
+      const list = e.hits.map(h => `${esc(this.players[h.p].name)}: ${h.turns} turno${h.turns === 1 ? '' : 's'}`).join(' · ');
+      this.ui.toast(`💫 ¡Aturdido${e.hits.length === 1 ? '' : 's'} por el cohete!`, list);
+      this.ui.log(`🚀💫 El cohete de ${name} aturdió a ${e.hits.map(h => `${this.name(h.p)} (${h.turns})`).join(', ')}`);
+    } else {
+      this.ui.toast('💨 ¡El cohete no le dio a nadie!');
+      this.ui.log(`🚀 El cohete de ${name} no le dio a nadie`);
+    }
+    this.refresh();
+    await tween(0.5, k => { zone.material.opacity = 0.55 * (1 - k); });
+    this.scene.remove(zone);
+    zone.geometry.dispose();
+    zone.material.dispose();
+    B.rocketVisible(e.at, true);
+    this.focus = p.pawn.group;
+    await wait(0.3);
+    const special = next && next.p === e.p && CHAINED.includes(next.t);
+    if (!special) await this.layoutCell(p.pos);
+  }
+
   /** Cañón: ruleta de disparo y luego la animación del que salió. */
   async cannon(p, e, next) {
     const B = this.board;
@@ -560,6 +814,15 @@ export class Presenter {
     sfx.mystery();
     this.ui.mystery.show(p, { title: '💣 ¡CAÑÓN! 💣', who: 'cayó en un cañón', label: 'Disparo', icon: '💣', theme: 'cannon' });
     await this.ui.mystery.spin(e.mode, CANNON_MODES, 10);
+
+    // ---- tú eliges a quién dispararle (el panel de la mira llega con el 'await') ----
+    if (e.mode === 'aim') {
+      this.ui.mystery.result(`🎯 ¡${esc(p.name)} elige a quién dispararle!`);
+      await wait(1.2);
+      this.ui.mystery.hide();
+      this.ui.log(`🎯 El cañón de ${name}: ¡tú eliges a quién dispararle!`);
+      return;
+    }
 
     if (e.mode === 'launch') {
       const rival = this.players[e.target];
@@ -592,24 +855,8 @@ export class Presenter {
       this.ui.mystery.result(`💥 ¡Apunta a ${victim.name}!`);
       await wait(1.2);
       this.ui.mystery.hide();
-      const target = victim.pawn.position.clone().add(new THREE.Vector3(0, victim.pawn.worldHeight * 0.5, 0));
-      await B.cannonAim(e.at, target);
-      const shot = makeBall();
-      shot.position.copy(B.cannonMuzzle(e.at));
-      this.scene.add(shot);
-      sfx.boom();
-      B.cannonRecoil(e.at);
-      this.focus = shot;
-      const dist = shot.position.distanceTo(target);
-      await tweenArc(0.5 + dist * 0.05, shot, shot.position.clone(), target, 0.6 + dist * 0.08);
-      this.scene.remove(shot);
-      shot.geometry.dispose();
-      B.cannonReset(e.at);
-      await this.stunHit(e.hit, e.turns, target, '💥 ¡Bala directa!');
+      await this.fireAt(p, e, '💥 ¡Bala directa!');
       this.ui.log(`💥 El cañón de ${name} le disparó a ${this.name(e.target)}`);
-      this.refresh();
-      this.focus = p.pawn.group;
-      await wait(0.4);
       return;
     }
 
@@ -706,9 +953,8 @@ export class Presenter {
   async bomb(p, e, next) {
     const B = this.board;
     this.focus = p.pawn.group;
-    this.ui.toast('💣 ¡Oh no, una bomba se escondía aquí!');
-    this.ui.log(`💣 ¡Oh no! Una bomba se escondía en la casilla ${e.at}…`);
-    await wait(1.1);
+    this.ui.toast('💥 ¡BOOM! ¡Explotó la bomba!');
+    await wait(0.3);
     const here = B.cellPosition(e.at).add(new THREE.Vector3(0, 0.25, 0));
     sfx.boom();
     B.flashTile(e.at, 0xff3b1f);

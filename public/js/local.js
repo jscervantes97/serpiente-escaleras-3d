@@ -48,7 +48,7 @@ export class LocalMatch {
     const e = this.engine;
     const a = e.actor;
     if (a == null || e.players[a].cpu) return;
-    if (e.phase === 'robot' && !choice) return;
+    if (['robot', 'wires', 'aim'].includes(e.phase) && !choice) return;   // en esas pausas sólo cuenta la elección
     this.doAct(a, choice);
   }
 

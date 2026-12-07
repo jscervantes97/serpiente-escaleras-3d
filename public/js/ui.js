@@ -360,6 +360,117 @@ export function createUI({ onTurnColor }) {
     },
 
     /**
+     * Bomba con cables: hay que cortar los buenos antes de tocar uno malo.
+     * opts: { wires, need, cut: [{ wire, ok }], canChoose, isCpu, onCut(wire) }
+     */
+    wires: {
+      COLORS: [['#e5484d', 'rojo'], ['#3e8bff', 'azul'], ['#ffd23f', 'amarillo'], ['#3ecf6e', 'verde'], ['#f1f1f1', 'blanco']],
+      open(p, opts) {
+        const box = $('#wires');
+        this.opts = opts;
+        this.p = p;
+        box.classList.remove('boom', 'safe');
+        box.querySelector('.wires-who').innerHTML = opts.canChoose
+          ? `<span style="color:${p.color.css}">●</span> ${esc(p.name)}, ¡corta los cables buenos!`
+          : `<span style="color:${p.color.css}">●</span> ${esc(p.name)} ${opts.isCpu ? 'está cortando cables…' : 'está eligiendo qué cable cortar…'}`;
+        box.querySelector('.wires-row').innerHTML = Array.from({ length: opts.wires }, (_, w) => {
+          const [c, name] = this.COLORS[w];
+          const done = opts.cut.find(x => x.wire === w);
+          const cls = done ? `cut ${done.ok ? 'ok' : 'bad'}` : '';
+          return `<button class="wire ${cls}" data-w="${w}" style="--c:${c}" aria-label="Cable ${name}"
+            ${opts.canChoose && !done ? '' : 'disabled'}><i class="w-top"></i><i class="w-bot"></i><b class="w-mark"></b></button>`;
+        }).join('');
+        this.status();
+        box.classList.toggle('waiting', !opts.canChoose);
+        box.classList.remove('hidden');
+        if (!box.dataset.bound) {
+          box.dataset.bound = '1';
+          box.addEventListener('click', e => {
+            const b = e.target.closest('.wire');
+            const o = ui.wires.opts;
+            if (!b || b.disabled || !o?.canChoose) return;
+            o.canChoose = false;
+            box.querySelectorAll('.wire').forEach(x => { x.disabled = true; });
+            sfx.tick();
+            o.onCut?.(+b.dataset.w);
+          });
+        }
+      },
+      status(text) {
+        const o = this.opts;
+        const left = o.need - o.cut.filter(c => c.ok).length;
+        $('#wires .wires-status').innerHTML = text ?? (
+          `Hay que cortar <b>${o.need}</b> de ${o.wires} cables` +
+          (o.cut.length ? ` · faltan <b>${left}</b>` : '') + '<br><small>Si cortas uno malo… 💥</small>');
+      },
+      /** Animación del corte de un cable. */
+      cut(wire, ok, left) {
+        if (!this.opts) return;
+        this.opts.cut.push({ wire, ok });
+        const b = $(`#wires .wire[data-w="${wire}"]`);
+        if (b) { b.disabled = true; b.classList.add('cut', ok ? 'ok' : 'bad'); }
+        if (ok && left > 0) this.status();
+      },
+      boom() {
+        $('#wires').classList.add('boom');
+        this.status('💥 <b>¡BOOM!</b> Ese era el cable equivocado');
+      },
+      defused() {
+        $('#wires').classList.add('safe');
+        this.status('✅ <b>¡Bomba desactivada!</b>');
+      },
+      isChoosing() { return !$('#wires').classList.contains('hidden') && !!this.opts?.canChoose; },
+      hide() { $('#wires').classList.add('hidden'); this.opts = null; },
+    },
+
+    /**
+     * Cañón: el jugador elige a quién dispararle.
+     * opts: { targets: [jugadores], canChoose, isCpu, onSelect(i), onChoose(i) }
+     */
+    aim: {
+      open(p, opts) {
+        const box = $('#aim');
+        this.opts = opts;
+        this.sel = null;
+        box.querySelector('.aim-who').innerHTML = opts.canChoose
+          ? `<span style="color:${p.color.css}">●</span> ${esc(p.name)}, elige a quién dispararle`
+          : `<span style="color:${p.color.css}">●</span> ${esc(p.name)} ${opts.isCpu ? 'está apuntando…' : 'está eligiendo a quién dispararle…'}`;
+        box.querySelector('.aim-list').innerHTML = opts.targets.map(t => `
+          <button class="aim-t" data-t="${t.index}" ${opts.canChoose ? '' : 'disabled'}>
+            <span class="dot" style="background:${t.color.css}"></span>
+            <span class="nm">${esc(t.name)}</span><small>casilla ${t.pos}</small>
+          </button>`).join('');
+        const go = box.querySelector('.aim-go');
+        go.classList.toggle('hidden', !opts.canChoose);
+        go.disabled = true;
+        box.classList.remove('hidden');
+        if (!box.dataset.bound) {
+          box.dataset.bound = '1';
+          box.addEventListener('click', e => {
+            const o = ui.aim.opts;
+            if (!o?.canChoose) return;
+            const t = e.target.closest('.aim-t');
+            if (t) {
+              ui.aim.sel = +t.dataset.t;
+              box.querySelectorAll('.aim-t').forEach(b => b.classList.toggle('on', b === t));
+              box.querySelector('.aim-go').disabled = false;
+              sfx.tick();
+              o.onSelect?.(ui.aim.sel);
+            }
+            if (e.target.closest('.aim-go') && ui.aim.sel != null) {
+              o.canChoose = false;
+              box.querySelectorAll('button').forEach(b => { b.disabled = true; });
+              sfx.stake();
+              o.onChoose?.(ui.aim.sel);
+            }
+          });
+        }
+      },
+      isChoosing() { return !$('#aim').classList.contains('hidden') && !!this.opts?.canChoose; },
+      hide() { $('#aim').classList.add('hidden'); this.opts = null; },
+    },
+
+    /**
      * Panel con ruleta de eventos. Lo usan la casilla misteriosa y el cañón
      * (opts: { title, who, label, icon } para cambiar los textos).
      */

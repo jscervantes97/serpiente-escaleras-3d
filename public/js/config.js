@@ -162,31 +162,39 @@ const shuffle = arr => {
 /* =========================================================
    Contenido del tablero (predeterminado o personalizado)
    ========================================================= */
-// per100: cantidad predeterminada por cada 100 casillas · max100: tope por cada 100
-// cells: casillas que ocupa cada una · extra: las que agrega la zona final (siempre)
+// per100: cantidad predeterminada por cada 100 casillas
+// base + grow: en 100 casillas hay `base` y por cada 100 casillas más se suman `grow`
+//   (serpientes y tuberías: 10 en 100, 15 en 200, 20 en 300)
+// max100: tope por cada 100 · cells: casillas que ocupa cada una · extra: las que agrega la zona final (siempre)
 export const BOARD_ITEMS = [
-  { key: 'snakes',  icon: '🐍', name: 'Serpientes',    per100: 10, max100: 15, cells: 2, extra: 1 },
-  { key: 'ladders', icon: '🪜', name: 'Escaleras',     per100: 10, max100: 15, cells: 2, extra: 1 },
-  { key: 'pipes',   icon: '🟢', name: 'Tuberías',      per100: 10, max100: 15, cells: 1, extra: 1 },
-  { key: 'mystery', icon: '❓', name: 'Misteriosas',   per100: 5,  max100: 10, cells: 1, extra: 0 },
-  { key: 'frogs',   icon: '🐸', name: 'Ranitas',       per100: 5,  max100: 10, cells: 1, extra: 0 },
-  { key: 'robots',  icon: '🤖', name: 'Ranitas robot', per100: 2,  max100: 5,  cells: 1, extra: 0 },
-  { key: 'spoons',  icon: '🥄', name: 'Cucharas',      per100: 5,  max100: 10, cells: 1, extra: 0 },
-  { key: 'cannons', icon: '💣', name: 'Cañones',       per100: 2,  max100: 5,  cells: 1, extra: 0 },
+  { key: 'snakes',  icon: '🐍', name: 'Serpientes',    base: 10, grow: 5,   max100: 15, cells: 2, extra: 1 },
+  { key: 'ladders', icon: '🪜', name: 'Escaleras',     per100: 10,          max100: 15, cells: 2, extra: 1 },
+  { key: 'pipes',   icon: '🟢', name: 'Tuberías',      base: 10, grow: 5,   max100: 15, cells: 1, extra: 1 },
+  { key: 'mystery', icon: '❓', name: 'Misteriosas',   per100: 5,           max100: 10, cells: 1, extra: 0 },
+  { key: 'frogs',   icon: '🐸', name: 'Ranitas',       per100: 5,           max100: 10, cells: 1, extra: 0 },
+  { key: 'robots',  icon: '🤖', name: 'Ranitas robot', base: 5, grow: 2.5,  max100: 8,  cells: 1, extra: 0 },
+  { key: 'spoons',  icon: '🥄', name: 'Cucharas',      per100: 5,           max100: 10, cells: 1, extra: 0 },
+  { key: 'cannons', icon: '💣', name: 'Cañones',       base: 5, grow: 2.5,  max100: 8,  cells: 1, extra: 0 },
+  { key: 'rockets', icon: '🚀', name: 'Cohetes',       base: 2, grow: 1,    max100: 5,  cells: 1, extra: 0 },
 ];
+
+/** Cantidad predeterminada de un tipo para un tablero de `total` casillas. */
+export const itemDefault = (item, total) => item.per100 != null
+  ? Math.round(item.per100 * total / 100)
+  : Math.round(item.base + item.grow * (total / 100 - 1));
 
 /** Cantidades predeterminadas para un tablero (sin contar los extra de la zona final). */
 export const defaultCounts = total =>
-  Object.fromEntries(BOARD_ITEMS.map(i => [i.key, Math.round(i.per100 * total / 100)]));
+  Object.fromEntries(BOARD_ITEMS.map(i => [i.key, itemDefault(i, total)]));
 
-export const itemMax = (item, total) => Math.round(item.max100 * total / 100);
+export const itemMax = (item, total) => Math.max(Math.round(item.max100 * total / 100), itemDefault(item, total));
 
 /** Casillas que ocuparía ese contenido (incluye la zona final, la casilla 1 y la meta). */
 export const cellsNeeded = counts =>
   BOARD_ITEMS.reduce((s, i) => s + i.cells * ((counts[i.key] ?? 0) + i.extra), 0) + 3;
 
 /** Máximo de casillas especiales que caben (deja aire para que el generador las acomode). */
-export const cellsAvailable = total => Math.floor(total * 0.82);
+export const cellsAvailable = total => Math.floor(total * 0.88);
 
 /** Limpia unas cantidades personalizadas: enteros entre 1 y el tope de cada tipo. */
 export function sanitizeCounts(total, counts) {
@@ -199,7 +207,7 @@ export function sanitizeCounts(total, counts) {
 
 /**
  * Genera una distribución aleatoria del tablero.
- * counts (opcional): cantidades personalizadas { snakes, ladders, pipes, mystery, frogs, robots, spoons, cannons };
+ * counts (opcional): cantidades personalizadas { snakes, ladders, pipes, mystery, frogs, robots, spoons, cannons, rockets };
  * a cada una se le suman las de la zona final.
  */
 export function generateLayout(total, counts = null, shape = 'vertical') {
@@ -310,8 +318,10 @@ export function generateLayout(total, counts = null, shape = 'vertical') {
   // ---- cañones 💣: 2 por cada 5 cucharas ----
   const cannons = [];
   spread(cannons, N.cannons, 5, total - 6);
+  const rockets = [];
+  spread(rockets, N.rockets, 5, total - 6);
 
-  return { total, shape, cols, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons };
+  return { total, shape, cols, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons, rockets };
 }
 
 // Consecuencias posibles de un duelo
@@ -364,18 +374,25 @@ export const FROG_MAX_JUMPS = 6;
 
 // Cañón 💣: la ruleta elige uno de estos dos disparos
 export const CANNON_MODES = {
-  launch: { icon: '🎯', title: 'Disparo al rival', desc: 'Te dispara a la casilla de otro jugador… ¡y se arma el duelo!' },
+  aim: { icon: '🎯', title: 'Tú apuntas', desc: 'Tú eliges a qué jugador dispararle: queda aturdido 2 turnos.' },
+  launch: { icon: '💨', title: 'Disparo al rival', desc: 'Te dispara a la casilla de otro jugador… ¡y se arma el duelo!' },
   ball: { icon: '💣', title: 'Bala rebotadora', desc: 'La bala rebota 5 veces por el tablero: a quien le pegue en el último rebote queda aturdido 2 turnos.' },
   shoot: { icon: '💥', title: 'Bala directa', desc: 'El cañón le dispara a un jugador al azar: queda aturdido 2 turnos.' },
 };
 export const CANNON_BOUNCES = 5;
 export const CANNON_FREEZE = 2;      // turnos que queda aturdido a quien le pega una bala
+export const CANNON_CHOOSE = 0.55;   // 55%: el jugador elige a quién dispararle; 45%: disparo al azar
 export const CANNON_AIM = 0.55;      // probabilidad de que el último rebote vaya hacia un jugador
 
 // Bomba escondida 💣: en casillas sin efecto, a veces hay una bomba
-export const BOMB_CHANCE = 0.1;      // 10% al caer en una casilla normal
+export const BOMB_CHANCE = 0.2;      // 20% al caer en una casilla normal
+export const BOMB_WIRES = [2, 5];    // la bomba trae de 2 a 5 cables (hay que cortar los buenos)
 export const BOMB_MAX_JUMPS = 3;     // te lanza de 1 a 3 casillas a la redonda
 export const BOMB_STUN = [2, 4];     // y quedas aturdido de 2 a 4 turnos
+
+// Cohete 🚀: cae en cualquier parte del tablero y aturde a todos en una zona cuadrada
+export const ROCKET_AREA = [2, 5];   // de 2×2 a 5×5 casillas
+export const ROCKET_STUN = [1, 5];   // cada jugador en la zona: de 1 a 5 turnos (al azar)
 
 export const MYSTERY_ZONES = ['🏁 Salida', '⛰️ Mitad', '🏆 Casi meta'];
 

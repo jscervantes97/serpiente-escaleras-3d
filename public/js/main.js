@@ -403,7 +403,7 @@ const online = new OnlineClient({
 function requestAct(choice) {
   sfx.unlock();
   if (screen !== 'game') return;
-  if (!choice && ui.robot.isChoosing()) return;   // con el panel de la ranita robot abierto no se tira
+  if (!choice && (ui.robot.isChoosing() || ui.wires.isChoosing() || ui.aim.isChoosing())) return;   // con un panel de elección abierto no se tira
   if (mode === 'local') local?.requestAct(choice);
   else online.requestAct(choice);
 }
@@ -617,6 +617,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (board.spoonSet.has(n)) txt += ' · 🥄 cuchara catapulta';
   if (board.robotSet.has(n)) txt += ' · 🤖 ranita robot (tú eliges el brinco)';
   if (board.cannonSet.has(n)) txt += ' · 💣 cañón';
+  if (board.rocketSet.has(n)) txt += ' · 🚀 cohete';
   if (n === board.total - 1) txt += ' · zona final';
   const here = presenter.players.filter(p => p.pos === n).map(p => p.name);
   if (here.length) txt += ` · ${here.join(', ')}`;

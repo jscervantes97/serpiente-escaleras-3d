@@ -4,6 +4,7 @@
 import {
   DUEL_MODES, MYSTERY_EVENTS, FROG_DIRS, FROG_MAX_JUMPS,
   CANNON_BOUNCES, CANNON_FREEZE, CANNON_AIM, BOMB_CHANCE, BOMB_MAX_JUMPS, BOMB_STUN,
+  BOMB_WIRES, CANNON_CHOOSE, ROCKET_AREA, ROCKET_STUN,
   boardGrid,
 } from './config.js';
 
@@ -82,6 +83,8 @@ export class Engine {
     this.frogSet = new Set(layout.frogs || []);
     this.robotSet = new Set(layout.robots || []);
     this.cannonSet = new Set(layout.cannons || []);
+    this.rocketSet = new Set(layout.rockets || []);
+    this.pending = null;        // { kind: 'wires' | 'aim', p, … } mientras el jugador corta cables o apunta
     this.robotPending = null;   // { p, at } mientras el jugador elige el brinco de la ranita robot
     this.canPause = false;      // sólo durante el movimiento del turno se puede pausar para elegir
     this.spoonSet = new Set(layout.spoons || []);
@@ -90,7 +93,7 @@ export class Engine {
     this.players = players.map((p, i) => ({
       id: p.id ?? null, name: p.name, color: p.color, cpu: !!p.cpu,
       index: i, pos: 0, frozen: 0, frozenKind: null,
-      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, spoons: 0, robots: 0, cannons: 0, duelsWon: 0, duelsLost: 0 },
+      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, spoons: 0, robots: 0, cannons: 0, rockets: 0, bombs: 0, defused: 0, duelsWon: 0, duelsLost: 0 },
     }));
     this.order = this.players.map((_, i) => i);   // orden de turnos (lo decide el sorteo)
     this.current = 0;
@@ -107,7 +110,32 @@ export class Engine {
     if (this.phase === 'turn') return this.current;
     if (this.phase === 'duel') return this.duel.ra == null ? this.duel.a : this.duel.b;
     if (this.phase === 'robot') return this.robotPending.p;
+    if (this.phase === 'wires' || this.phase === 'aim') return this.pending.p;
     return null;
+  }
+
+  /** Lo que se puede contar de la pausa actual (sin revelar cuáles cables son los buenos). */
+  pendingView() {
+    const q = this.pending;
+    if (!q) return null;
+    if (q.kind === 'wires') return { kind: q.kind, p: q.p, at: q.at, wires: q.wires, need: q.need, cut: q.cut.map(c => ({ ...c })) };
+    return { kind: q.kind, p: q.p, at: q.at, targets: [...q.targets] };
+  }
+
+  /** ¿Se puede detener aquí para que el jugador decida? (sólo en su propio movimiento) */
+  canAsk(p) { return this.canPause && p.index === this.current && !this.robotPending && !this.pending; }
+
+  awaitPending(ev) {
+    this.phase = this.pending.kind;
+    ev.push({ t: 'await', ctx: this.pending.kind, ...this.pendingView() });
+    return ev;
+  }
+
+  /** Después de una pausa (o del movimiento): otra pausa, o lo que sigue del turno. */
+  continueTurn(pi, ev) {
+    if (this.robotPending) return this.awaitRobot(ev);
+    if (this.pending) return this.awaitPending(ev);
+    return this.afterMove(pi, ev);
   }
 
   /** Sorteo inicial: todos tiran un dado; el más alto empieza. Los empatados vuelven a tirar entre ellos. */
@@ -137,6 +165,8 @@ export class Engine {
     if (this.phase === 'over' || pi !== this.actor) return null;
     this.chain = 0;
     if (this.phase === 'robot') return this.robotChoose(pi, choice);
+    if (this.phase === 'wires') return this.wiresCut(pi, choice);
+    if (this.phase === 'aim') return this.aimChoose(pi, choice);
     return this.phase === 'turn' ? this.turnRoll(pi) : this.duelRoll(pi);
   }
 
@@ -152,8 +182,7 @@ export class Engine {
     const moved = this.move(p, sum(values), ev);
     this.canPause = false;
     this.turnCtx = { values, moved };
-    if (this.robotPending) return this.awaitRobot(ev);
-    return this.afterMove(pi, ev);
+    return this.continueTurn(pi, ev);
   }
 
   /** Lo que sigue después de mover en el turno: ¿ganó?, ¿duelo?, siguiente turno. */
@@ -299,10 +328,12 @@ export class Engine {
       this.robot(p, ev);
     } else if (chain && this.cannonSet.has(p.pos)) {
       this.cannon(p, ev);
+    } else if (chain && this.rocketSet.has(p.pos)) {
+      this.rocket(p, ev);
     } else if (chain && this.mysterySet.has(p.pos)) {
       this.mystery(p, ev);
     } else if (chain && p.pos < this.total - 1 && this.rng() < BOMB_CHANCE) {
-      this.bomb(p, ev);   // casilla sin efecto… ¡pero había una bomba escondida!
+      this.bombFound(p, ev);   // casilla sin efecto… ¡pero había una bomba escondida!
     }
   }
 
@@ -341,7 +372,7 @@ export class Engine {
   /* ---------- Ranita robot 🤖 ---------- */
   /** Cae en ranita robot: si es su turno, se pausa para que elija; si no, brinca sola al mejor lugar. */
   robot(p, ev) {
-    if (this.canPause && p.index === this.current && !this.robotPending) {
+    if (this.canAsk(p)) {
       this.robotPending = { p: p.index, at: p.pos };
       ev.push({ t: 'robotStart', p: p.index, at: p.pos });
       return;
@@ -372,8 +403,7 @@ export class Engine {
     this.canPause = true;               // puede caer en otra ranita robot y volver a elegir
     this.robotJump(p, dir, jumps, ev, auto);
     this.canPause = false;
-    if (this.robotPending) return this.awaitRobot(ev);
-    return this.afterMove(pi, ev);
+    return this.continueTurn(pi, ev);
   }
 
   robotJump(p, dir, jumps, ev, auto) {
@@ -406,13 +436,72 @@ export class Engine {
   }
 
   /* ---------- Bomba escondida 💣 ---------- */
+  /**
+   * Aparece una bomba con 2 a 5 cables: hay que cortar los `need` cables buenos antes de tocar uno malo.
+   * En su propio movimiento el jugador los corta uno por uno; si no (o la CPU), se cortan al azar.
+   */
+  bombFound(p, ev) {
+    const wires = this.rint(BOMB_WIRES[0], BOMB_WIRES[1]);
+    const need = this.rint(1, wires - 1);
+    const idx = Array.from({ length: wires }, (_, i) => i);
+    for (let i = idx.length - 1; i > 0; i--) { const j = this.rint(0, i); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    const state = { kind: 'wires', p: p.index, at: p.pos, wires, need, good: new Set(idx.slice(0, need)), cut: [] };
+    this.mysteryHit = true;   // con bomba (explote o no) no hay duelo
+    const ask = this.canAsk(p);
+    ev.push({ t: 'bombFound', p: p.index, at: p.pos, wires, need, ask });
+    if (ask) { this.pending = state; return; }
+    while (this.cutWire(state, this.randomWire(state), ev, true) === 'more');
+  }
+
+  randomWire(state) {
+    const left = [];
+    for (let w = 0; w < state.wires; w++) if (!state.cut.some(c => c.wire === w)) left.push(w);
+    return left[this.rint(0, left.length - 1)];
+  }
+
+  /** Corta un cable: 'more' (faltan buenos), 'boom' (era malo) o 'safe' (desactivada). */
+  cutWire(state, wire, ev, auto) {
+    const p = this.players[state.p];
+    const ok = state.good.has(wire);
+    state.cut.push({ wire, ok });
+    const left = state.need - state.cut.filter(c => c.ok).length;
+    ev.push({ t: 'wireCut', p: state.p, wire, ok, left, auto });
+    if (ok && left > 0) return 'more';
+    if (this.pending === state) this.pending = null;
+    if (ok) {
+      p.stats.defused++;
+      ev.push({ t: 'bombDefused', p: state.p, at: state.at });
+      return 'safe';
+    }
+    this.bomb(p, ev);
+    return 'boom';
+  }
+
+  /** El jugador corta un cable (sin elección válida, se corta uno al azar). */
+  wiresCut(pi, choice) {
+    const ev = [];
+    const state = this.pending;
+    let wire = choice?.wire, auto = false;
+    if (!Number.isInteger(wire) || wire < 0 || wire >= state.wires || state.cut.some(c => c.wire === wire)) {
+      wire = this.randomWire(state);
+      auto = true;
+    }
+    this.phase = 'turn';
+    this.canPause = true;      // si explota puede caer en algo donde vuelva a elegir
+    const r = this.cutWire(state, wire, ev, auto);
+    this.canPause = false;
+    if (r === 'more') return this.awaitPending(ev);
+    return this.continueTurn(pi, ev);
+  }
+
+  /** ¡Explota! Sale volando de 1 a 3 casillas y queda aturdido de 2 a 4 turnos. */
   bomb(p, ev) {
     const dir = this.rint(0, FROG_DIRS.length - 1);
     const jumps = this.rint(1, BOMB_MAX_JUMPS);
     const turns = this.rint(BOMB_STUN[0], BOMB_STUN[1]);
     const { path, bounces } = frogPath(this.layout, p.pos, dir, jumps);
     this.stun(p, turns);
-    p.stats.bombs = (p.stats.bombs || 0) + 1;
+    p.stats.bombs++;
     this.mysteryHit = true;   // después de la explosión no hay duelo
     ev.push({ t: 'bomb', p: p.index, at: p.pos, dir, jumps, path, bounces, turns });
     p.pos = path[path.length - 1];
@@ -424,8 +513,18 @@ export class Engine {
     const at = p.pos;
     const others = this.players.filter(o => o !== p && o.pos > 0 && o.pos < this.total);
     const modes = others.length ? ['launch', 'ball', 'shoot'] : ['ball'];   // sin rivales, sólo la bala que rebota
-    const mode = modes[this.rint(0, modes.length - 1)];
     p.stats.cannons++;
+
+    // 55%: el jugador elige a quién dispararle (con la mira 🎯)
+    if (others.length && this.rng() < CANNON_CHOOSE) {
+      const targets = others.map(o => o.index);
+      const ask = this.canAsk(p);
+      ev.push({ t: 'cannon', p: p.index, at, mode: 'aim', targets, ask });
+      if (ask) { this.pending = { kind: 'aim', p: p.index, at, targets }; return; }
+      this.cannonShot(p, at, this.bestTarget(targets), ev, true);
+      return;
+    }
+    const mode = modes[this.rint(0, modes.length - 1)];
 
     if (mode === 'shoot') {
       const t = others[this.rint(0, others.length - 1)];
@@ -452,6 +551,60 @@ export class Engine {
     const hit = this.players.filter(o => o !== p && o.pos === last).map(o => o.index);
     hit.forEach(i => this.stun(this.players[i], CANNON_FREEZE));
     ev.push({ t: 'cannon', p: p.index, at, mode, bounces, hit, turns: CANNON_FREEZE });
+  }
+
+  /** A quién le dispara la CPU: al que va más adelante (empates al azar). */
+  bestTarget(targets) {
+    const top = Math.max(...targets.map(i => this.players[i].pos));
+    const best = targets.filter(i => this.players[i].pos === top);
+    return best[this.rint(0, best.length - 1)];
+  }
+
+  cannonShot(p, at, ti, ev, auto) {
+    const t = this.players[ti];
+    this.stun(t, CANNON_FREEZE);
+    ev.push({ t: 'cannonShot', p: p.index, at, target: ti, to: t.pos, hit: [ti], turns: CANNON_FREEZE, auto });
+  }
+
+  /** El jugador eligió a quién dispararle (sin elección válida, al que va más adelante). */
+  aimChoose(pi, choice) {
+    const ev = [];
+    const state = this.pending;
+    let ti = choice?.target, auto = false;
+    if (!state.targets.includes(ti)) { ti = this.bestTarget(state.targets); auto = true; }
+    this.pending = null;
+    this.phase = 'turn';
+    this.cannonShot(this.players[pi], state.at, ti, ev, auto);
+    return this.continueTurn(pi, ev);
+  }
+
+  /* ---------- Cohete 🚀 ---------- */
+  /**
+   * El cohete cae en cualquier parte del tablero y explota en una zona de 2×2 a 5×5 casillas:
+   * cada jugador que esté ahí (incluso quien lo lanzó) queda aturdido de 1 a 5 turnos, al azar.
+   */
+  rocket(p, ev) {
+    const G = boardGrid(this.total, this.layout.shape);
+    let size, x0, y0, cells = [];
+    for (let tries = 0; tries < 30 && !cells.length; tries++) {
+      size = Math.min(this.rint(ROCKET_AREA[0], ROCKET_AREA[1]), G.cols, G.rows);
+      x0 = this.rint(0, G.cols - size);
+      y0 = this.rint(0, G.rows - size);
+      cells = [];
+      for (let n = 1; n < this.total; n++) {
+        const [x, y] = G.xy[n];
+        if (x >= x0 - 0.5 && x < x0 + size - 0.5 && y >= y0 && y < y0 + size) cells.push(n);
+      }
+    }
+    const inside = new Set(cells);
+    const hits = this.players.filter(o => inside.has(o.pos)).map(o => {
+      const turns = this.rint(ROCKET_STUN[0], ROCKET_STUN[1]);
+      this.stun(o, turns);
+      return { p: o.index, turns };
+    });
+    p.stats.rockets++;
+    this.mysteryHit = true;   // después del cohete no hay duelo
+    ev.push({ t: 'rocket', p: p.index, at: p.pos, size, x0, y0, cells, hits });
   }
 
   /** Casilla misteriosa ❓: ruleta de eventos. No activa escaleras, serpientes, tuberías ni duelos. */

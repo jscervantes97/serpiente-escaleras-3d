@@ -339,6 +339,7 @@ class Room {
       actor: e.actor,
       duel: e.duel ? { a: e.duel.a, b: e.duel.b, mode: e.duel.mode, ra: e.duel.ra, rb: e.duel.rb } : null,
       robot: e.robotPending ? { ...e.robotPending } : null,
+      pending: e.pendingView(),
     };
   }
 
@@ -549,12 +550,19 @@ class Room {
     if (this.engine.actor === i && !this.pendingAcks.size) this.afterAnimations();
   }
 
-  /** choice: elección de la ranita robot { dir, jumps } (el motor la valida). */
+  /**
+   * choice: ranita robot { dir, jumps }, cable de la bomba { wire } o a quién dispara el cañón { target }
+   * (el motor la valida).
+   */
   act(client, choice) {
     const i = this.seatOf(client);
     if (i < 0) return;
     if (this.seats[i].away) this.wakeUp(client);
-    const c = choice && typeof choice === 'object' ? { dir: +choice.dir, jumps: +choice.jumps } : undefined;
+    let c;
+    if (choice && typeof choice === 'object') {
+      c = {};
+      for (const k of ['dir', 'jumps', 'wire', 'target']) if (k in choice) c[k] = Number(choice[k]);
+    }
     if (this.engine.actor === i) this.doAct(i, c);
   }
 

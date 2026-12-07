@@ -66,6 +66,8 @@ export class Board {
     this.robotSet = new Set(layout.robots || []);
     this.cannonSet = new Set(layout.cannons || []);
     this.cannons = {};      // casilla -> { group (gira), barrel (se inclina), muzzle }
+    this.rocketSet = new Set(layout.rockets || []);
+    this.rockets = {};      // casilla -> grupo del cohete (se esconde mientras vuela)
     this.previewCells = []; // casillas iluminadas por la vista previa de la ranita robot
     this.spoons = {};       // casilla -> { group (gira para apuntar), arm (pivote), bowl }
     this.tongues = [];
@@ -81,6 +83,7 @@ export class Board {
     (layout.spoons || []).forEach(n => this.buildSpoon(n));
     (layout.robots || []).forEach(n => this.buildFrog(n, true));
     (layout.cannons || []).forEach(n => this.buildCannon(n));
+    (layout.rockets || []).forEach(n => this.buildRocket(n));
   }
 
   /* ---------------- Coordenadas ---------------- */
@@ -246,6 +249,23 @@ export class Board {
       g.fillStyle = '#2b2b35';
       g.font = 'bold 30px Fredoka, sans-serif';
       g.fillText(String(n), 64, 66);
+    } else if (this.rocketSet.has(n)) {
+      // casilla de cohete: cielo de noche con estrellas
+      const grad = g.createLinearGradient(0, 0, 0, 128);
+      grad.addColorStop(0, '#13163a');
+      grad.addColorStop(1, '#3b2a6b');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      g.fillStyle = 'rgba(255,255,255,0.85)';
+      [[18, 20], [104, 16], [30, 60], [96, 54], [16, 104], [110, 100], [64, 14], [74, 108]].forEach(([x, y], i) => {
+        g.beginPath(); g.arc(x, y, i % 3 ? 1.6 : 2.6, 0, Math.PI * 2); g.fill();
+      });
+      g.strokeStyle = 'rgba(255, 200, 90, 0.8)';
+      g.lineWidth = 4;
+      g.strokeRect(6, 6, 116, 116);
+      g.fillStyle = '#ffd166';
+      g.font = 'bold 30px Fredoka, sans-serif';
+      g.fillText(String(n), 64, 102);
     } else if (this.spoonSet.has(n)) {
       // casilla de cuchara: mantel a cuadros rojo y blanco
       g.fillStyle = '#fff6ea';
@@ -839,6 +859,49 @@ export class Board {
     this.cannons[n] = { group, barrel, muzzle };
   }
 
+  /* ---------------- Cohete 🚀 ---------------- */
+  /** Modelo de cohete (también lo usa la animación del lanzamiento). */
+  static makeRocket() {
+    const white = new THREE.MeshStandardMaterial({ color: 0xf4f4f8, roughness: 0.35, metalness: 0.2 });
+    const red = new THREE.MeshStandardMaterial({ color: 0xe5484d, roughness: 0.4 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x6ad7ff, roughness: 0.1, metalness: 0.4, emissive: 0x1a5a7a });
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.42, 18), white);
+    body.position.y = 0.27;
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.2, 18), red);
+    nose.position.y = 0.58;
+    const window_ = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), glass);
+    window_.position.set(0, 0.34, 0.085);
+    g.add(body, nose, window_);
+    for (let k = 0; k < 3; k++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.14, 0.1), red);
+      const a = (k / 3) * Math.PI * 2;
+      fin.position.set(Math.sin(a) * 0.1, 0.12, Math.cos(a) * 0.1);
+      fin.rotation.y = a;
+      g.add(fin);
+    }
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    return g;
+  }
+
+  buildRocket(n) {
+    const p = this.tilePosition(n);
+    const group = Board.makeRocket();
+    group.position.set(p.x + 0.24, TILE_TOP, p.z - 0.24);
+    group.scale.setScalar(0.85);
+    this.group.add(group);
+    this.rockets[n] = group;
+  }
+
+  /** El cohete de la casilla n despega (se esconde) o vuelve a aparecer. */
+  rocketVisible(n, v) { if (this.rockets[n]) this.rockets[n].visible = v; }
+  rocketBase(n) { return this.rockets[n]?.position.clone() ?? this.tilePosition(n); }
+
+  /** Punto del mundo de una posición de la cuadrícula (x = columna, y = fila; acepta .5). */
+  gridPoint(x, y) {
+    return new THREE.Vector3((x - this.halfX) * CELL, TILE_TOP, (this.halfZ - y) * CELL);
+  }
+
   /** Punto (en el mundo) de la boca del cañón. */
   cannonMuzzle(n) {
     const c = this.cannons[n];
@@ -906,6 +969,7 @@ export class Board {
     if (this.frogSet.has(n)) return '🐸 ranita';
     if (this.spoonSet.has(n)) return '🥄 cuchara';
     if (this.cannonSet.has(n)) return '💣 cañón';
+    if (this.rocketSet.has(n)) return '🚀 cohete';
     if (this.mysterySet?.has(n)) return '❓ misteriosa';
     return '';
   }
