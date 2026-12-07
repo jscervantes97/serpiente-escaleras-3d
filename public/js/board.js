@@ -43,7 +43,7 @@ export class Board {
     this.scene = scene;
     this.layout = layout;
     this.total = layout.total;
-    this.grid = boardGrid(layout.total, layout.shape);
+    this.grid = boardGrid(layout.total, layout.shape, layout.seed);
     this.shape = this.grid.shape;
     this.cols = this.grid.cols;
     this.rows = this.grid.rows;
@@ -95,9 +95,12 @@ export class Board {
   /** Centro de la casilla sobre la loseta (la 0 es la zona de salida). */
   tilePosition(n) {
     if (n <= 0) {
-      // la salida va a la izquierda de la casilla 1
+      // la salida va antes de la casilla 1, del lado contrario a la casilla 2 (afuera del tablero)
       const [x, y] = this.grid.xy[1];
-      return new THREE.Vector3((x - this.halfX - 2.35) * CELL, 0.06, (this.halfZ - y) * CELL);
+      const [x2, y2] = this.grid.xy[2];
+      const len = Math.hypot(x - x2, y - y2) || 1;
+      const dx = (x - x2) / len, dy = (y - y2) / len;
+      return new THREE.Vector3((x + dx * 2.35 - this.halfX) * CELL, 0.06, (this.halfZ - y - dy * 2.35) * CELL);
     }
     const { row, col } = this.cellToRowCol(n);
     return new THREE.Vector3((col - this.halfX) * CELL, TILE_TOP, (this.halfZ - row) * CELL);
@@ -116,7 +119,8 @@ export class Board {
     const d = this.rows * CELL + 0.8;
     const wood = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.7 });
     if (this.shape === 'triangle') this.buildPyramidBase(wood);
-    else this.buildBoxBase(w, d, wood);
+    else if (['vertical', 'horizontal', 'spiral'].includes(this.shape)) this.buildBoxBase(w, d, wood);
+    else this.buildRunsBase(wood, this.shape === 'treasure' ? 0.2 : 0.4);
 
     const table = new THREE.Mesh(
       new THREE.CircleGeometry(Math.max(22, Math.max(this.rows, this.cols) * 0.75 + 10), 72),
@@ -160,6 +164,30 @@ export class Board {
     base.receiveShadow = true;
     base.castShadow = true;
     this.group.add(base);
+  }
+
+  /** Base que sigue la figura: una tabla por cada tramo de casillas seguidas en una fila. */
+  buildRunsBase(wood, pad) {
+    const rows = new Map();
+    for (let n = 1; n <= this.total; n++) {
+      const [x, y] = this.grid.xy[n];
+      if (!rows.has(y)) rows.set(y, []);
+      rows.get(y).push(x);
+    }
+    rows.forEach((xs, y) => {
+      xs.sort((a, b) => a - b);
+      let a = xs[0];
+      for (let i = 1; i <= xs.length; i++) {
+        if (i < xs.length && xs[i] - xs[i - 1] <= 1) continue;
+        const b = xs[i - 1];
+        const m = new THREE.Mesh(new THREE.BoxGeometry((b - a + 1) * CELL + pad * 2, 0.5, CELL + pad * 2), wood);
+        m.position.set(((a + b) / 2 - this.halfX) * CELL, -0.25, (this.halfZ - y) * CELL);
+        m.receiveShadow = true;
+        m.castShadow = true;
+        this.group.add(m);
+        if (i < xs.length) a = xs[i];
+      }
+    });
   }
 
   buildBoxBase(w, d, wood) {

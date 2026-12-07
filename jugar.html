@@ -727,6 +727,7 @@ html { font-size: 18px; }
 @media (max-width: 340px) { .bc-grid { grid-template-columns: 1fr; } }
 
 /* ---------- Forma del tablero ---------- */
+.shape-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .shape-picker button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding-top: 6px; padding-bottom: 6px; }
 .shape-picker .sh-icon { font-size: 1.25rem; line-height: 1.1; }
 .shape-picker small { font-size: .72rem; }
@@ -1228,7 +1229,28 @@ window.__STANDALONE = true;
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+// ===== shapes.js =====
+// Figuras de tablero precalculadas (estrella, diana, rombo, corazón) para 100, 200 y 300 casillas.
+// Cada una es el camino completo [x0, y0, x1, y1, …] de la salida (casilla 1) a la meta, en la cuadrícula
+// (y crece hacia el fondo). Las generó un script que recorre la figura de la orilla hacia el centro
+// pasando siempre a una casilla vecina.
+const SHAPE_PATHS = {
+  'diamond:100': [5,0,4,1,4,2,3,3,2,4,1,5,1,6,0,7,1,8,1,9,2,10,3,11,4,12,4,13,5,14,6,14,7,13,7,12,8,11,9,10,10,9,10,8,11,7,10,6,10,5,9,4,8,3,7,2,7,1,6,0,5,1,6,1,5,2,6,2,7,3,8,4,9,5,9,6,10,7,9,8,9,9,8,10,7,11,6,12,6,13,5,13,5,12,4,11,3,10,2,9,2,8,1,7,2,6,2,5,3,4,4,3,5,3,6,3,7,4,8,5,8,6,9,7,8,8,8,9,7,10,6,11,5,11,4,10,3,9,3,8,2,7,3,6,3,5,4,4,4,5,5,4,6,4,7,5,7,6,8,7,7,8,7,9,6,10,5,10,4,9,4,8,3,7,4,6,4,7,5,8,5,9,6,9,6,8,7,7,6,6,6,5,5,5,5,6,5,7,6,7],
+  'diamond:200': [8,0,9,0,10,1,11,2,12,3,13,4,13,5,14,6,15,7,16,8,17,9,17,10,16,11,15,12,14,13,13,14,13,15,12,16,11,17,10,18,9,19,8,19,7,18,6,17,5,16,4,15,4,14,3,13,2,12,1,11,0,10,0,9,1,8,2,7,3,6,4,5,4,4,5,3,6,2,7,1,8,1,9,1,10,2,11,3,12,4,12,5,13,6,14,7,15,8,16,9,16,10,15,11,14,12,13,13,12,14,12,15,11,16,10,17,9,18,8,18,7,17,6,16,5,15,5,14,4,13,3,12,2,11,1,10,1,9,2,8,3,7,4,6,5,5,5,4,6,3,7,2,8,2,9,2,10,3,11,4,11,5,12,6,13,7,14,8,15,9,15,10,14,11,13,12,12,13,11,14,11,15,10,16,9,17,8,17,7,16,6,15,6,14,5,13,4,12,3,11,2,10,2,9,3,8,4,7,5,6,6,5,6,4,7,3,7,4,8,3,9,3,10,4,10,5,11,6,12,7,13,8,14,9,14,10,13,11,12,12,11,13,10,14,10,15,9,16,8,16,7,15,7,14,6,13,5,12,4,11,3,10,3,9,4,8,5,7,6,6,7,5,8,4,9,4,8,5,9,5,10,6,11,7,12,8,13,9,13,10,12,11,11,12,10,13,9,14,9,15,8,15,8,14,7,13,6,12,5,11,4,10,4,9,5,8,6,7,7,6,8,6,9,6,10,7,11,8,12,9,12,10,11,11,10,12,9,13,8,13,7,12,6,11,5,10,5,9,6,8,7,7,8,7,9,7,10,8,11,9,11,10,10,11,9,12,8,12,7,11,6,10,6,9,7,8,7,9,7,10,8,11,9,11,10,10,10,9,9,8,8,8,8,9,8,10,9,10,9,9],
+  'diamond:300': [10,0,9,1,9,2,8,3,7,4,6,5,5,6,4,7,4,8,3,9,2,10,1,11,0,12,0,13,1,14,2,15,3,16,4,17,4,18,5,19,6,20,7,21,8,22,9,23,9,24,10,25,11,25,12,24,12,23,13,22,14,21,15,20,16,19,17,18,17,17,18,16,19,15,20,14,21,13,21,12,20,11,19,10,18,9,17,8,17,7,16,6,15,5,14,4,13,3,12,2,12,1,11,0,10,1,11,1,10,2,11,2,12,3,13,4,14,5,15,6,16,7,16,8,17,9,18,10,19,11,20,12,20,13,19,14,18,15,17,16,16,17,16,18,15,19,14,20,13,21,12,22,11,23,11,24,10,24,10,23,9,22,8,21,7,20,6,19,5,18,5,17,4,16,3,15,2,14,1,13,1,12,2,11,3,10,4,9,5,8,5,7,6,6,7,5,8,4,9,3,10,3,11,3,12,4,13,5,14,6,15,7,15,8,16,9,17,10,18,11,19,12,19,13,18,14,17,15,16,16,15,17,15,18,14,19,13,20,12,21,11,22,10,22,9,21,8,20,7,19,6,18,6,17,5,16,4,15,3,14,2,13,2,12,3,11,4,10,5,9,6,8,6,7,7,6,8,5,9,4,10,4,11,4,12,5,13,6,14,7,14,8,15,9,16,10,17,11,18,12,18,13,17,14,16,15,15,16,14,17,14,18,13,19,12,20,11,21,10,21,9,20,8,19,7,18,7,17,6,16,5,15,4,14,3,13,3,12,4,11,5,10,6,9,7,8,7,7,8,6,9,5,10,5,11,5,12,6,13,7,13,8,14,9,15,10,16,11,17,12,17,13,16,14,15,15,14,16,13,17,13,18,12,19,11,20,10,20,9,19,8,18,8,17,7,16,6,15,5,14,4,13,4,12,5,11,6,10,7,9,8,8,8,7,9,6,9,7,10,6,11,6,12,7,12,8,13,9,14,10,15,11,16,12,16,13,15,14,14,15,13,16,12,17,12,18,11,19,10,19,9,18,9,17,8,16,7,15,6,14,5,13,5,12,6,11,7,10,8,9,9,8,10,7,11,7,10,8,11,8,12,9,13,10,14,11,15,12,15,13,14,14,13,15,12,16,11,17,11,18,10,18,10,17,9,16,8,15,7,14,6,13,6,12,7,11,8,10,9,9,10,9,11,9,12,10,13,11,14,12,14,13,13,14,12,15,11,16,10,16,9,15,8,14,7,13,7,12,8,11,9,10,10,10,11,10,12,11,13,12,13,13,12,14,11,15,10,15,9,14,8,13,8,12,9,11,9,12,9,13,10,14,11,14,12,13,12,12,11,11,10,11,10,12,10,13,11,13,11,12],
+  'heart:100': [5,0,4,1,3,1,2,2,1,3,1,4,0,5,0,6,0,7,0,8,0,9,0,10,1,10,2,11,3,11,4,10,5,9,6,10,7,11,8,11,9,10,10,10,10,9,10,8,10,7,10,6,10,5,9,4,9,3,8,2,7,1,6,1,5,1,4,2,3,2,2,3,2,4,1,5,1,6,1,7,1,8,1,9,2,10,3,10,4,9,5,8,6,9,7,10,8,10,9,9,9,8,9,7,9,6,9,5,8,4,8,3,7,2,6,2,5,2,4,3,3,3,3,4,2,5,2,6,2,7,2,8,2,9,3,9,4,8,5,7,6,8,7,9,8,9,8,8,8,7,8,6,8,5,7,4,7,3,6,3,5,3,4,4,3,5,3,6,3,7,3,8,4,7,5,6,6,7,7,8,7,7,7,6,7,5,6,4,5,4,4,5,4,6,5,5,6,5,6,6],
+  'heart:200': [7,0,8,0,9,1,10,1,11,2,12,3,13,4,14,5,14,6,15,7,15,8,15,9,15,10,15,11,15,12,15,13,14,14,13,15,12,15,11,15,10,15,9,14,8,14,7,14,6,14,5,15,4,15,3,15,2,15,1,14,0,13,0,12,0,11,0,10,0,9,0,8,0,7,1,6,1,5,2,4,3,3,4,2,5,1,6,1,5,2,4,3,3,4,2,5,2,6,1,7,1,8,1,9,1,10,1,11,1,12,1,13,2,14,3,14,4,14,5,14,6,13,7,13,8,13,9,13,10,14,11,14,12,14,13,14,14,13,14,12,14,11,14,10,14,9,14,8,14,7,13,6,13,5,12,4,11,3,10,2,9,2,8,1,7,1,6,2,5,3,4,4,3,5,3,6,2,7,2,8,2,9,2,10,2,11,2,12,2,13,3,13,4,13,5,13,6,12,7,12,8,12,9,12,10,13,11,13,12,13,13,13,13,12,13,11,13,10,13,9,13,8,13,7,12,6,12,5,11,4,10,3,9,3,8,2,7,2,6,3,5,4,4,5,4,6,3,7,3,8,3,9,3,10,3,11,3,12,4,12,5,12,6,11,7,11,8,11,9,11,10,12,11,12,12,12,12,11,12,10,12,9,12,8,12,7,11,6,11,5,10,4,9,4,8,3,7,3,6,4,5,5,5,6,4,7,4,8,4,9,4,10,4,11,5,11,6,10,7,10,8,10,9,10,10,11,11,11,11,10,11,9,11,8,11,7,10,6,10,5,9,5,8,4,7,4,6,5,7,5,8,5,9,6,10,7,10,8,10,9,10,10,9,9,8,9,7,9,6,9,5,10,5,9,5,8,5,7,6,6,6,7,6,8,7,8,8,8,9,8,9,7,8,6,7,6,7,7,8,7],
+  'heart:300': [10,0,9,1,8,2,7,3,6,3,5,4,4,5,3,6,2,7,2,8,1,9,1,10,1,11,0,12,0,13,0,14,0,15,0,16,1,17,2,18,3,19,4,19,5,19,6,19,7,19,8,19,9,18,10,17,11,18,12,19,13,19,14,19,15,19,16,19,17,19,18,18,19,17,20,16,20,15,20,14,20,13,20,12,19,11,19,10,19,9,18,8,18,7,17,6,16,5,15,4,14,3,13,3,12,2,11,1,10,1,9,2,8,3,7,4,6,4,5,5,4,6,3,7,3,8,2,9,2,10,2,11,1,12,1,13,1,14,1,15,1,16,2,17,3,18,4,18,5,18,6,18,7,18,8,18,9,17,10,16,11,17,12,18,13,18,14,18,15,18,16,18,17,18,18,17,19,16,19,15,19,14,19,13,19,12,18,11,18,10,18,9,17,8,17,7,16,6,15,5,14,4,13,4,12,3,11,2,10,2,9,3,8,4,7,5,6,5,5,6,4,7,4,8,3,9,3,10,3,11,2,12,2,13,2,14,2,15,2,16,3,17,4,17,5,17,6,17,7,17,8,17,9,16,10,15,11,16,12,17,13,17,14,17,15,17,16,17,17,17,18,16,18,15,18,14,18,13,18,12,17,11,17,10,17,9,16,8,16,7,15,6,14,5,13,5,12,4,11,3,10,3,9,4,8,5,7,6,6,6,5,7,5,8,4,9,4,10,4,11,3,12,3,13,3,14,3,15,3,16,4,16,5,16,6,16,7,16,8,16,9,15,10,14,11,15,12,16,13,16,14,16,15,16,16,16,17,16,17,15,17,14,17,13,17,12,16,11,16,10,16,9,15,8,15,7,14,6,13,6,12,5,11,4,10,4,9,5,8,6,7,7,6,7,6,8,5,9,5,10,5,11,4,12,4,13,4,14,4,15,5,15,6,15,7,15,8,15,9,14,10,13,11,14,12,15,13,15,14,15,15,15,16,15,16,14,16,13,16,12,15,11,15,10,15,9,14,8,14,7,13,7,12,6,11,5,10,5,9,6,8,7,7,8,6,9,6,10,6,11,5,12,5,13,5,14,6,14,7,14,8,14,9,13,10,12,11,13,12,14,13,14,14,14,15,14,15,13,15,12,14,11,14,10,14,9,13,8,12,7,11,6,10,6,9,7,8,8,7,9,7,10,7,11,6,12,6,13,7,13,8,13,9,12,10,11,11,12,12,13,13,13,14,13,14,12,13,11,13,10,13,9,12,8,11,7,10,7,9,8,8,9,8,10,8,11,7,12,8,12,9,11,10,10,11,11,12,12,13,12,12,11,12,10,12,9,11,8,10,8,9,9,9,10,10,9,11,9,11,10],
+  'star:100': [6,13,6,12,7,11,8,10,9,9,10,9,11,8,12,8,12,7,11,6,10,5,10,4,10,3,10,2,10,1,10,0,9,1,8,1,7,2,6,2,5,2,4,1,3,1,2,0,2,1,2,2,2,3,2,4,2,5,1,6,0,7,0,8,1,8,2,9,3,9,4,10,5,11,6,11,7,10,8,9,9,8,10,8,11,7,10,6,9,5,9,4,9,3,9,2,8,2,7,3,6,3,5,3,4,2,3,2,3,3,3,4,3,5,2,6,1,7,2,8,3,8,4,9,5,10,6,10,7,9,8,8,9,7,10,7,9,6,8,5,8,4,8,3,7,4,6,4,5,4,4,3,4,4,4,5,3,6,2,7,3,7,4,8,5,9,6,9,7,8,8,7,8,6,7,5,6,5,5,5,4,6,4,7,5,8,6,8,7,7,7,6,6,6,5,6,5,7,6,7],
+  'star:200': [9,19,10,19,10,18,9,18,10,17,11,16,11,15,12,14,13,14,14,14,15,15,16,15,17,15,17,14,16,13,16,12,15,11,15,10,16,9,17,8,18,8,19,7,18,7,17,6,16,6,15,6,14,6,13,5,14,4,14,3,14,2,14,1,14,0,13,1,12,1,11,2,10,3,9,3,8,2,7,1,6,1,5,0,5,1,5,2,5,3,5,4,6,5,5,6,4,6,3,6,2,6,1,7,0,7,1,8,2,8,3,9,4,10,4,11,3,12,3,13,2,14,2,15,3,15,4,15,5,14,6,14,7,14,8,15,8,16,9,17,10,16,9,16,10,15,9,15,8,14,7,13,6,13,5,13,4,14,3,14,4,13,4,12,5,11,5,10,4,9,3,8,2,7,3,7,4,7,5,7,6,6,7,5,6,4,6,3,6,2,7,2,8,3,9,4,10,4,11,3,12,2,13,2,13,3,13,4,12,5,13,6,14,7,15,7,16,7,17,7,16,8,15,9,14,10,14,11,15,12,15,13,16,14,15,14,14,13,13,13,12,13,11,14,10,14,9,14,8,13,7,12,6,12,5,12,6,11,6,10,5,9,4,8,5,8,6,7,7,6,8,5,7,4,7,3,8,4,9,5,10,5,11,4,12,3,12,4,11,5,12,6,13,7,14,8,15,8,14,9,13,10,13,11,14,12,13,12,12,12,11,13,10,13,9,13,8,12,7,11,7,10,6,9,6,8,7,7,8,6,9,6,10,6,11,6,12,7,13,8,13,9,12,10,12,11,11,12,11,11,10,12,9,12,8,11,8,10,7,9,7,8,8,7,9,7,10,7,11,7,12,8,12,9,11,10,11,9,11,8,10,8,9,8,8,8,8,9,9,10,9,11,10,11,10,10,10,9,9,9],
+  'star:300': [11,23,11,22,12,21,12,20,13,19,14,18,15,18,16,19,17,19,18,20,18,19,18,18,18,17,18,16,17,15,18,14,19,14,20,14,21,13,22,13,21,12,20,11,19,10,19,9,19,8,20,7,20,6,21,5,20,5,19,5,18,5,17,5,16,5,15,4,15,3,15,2,15,1,15,0,14,1,13,2,12,3,11,4,10,3,9,2,8,1,7,0,7,1,7,2,7,3,7,4,6,5,5,5,4,5,3,5,2,5,1,5,2,6,2,7,3,8,3,9,3,10,2,11,1,12,0,13,1,13,2,14,3,14,4,14,5,15,4,16,4,17,4,18,4,19,4,20,5,19,6,19,7,18,8,18,9,19,10,20,10,21,11,21,11,20,12,19,13,18,14,17,15,17,16,18,17,18,17,17,17,16,16,15,17,14,18,13,19,13,20,13,20,12,19,11,18,10,18,9,18,8,19,7,19,6,18,6,17,6,16,6,15,5,14,4,14,3,14,2,13,3,12,4,11,5,10,4,9,3,8,2,8,3,8,4,7,5,6,6,5,6,4,6,3,6,3,7,4,8,4,9,4,10,3,11,2,12,2,13,3,13,4,13,5,14,6,15,5,16,5,17,5,18,6,18,7,17,8,17,9,18,10,19,11,19,12,18,13,17,14,16,15,16,16,17,16,16,15,15,16,14,17,13,18,12,19,12,18,11,17,10,17,9,17,8,18,7,17,7,16,7,15,6,14,5,13,4,12,5,11,6,10,5,9,4,8,5,7,6,6,7,5,7,4,7,5,8,5,9,5,10,4,11,3,12,4,12,5,13,6,14,7,15,6,16,6,17,7,16,8,16,9,17,10,18,11,18,12,17,13,16,14,15,15,14,16,13,17,12,17,11,16,10,16,9,16,8,15,7,14,6,13,5,12,6,11,7,10,6,9,5,8,6,7,7,6,8,6,9,6,10,5,11,5,12,6,13,7,14,8,15,9,16,10,17,11,17,12,16,13,15,14,14,15,13,16,12,16,11,15,10,15,9,15,8,14,7,13,6,12,7,11,8,10,7,9,6,8,7,7,8,7,9,7,10,6,11,6,12,7,13,8,14,9,15,10,16,11,16,12,15,13,14,14,13,15,12,15,11,14,10,14,9,14,8,13,7,12,8,11,9,10,8,9,7,8,8,8,9,8,10,7,11,7,12,8,13,9,14,10,15,11,15,12,14,13,13,14,12,14,11,13,10,13,9,13,8,12,9,11,10,10,9,9,8,9,9,9,10,8,11,8,12,9,13,10,14,11,14,12,13,13,12,13,11,12,10,11,11,10,10,9,11,9,12,10,13,11,13,12,12,12,11,11,12,10,12,10,11],
+  'target:100': [5,0,4,0,3,0,2,0,1,1,0,2,0,3,0,4,0,5,0,6,0,7,1,8,1,9,2,9,3,10,4,10,5,10,6,10,7,9,8,9,9,8,9,7,10,6,10,5,10,4,10,3,9,2,9,1,8,1,7,0,6,0,7,1,6,1,5,1,4,1,3,1,2,1,1,2,1,3,1,4,1,5,1,6,1,7,2,8,3,9,4,9,5,9,6,9,7,8,8,8,8,7,9,6,9,5,9,4,9,3,8,2,7,2,6,2,5,2,4,2,3,2,2,2,2,3,2,4,2,5,2,6,2,7,3,8,4,8,5,8,6,8,7,7,8,6,8,5,8,4,8,3,7,3,6,3,5,3,4,3,3,3,3,4,3,5,3,6,3,7,4,7,5,7,6,7,7,6,7,5,7,4,6,4,5,4,4,4,4,5,4,6,5,6,6,6,6,5,5,5],
+  'target:200': [7,0,8,0,9,1,10,1,11,1,12,2,13,3,14,4,14,5,15,6,15,7,15,8,15,9,15,10,14,11,14,12,13,13,12,14,11,15,10,15,9,15,8,16,7,16,6,15,5,15,4,15,3,14,2,13,1,12,1,11,0,10,0,9,0,8,0,7,0,6,1,5,1,4,2,3,3,2,4,1,5,1,6,1,7,1,8,1,9,2,10,2,11,2,12,3,13,4,13,5,14,6,14,7,14,8,14,9,14,10,13,11,13,12,12,13,11,14,10,14,9,14,8,15,7,15,6,14,5,14,4,14,3,13,2,12,2,11,1,10,1,9,1,8,1,7,1,6,2,5,2,4,3,3,4,2,5,2,6,2,7,2,8,2,9,3,10,3,11,3,12,4,12,5,13,6,13,7,13,8,13,9,13,10,12,11,12,12,11,13,10,13,9,13,8,14,7,14,6,13,5,13,4,13,3,12,3,11,2,10,2,9,2,8,2,7,2,6,3,5,3,4,4,3,5,3,6,3,7,3,8,3,9,4,10,4,11,4,11,5,12,6,12,7,12,8,12,9,12,10,11,11,11,12,10,12,9,12,8,13,7,13,6,12,5,12,4,12,4,11,3,10,3,9,3,8,3,7,3,6,4,5,4,4,5,4,6,4,5,5,4,6,4,7,4,8,4,9,4,10,5,11,6,11,7,12,8,12,9,11,10,11,11,10,11,9,11,8,11,7,11,6,10,5,9,5,8,4,7,4,6,5,5,6,5,7,5,8,5,9,5,10,6,10,7,11,8,11,9,10,10,10,10,9,10,8,10,7,10,6,9,6,8,5,7,5,6,6,6,7,6,8,6,9,7,10,8,10,9,9,9,8,9,7,8,6,7,6,7,7,8,7,7,8,7,9,8,9,8,8],
+  'target:300': [9,0,8,0,7,1,6,1,5,1,4,2,3,3,2,4,1,5,1,6,1,7,0,8,0,9,0,10,0,11,1,12,1,13,1,14,2,15,3,16,4,17,5,18,6,18,7,18,8,19,9,19,10,19,11,19,12,18,13,18,14,18,15,17,16,16,17,15,18,14,18,13,18,12,19,11,19,10,19,9,19,8,18,7,18,6,18,5,17,4,16,3,15,2,14,1,13,1,12,1,11,0,10,0,11,1,10,1,9,1,8,1,7,2,6,2,5,2,4,3,3,4,2,5,2,6,2,7,1,8,1,9,1,10,1,11,2,12,2,13,2,14,3,15,4,16,5,17,6,17,7,17,8,18,9,18,10,18,11,18,12,17,13,17,14,17,15,16,16,15,17,14,17,13,17,12,18,11,18,10,18,9,18,8,17,7,17,6,17,5,16,4,15,3,14,2,13,2,12,2,11,2,10,2,9,2,8,2,7,3,6,3,5,3,4,4,3,5,3,6,3,7,2,8,2,9,2,10,2,11,3,12,3,13,3,14,4,15,5,16,6,16,7,16,8,17,9,17,10,17,11,17,12,16,13,16,14,16,15,15,16,14,16,13,16,12,17,11,17,10,17,9,17,8,16,7,16,6,16,5,15,4,14,3,13,3,12,3,11,3,10,3,9,3,8,3,7,4,6,4,5,4,4,5,4,6,4,7,3,8,3,9,3,10,3,11,4,12,4,13,4,14,5,15,6,15,7,15,8,16,9,16,10,16,11,16,12,15,13,15,14,15,15,14,15,13,15,12,16,11,16,10,16,9,16,8,15,7,15,6,15,5,14,4,13,4,12,4,11,4,10,4,9,4,8,4,7,5,6,5,5,5,5,6,5,7,4,8,4,9,4,10,4,11,5,12,5,13,5,14,6,14,7,14,8,15,9,15,10,15,11,15,12,14,13,14,14,14,14,13,14,12,15,11,15,10,15,9,15,8,14,7,14,6,14,5,13,5,12,5,11,5,10,5,9,5,8,5,7,6,6,6,6,7,5,8,5,9,5,10,5,11,6,12,6,13,7,13,8,14,9,14,10,14,11,14,12,13,13,13,13,12,14,11,14,10,14,9,14,8,13,7,13,6,12,6,11,6,10,6,9,6,8,6,7,7,6,8,6,9,6,10,6,11,7,12,8,13,9,13,10,13,11,13,12,12,13,11,13,10,13,9,13,8,12,7,11,7,10,7,9,7,8,7,7,8,7,9,7,10,7,11,8,12,9,12,10,12,11,12,12,11,12,10,12,9,12,8,11,8,10,8,9,8,8,8,8,9,8,10,8,11,9,11,10,11,11,11,11,10,11,9,10,9,9,9,9,10,10,10],
+};
+
 // ===== config.js =====
+
 // Configuración general del juego
 
 const COLS = 10;           // columnas del tablero (las filas dependen del tamaño)
@@ -1245,7 +1267,94 @@ const BOARD_SHAPES = {
   horizontal: { icon: '↔️', name: 'Horizontal', desc: 'Tablero a lo ancho' },
   spiral:     { icon: '🌀', name: 'Caracol',    desc: 'Espiral de afuera hacia el centro' },
   triangle:   { icon: '🔺', name: 'Triángulo',  desc: 'Pirámide: la meta en la punta' },
+  star:       { icon: '⭐', name: 'Estrella',   desc: 'Sales de un pico y vas dando vueltas hasta el centro (5 picos en 100, 7 en 200, 9 en 300)' },
+  target:     { icon: '🎯', name: 'Diana',      desc: 'Anillos redondos que se cierran hasta el centro' },
+  diamond:    { icon: '💎', name: 'Rombo',      desc: 'De la punta de abajo, en vueltas, hasta el centro' },
+  heart:      { icon: '❤️', name: 'Corazón',    desc: 'De la punta de abajo, en vueltas, hasta el centro' },
+  treasure:   { icon: '🗺️', name: 'Tesoro',     desc: 'Mapa del tesoro: un camino que serpentea distinto en cada partida' },
 };
+/** Formas cuyo camino es distinto en cada partida (necesitan una semilla). */
+const RANDOM_SHAPES = ['treasure'];
+
+/** Número pseudoaleatorio con semilla (para que todos vean el mismo mapa). */
+function seededRng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Mapa del tesoro: un camino que sube serpenteando (arriba, izquierda o derecha) sin tocarse a sí mismo,
+ * así entre una vuelta y otra queda un hueco y se ve como un caminito.
+ */
+function treasurePath(total, seed) {
+  const W = Math.round(Math.sqrt(total * 2.3));   // 15 / 21 / 26 de ancho
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const rng = seededRng(seed + attempt * 7919);
+    const rint = (a, b) => a + Math.floor(rng() * (b - a + 1));
+    const path = [[rint(1, W - 2), 0]];
+    const used = new Set([path[0] + '']);
+    const dirs = [[0, 1], [-1, 0], [1, 0]];
+    let dir = 0, run = 0, runMax = rint(2, 5);
+    const touches = ([x, y]) => {
+      const n = path.length;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const k = [x + a, y + b] + '';
+        if (!used.has(k)) continue;
+        // sólo puede tocar a las dos últimas casillas del camino
+        if (k !== path[n - 1] + '' && k !== (path[n - 2] || []) + '') return true;
+      }
+      return false;
+    };
+    let guard = 0;
+    while (path.length < total && guard++ < total * 40) {
+      const [x, y] = path[path.length - 1];
+      // orden de preferencia: seguir derecho (si el tramo no se ha alargado mucho) o dar vuelta
+      const turn = dirs.map((d, i) => i).filter(i => i !== dir && !(dirs[i][0] && dirs[i][0] === -dirs[dir][0]));
+      if (rng() < 0.5) turn.reverse();
+      const prefs = run < runMax ? [dir, ...turn] : [...turn, dir];
+      let moved = false;
+      for (const i of prefs) {
+        const [dx, dy] = dirs[i];
+        const c = [x + dx, y + dy];
+        if (c[0] < 0 || c[0] >= W || used.has(c + '') || touches(c)) continue;
+        if (i !== dir) { run = 0; runMax = i === 0 ? rint(1, 3) : rint(3, W); }
+        dir = i; run++;
+        path.push(c); used.add(c + '');
+        moved = true;
+        break;
+      }
+      if (!moved) break;   // se encerró: otro intento con otra semilla
+    }
+    if (path.length === total) return path;
+  }
+  // respaldo (casi imposible): zigzag simple
+  return Array.from({ length: total }, (_, n) => { const r = Math.floor(n / W); return [r % 2 ? W - 1 - (n % W) : n % W, r * 2]; });
+}
+
+/** Franja de color de cada casilla de una figura: qué tan adentro está (vueltas desde la orilla). */
+function ringDepth(xy) {
+  const key = new Map();
+  xy.forEach((c, i) => { if (c) key.set(c + '', i); });
+  const depth = new Array(xy.length).fill(null);
+  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  let fr = [];
+  xy.forEach((c, i) => { if (c && N4.some(([a, b]) => !key.has([c[0] + a, c[1] + b] + ''))) { depth[i] = 0; fr.push(i); } });
+  for (let d = 1; fr.length; d++) {
+    const nx = [];
+    for (const i of fr) for (const [a, b] of N4) {
+      const j = key.get([xy[i][0] + a, xy[i][1] + b] + '');
+      if (j != null && depth[j] == null) { depth[j] = d; nx.push(j); }
+    }
+    fr = nx;
+  }
+  return depth;
+}
 const SHAPE_KEYS = Object.keys(BOARD_SHAPES);
 const validShape = s => (SHAPE_KEYS.includes(s) ? s : 'vertical');
 
@@ -1255,11 +1364,11 @@ const validShape = s => (SHAPE_KEYS.includes(s) ? s : 'vertical');
  * Devuelve { shape, cols, rows, xy: [null, [x, y], ...], band: [null, n...], at(x, y) → casilla|null }.
  */
 const gridCache = new Map();
-function boardGrid(total, shape = 'vertical') {
+function boardGrid(total, shape = 'vertical', seed = 0) {
   shape = validShape(shape);
-  const key = `${shape}:${total}`;
+  const key = `${shape}:${total}:${RANDOM_SHAPES.includes(shape) ? seed : 0}`;
   if (gridCache.has(key)) return gridCache.get(key);
-  const xy = [null], band = [null];
+  let xy = [null], band = [null];
   let cols, rows;
   const snake = (W, H) => {   // filas en zigzag, de abajo hacia arriba
     for (let n = 0; n < W * H; n++) {
@@ -1285,6 +1394,22 @@ function boardGrid(total, shape = 'vertical') {
       for (let y = y1 - 1; y > y0 && x1 > x0 && xy.length <= total; y--) { xy.push([x0, y]); band.push(ring); }
       x0++; x1--; y0++; y1--; ring++;
     }
+  } else if (SHAPE_PATHS[`${shape}:${total}`] || shape === 'treasure') {
+    // figuras precalculadas, o el mapa del tesoro (al azar con semilla)
+    let pts;
+    if (shape === 'treasure') pts = treasurePath(total, seed || 1);
+    else {
+      const flat = SHAPE_PATHS[`${shape}:${total}`];
+      pts = [];
+      for (let i = 0; i < flat.length; i += 2) pts.push([flat[i], flat[i + 1]]);
+    }
+    const mx = Math.min(...pts.map(p => p[0])), my = Math.min(...pts.map(p => p[1]));
+    xy = [null, ...pts.map(([x, y]) => [x - mx, y - my])];
+    cols = Math.max(...xy.slice(1).map(p => p[0])) + 1;
+    rows = Math.max(...xy.slice(1).map(p => p[1])) + 1;
+    band = shape === 'treasure'
+      ? [null, ...pts.map((_, i) => Math.floor(i / 10))]
+      : ringDepth(xy);
   } else if (shape === 'triangle') {
     // filas impares de largo (1, 3, 5…) de la punta a la base; lo que sobra alarga las filas de abajo
     const n = Math.floor(Math.sqrt(total));
@@ -1440,7 +1565,8 @@ function sanitizeCounts(total, counts) {
 function generateLayout(total, counts = null, shape = 'vertical') {
   shape = validShape(shape);
   const N = counts ? sanitizeCounts(total, counts) : defaultCounts(total);
-  const G = boardGrid(total, shape);
+  const seed = RANDOM_SHAPES.includes(shape) ? 1 + Math.floor(Math.random() * 2e9) : 0;
+  const G = boardGrid(total, shape, seed);
   const { cols, rows } = G;
   const rowOf = n => G.xy[n][1];
   const used = new Set([1, total, total - 1]);   // la penúltima siempre queda vacía
@@ -1548,7 +1674,7 @@ function generateLayout(total, counts = null, shape = 'vertical') {
   const rockets = [];
   spread(rockets, N.rockets, 5, total - 6);
 
-  return { total, shape, cols, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons, rockets };
+  return { total, shape, seed, cols, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons, rockets };
 }
 
 // Consecuencias posibles de un duelo
@@ -1643,7 +1769,7 @@ const MAX_CHAIN = 6;   // máximo de casillas especiales encadenadas en una mism
  * (rebota en las orillas). Función pura: la usan el motor y la vista previa de la ranita robot.
  */
 function frogPath(layout, pos, dirIdx, jumps) {
-  const G = boardGrid(layout.total, layout.shape);
+  const G = boardGrid(layout.total, layout.shape, layout.seed);
   let cell = pos;
   let { dr, dc } = FROG_DIRS[dirIdx];
   const path = [], bounces = [];
@@ -2212,7 +2338,7 @@ class Engine {
    * cada jugador que esté ahí (incluso quien lo lanzó) queda aturdido de 1 a 5 turnos, al azar.
    */
   rocket(p, ev) {
-    const G = boardGrid(this.total, this.layout.shape);
+    const G = boardGrid(this.total, this.layout.shape, this.layout.seed);
     let size, x0, y0, cells = [];
     for (let tries = 0; tries < 30 && !cells.length; tries++) {
       size = Math.min(this.rint(ROCKET_AREA[0], ROCKET_AREA[1]), G.cols, G.rows);
@@ -2608,7 +2734,7 @@ class Board {
     this.scene = scene;
     this.layout = layout;
     this.total = layout.total;
-    this.grid = boardGrid(layout.total, layout.shape);
+    this.grid = boardGrid(layout.total, layout.shape, layout.seed);
     this.shape = this.grid.shape;
     this.cols = this.grid.cols;
     this.rows = this.grid.rows;
@@ -2660,9 +2786,12 @@ class Board {
   /** Centro de la casilla sobre la loseta (la 0 es la zona de salida). */
   tilePosition(n) {
     if (n <= 0) {
-      // la salida va a la izquierda de la casilla 1
+      // la salida va antes de la casilla 1, del lado contrario a la casilla 2 (afuera del tablero)
       const [x, y] = this.grid.xy[1];
-      return new THREE.Vector3((x - this.halfX - 2.35) * CELL, 0.06, (this.halfZ - y) * CELL);
+      const [x2, y2] = this.grid.xy[2];
+      const len = Math.hypot(x - x2, y - y2) || 1;
+      const dx = (x - x2) / len, dy = (y - y2) / len;
+      return new THREE.Vector3((x + dx * 2.35 - this.halfX) * CELL, 0.06, (this.halfZ - y - dy * 2.35) * CELL);
     }
     const { row, col } = this.cellToRowCol(n);
     return new THREE.Vector3((col - this.halfX) * CELL, TILE_TOP, (this.halfZ - row) * CELL);
@@ -2681,7 +2810,8 @@ class Board {
     const d = this.rows * CELL + 0.8;
     const wood = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.7 });
     if (this.shape === 'triangle') this.buildPyramidBase(wood);
-    else this.buildBoxBase(w, d, wood);
+    else if (['vertical', 'horizontal', 'spiral'].includes(this.shape)) this.buildBoxBase(w, d, wood);
+    else this.buildRunsBase(wood, this.shape === 'treasure' ? 0.2 : 0.4);
 
     const table = new THREE.Mesh(
       new THREE.CircleGeometry(Math.max(22, Math.max(this.rows, this.cols) * 0.75 + 10), 72),
@@ -2725,6 +2855,30 @@ class Board {
     base.receiveShadow = true;
     base.castShadow = true;
     this.group.add(base);
+  }
+
+  /** Base que sigue la figura: una tabla por cada tramo de casillas seguidas en una fila. */
+  buildRunsBase(wood, pad) {
+    const rows = new Map();
+    for (let n = 1; n <= this.total; n++) {
+      const [x, y] = this.grid.xy[n];
+      if (!rows.has(y)) rows.set(y, []);
+      rows.get(y).push(x);
+    }
+    rows.forEach((xs, y) => {
+      xs.sort((a, b) => a - b);
+      let a = xs[0];
+      for (let i = 1; i <= xs.length; i++) {
+        if (i < xs.length && xs[i] - xs[i - 1] <= 1) continue;
+        const b = xs[i - 1];
+        const m = new THREE.Mesh(new THREE.BoxGeometry((b - a + 1) * CELL + pad * 2, 0.5, CELL + pad * 2), wood);
+        m.position.set(((a + b) / 2 - this.halfX) * CELL, -0.25, (this.halfZ - y) * CELL);
+        m.receiveShadow = true;
+        m.castShadow = true;
+        this.group.add(m);
+        if (i < xs.length) a = xs[i];
+      }
+    });
   }
 
   buildBoxBase(w, d, wood) {

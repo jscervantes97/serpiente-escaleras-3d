@@ -101,6 +101,9 @@ Variables de entorno opcionales: `DATA_DIR` (carpeta de perfiles), `AFK_MS` (ina
   - ↔️ **Horizontal**: a lo ancho (100 = 20×5, 200 = 20×10, 300 = 30×10).
   - 🌀 **Caracol**: el camino da vueltas por la orilla hacia adentro y la meta queda al centro.
   - 🔺 **Triángulo**: pirámide de filas cada vez más cortas; la meta está en la punta.
+  - ⭐ **Estrella**: sales de la punta de un pico y das vueltas por toda la estrella hasta la meta en el centro (5 picos en 100, 7 en 200 y 9 en 300).
+  - 🎯 **Diana**, 💎 **Rombo** y ❤️ **Corazón**: igual, de la orilla hacia el centro dando vueltas.
+  - 🗺️ **Mapa del tesoro**: un caminito que serpentea y es **distinto en cada partida** (en línea todos ven el mismo).
   - Las ranitas, la ranita robot y la bomba brincan por la figura y rebotan en sus orillas.
 - **Contador de casillas**: mientras tu ficha avanza, un globito encima de ella muestra cuántas casillas le faltan.
 - **Contenido del tablero**: en *Predeterminado* se muestra lo que trae cada tamaño (en el de 100: 10 serpientes, 10 escaleras y 5 de todo lo demás; en 200 el doble y en 300 el triple). En *Personalizado* aparecen esos mismos valores para cambiarlos: mínimo 1 de cada uno, con un tope por tipo y por el espacio del tablero. La zona final siempre agrega 1 serpiente, 1 escalera y 1 tubería más, así que con el mínimo habrá 2 de esas. En línea sólo el anfitrión lo cambia.

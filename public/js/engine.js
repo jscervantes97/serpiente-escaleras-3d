@@ -15,7 +15,7 @@ const MAX_CHAIN = 6;   // máximo de casillas especiales encadenadas en una mism
  * (rebota en las orillas). Función pura: la usan el motor y la vista previa de la ranita robot.
  */
 export function frogPath(layout, pos, dirIdx, jumps) {
-  const G = boardGrid(layout.total, layout.shape);
+  const G = boardGrid(layout.total, layout.shape, layout.seed);
   let cell = pos;
   let { dr, dc } = FROG_DIRS[dirIdx];
   const path = [], bounces = [];
@@ -584,7 +584,7 @@ export class Engine {
    * cada jugador que esté ahí (incluso quien lo lanzó) queda aturdido de 1 a 5 turnos, al azar.
    */
   rocket(p, ev) {
-    const G = boardGrid(this.total, this.layout.shape);
+    const G = boardGrid(this.total, this.layout.shape, this.layout.seed);
     let size, x0, y0, cells = [];
     for (let tries = 0; tries < 30 && !cells.length; tries++) {
       size = Math.min(this.rint(ROCKET_AREA[0], ROCKET_AREA[1]), G.cols, G.rows);

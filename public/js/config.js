@@ -1,3 +1,4 @@
+import { SHAPE_PATHS } from './shapes.js';
 // Configuración general del juego
 
 export const COLS = 10;           // columnas del tablero (las filas dependen del tamaño)
@@ -14,7 +15,94 @@ export const BOARD_SHAPES = {
   horizontal: { icon: '↔️', name: 'Horizontal', desc: 'Tablero a lo ancho' },
   spiral:     { icon: '🌀', name: 'Caracol',    desc: 'Espiral de afuera hacia el centro' },
   triangle:   { icon: '🔺', name: 'Triángulo',  desc: 'Pirámide: la meta en la punta' },
+  star:       { icon: '⭐', name: 'Estrella',   desc: 'Sales de un pico y vas dando vueltas hasta el centro (5 picos en 100, 7 en 200, 9 en 300)' },
+  target:     { icon: '🎯', name: 'Diana',      desc: 'Anillos redondos que se cierran hasta el centro' },
+  diamond:    { icon: '💎', name: 'Rombo',      desc: 'De la punta de abajo, en vueltas, hasta el centro' },
+  heart:      { icon: '❤️', name: 'Corazón',    desc: 'De la punta de abajo, en vueltas, hasta el centro' },
+  treasure:   { icon: '🗺️', name: 'Tesoro',     desc: 'Mapa del tesoro: un camino que serpentea distinto en cada partida' },
 };
+/** Formas cuyo camino es distinto en cada partida (necesitan una semilla). */
+export const RANDOM_SHAPES = ['treasure'];
+
+/** Número pseudoaleatorio con semilla (para que todos vean el mismo mapa). */
+export function seededRng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Mapa del tesoro: un camino que sube serpenteando (arriba, izquierda o derecha) sin tocarse a sí mismo,
+ * así entre una vuelta y otra queda un hueco y se ve como un caminito.
+ */
+function treasurePath(total, seed) {
+  const W = Math.round(Math.sqrt(total * 2.3));   // 15 / 21 / 26 de ancho
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const rng = seededRng(seed + attempt * 7919);
+    const rint = (a, b) => a + Math.floor(rng() * (b - a + 1));
+    const path = [[rint(1, W - 2), 0]];
+    const used = new Set([path[0] + '']);
+    const dirs = [[0, 1], [-1, 0], [1, 0]];
+    let dir = 0, run = 0, runMax = rint(2, 5);
+    const touches = ([x, y]) => {
+      const n = path.length;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const k = [x + a, y + b] + '';
+        if (!used.has(k)) continue;
+        // sólo puede tocar a las dos últimas casillas del camino
+        if (k !== path[n - 1] + '' && k !== (path[n - 2] || []) + '') return true;
+      }
+      return false;
+    };
+    let guard = 0;
+    while (path.length < total && guard++ < total * 40) {
+      const [x, y] = path[path.length - 1];
+      // orden de preferencia: seguir derecho (si el tramo no se ha alargado mucho) o dar vuelta
+      const turn = dirs.map((d, i) => i).filter(i => i !== dir && !(dirs[i][0] && dirs[i][0] === -dirs[dir][0]));
+      if (rng() < 0.5) turn.reverse();
+      const prefs = run < runMax ? [dir, ...turn] : [...turn, dir];
+      let moved = false;
+      for (const i of prefs) {
+        const [dx, dy] = dirs[i];
+        const c = [x + dx, y + dy];
+        if (c[0] < 0 || c[0] >= W || used.has(c + '') || touches(c)) continue;
+        if (i !== dir) { run = 0; runMax = i === 0 ? rint(1, 3) : rint(3, W); }
+        dir = i; run++;
+        path.push(c); used.add(c + '');
+        moved = true;
+        break;
+      }
+      if (!moved) break;   // se encerró: otro intento con otra semilla
+    }
+    if (path.length === total) return path;
+  }
+  // respaldo (casi imposible): zigzag simple
+  return Array.from({ length: total }, (_, n) => { const r = Math.floor(n / W); return [r % 2 ? W - 1 - (n % W) : n % W, r * 2]; });
+}
+
+/** Franja de color de cada casilla de una figura: qué tan adentro está (vueltas desde la orilla). */
+function ringDepth(xy) {
+  const key = new Map();
+  xy.forEach((c, i) => { if (c) key.set(c + '', i); });
+  const depth = new Array(xy.length).fill(null);
+  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  let fr = [];
+  xy.forEach((c, i) => { if (c && N4.some(([a, b]) => !key.has([c[0] + a, c[1] + b] + ''))) { depth[i] = 0; fr.push(i); } });
+  for (let d = 1; fr.length; d++) {
+    const nx = [];
+    for (const i of fr) for (const [a, b] of N4) {
+      const j = key.get([xy[i][0] + a, xy[i][1] + b] + '');
+      if (j != null && depth[j] == null) { depth[j] = d; nx.push(j); }
+    }
+    fr = nx;
+  }
+  return depth;
+}
 export const SHAPE_KEYS = Object.keys(BOARD_SHAPES);
 export const validShape = s => (SHAPE_KEYS.includes(s) ? s : 'vertical');
 
@@ -24,11 +112,11 @@ export const validShape = s => (SHAPE_KEYS.includes(s) ? s : 'vertical');
  * Devuelve { shape, cols, rows, xy: [null, [x, y], ...], band: [null, n...], at(x, y) → casilla|null }.
  */
 const gridCache = new Map();
-export function boardGrid(total, shape = 'vertical') {
+export function boardGrid(total, shape = 'vertical', seed = 0) {
   shape = validShape(shape);
-  const key = `${shape}:${total}`;
+  const key = `${shape}:${total}:${RANDOM_SHAPES.includes(shape) ? seed : 0}`;
   if (gridCache.has(key)) return gridCache.get(key);
-  const xy = [null], band = [null];
+  let xy = [null], band = [null];
   let cols, rows;
   const snake = (W, H) => {   // filas en zigzag, de abajo hacia arriba
     for (let n = 0; n < W * H; n++) {
@@ -54,6 +142,22 @@ export function boardGrid(total, shape = 'vertical') {
       for (let y = y1 - 1; y > y0 && x1 > x0 && xy.length <= total; y--) { xy.push([x0, y]); band.push(ring); }
       x0++; x1--; y0++; y1--; ring++;
     }
+  } else if (SHAPE_PATHS[`${shape}:${total}`] || shape === 'treasure') {
+    // figuras precalculadas, o el mapa del tesoro (al azar con semilla)
+    let pts;
+    if (shape === 'treasure') pts = treasurePath(total, seed || 1);
+    else {
+      const flat = SHAPE_PATHS[`${shape}:${total}`];
+      pts = [];
+      for (let i = 0; i < flat.length; i += 2) pts.push([flat[i], flat[i + 1]]);
+    }
+    const mx = Math.min(...pts.map(p => p[0])), my = Math.min(...pts.map(p => p[1]));
+    xy = [null, ...pts.map(([x, y]) => [x - mx, y - my])];
+    cols = Math.max(...xy.slice(1).map(p => p[0])) + 1;
+    rows = Math.max(...xy.slice(1).map(p => p[1])) + 1;
+    band = shape === 'treasure'
+      ? [null, ...pts.map((_, i) => Math.floor(i / 10))]
+      : ringDepth(xy);
   } else if (shape === 'triangle') {
     // filas impares de largo (1, 3, 5…) de la punta a la base; lo que sobra alarga las filas de abajo
     const n = Math.floor(Math.sqrt(total));
@@ -209,7 +313,8 @@ export function sanitizeCounts(total, counts) {
 export function generateLayout(total, counts = null, shape = 'vertical') {
   shape = validShape(shape);
   const N = counts ? sanitizeCounts(total, counts) : defaultCounts(total);
-  const G = boardGrid(total, shape);
+  const seed = RANDOM_SHAPES.includes(shape) ? 1 + Math.floor(Math.random() * 2e9) : 0;
+  const G = boardGrid(total, shape, seed);
   const { cols, rows } = G;
   const rowOf = n => G.xy[n][1];
   const used = new Set([1, total, total - 1]);   // la penúltima siempre queda vacía
@@ -317,7 +422,7 @@ export function generateLayout(total, counts = null, shape = 'vertical') {
   const rockets = [];
   spread(rockets, N.rockets, 5, total - 6);
 
-  return { total, shape, cols, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons, rockets };
+  return { total, shape, seed, cols, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons, rockets };
 }
 
 // Consecuencias posibles de un duelo

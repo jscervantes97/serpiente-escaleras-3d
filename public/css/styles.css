@@ -717,6 +717,7 @@ html { font-size: 18px; }
 @media (max-width: 340px) { .bc-grid { grid-template-columns: 1fr; } }
 
 /* ---------- Forma del tablero ---------- */
+.shape-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .shape-picker button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding-top: 6px; padding-bottom: 6px; }
 .shape-picker .sh-icon { font-size: 1.25rem; line-height: 1.1; }
 .shape-picker small { font-size: .72rem; }
