@@ -105,6 +105,8 @@ Variables de entorno opcionales: `DATA_DIR` (carpeta de perfiles), `AFK_MS` (ina
   - 🎯 **Diana**, 💎 **Rombo** y ❤️ **Corazón**: igual, de la orilla hacia el centro dando vueltas.
   - 🗺️ **Mapa del tesoro**: un caminito que serpentea y es **distinto en cada partida** (en línea todos ven el mismo).
   - Las ranitas, la ranita robot y la bomba brincan por la figura y rebotan en sus orillas.
+- **Escaleras y serpientes ligeras**: en reposo sólo se ven sus puntas (la cabeza y la cola de la serpiente, los extremos de la escalera); el cuerpo aparece cuando alguien la usa o cuando pasas el mouse por su casilla, y se vuelve a esconder. Así el juego corre más ligero.
+- **Aturdido = quieto** 💫: con un jugador aturdido (o congelado) no hay duelo en esa casilla, y los castigos que lo moverían (casilla misteriosa: intercambios, revolución, todos a…, avanzar o retroceder) no lo mueven; sale un mensaje avisando que no se puede mover.
 - **Contador de casillas**: mientras tu ficha avanza, un globito encima de ella muestra cuántas casillas le faltan.
 - **Contenido del tablero**: en *Predeterminado* se muestra lo que trae cada tamaño (en el de 100: 10 serpientes, 10 escaleras y 5 de todo lo demás; en 200 el doble y en 300 el triple). En *Personalizado* aparecen esos mismos valores para cambiarlos: mínimo 1 de cada uno, con un tope por tipo y por el espacio del tablero. La zona final siempre agrega 1 serpiente, 1 escalera y 1 tubería más, así que con el mínimo habrá 2 de esas. En línea sólo el anfitrión lo cambia.
 - **¡Pal lobby!** 🏠: cuando a alguien lo regresan a la salida aparece al azar *Pal lobby pa*, *Pal lobby* o *Pal Lobby Crack*; y si una casilla misteriosa manda a todos al inicio: *¡Órale todos, a chingar a su madre pa' allá!*

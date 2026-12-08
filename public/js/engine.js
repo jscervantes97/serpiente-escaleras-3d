@@ -51,6 +51,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'ladder'|'snake'|'pipe', p, from, to }
   { t:'duelStart', a, b, mode, spin, cell }
   { t:'await', p, ctx:'duel', side }           esperando que p tire en el duelo
+  { t:'noDuel', p, frozen, kind, cell }        no hay duelo porque alguien está aturdido o congelado
   { t:'duelTie' }
   { t:'duelResult', winner, loser, winSide, mode, wSum, lSum }
   { t:'toStart', p, from }                     el perdedor vuela a la salida
@@ -60,7 +61,8 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'bomb', p, at, dir, jumps, path, bounces, turns }   bomba escondida: lo lanza y queda aturdido
   { t:'extra', p, multi }
   { t:'win', p, stats }
-  { t:'mystery', p, cell, key, moves:[{p, from, to}], target?, pair?, zone?, cell?, roll? }
+  { t:'mystery', p, cell, key, moves:[{p, from, to}], blocked:[p], target?, pair?, zone?, cell?, roll? }
+                                               blocked: aturdidos/congelados a los que no se pudo mover
   { t:'frog', p, at, dir, jumps, path:[...], bounces:[índices de path donde rebotó], special }
   { t:'spoon', p, at, to }                     la cuchara-catapulta lanza a p a una casilla al azar
   { t:'robotStart', p, at }                    cayó en ranita robot: espera a que elija (await ctx:'robot')
@@ -163,7 +165,9 @@ export class Engine {
    */
   act(pi, choice) {
     if (this.phase === 'over' || pi !== this.actor) return null;
-    this.chain = 0;
+    // la cuenta de casillas especiales encadenadas sigue a través de las pausas del mismo turno
+    // (ranita robot, cables, cañón), así no se cicla si un brinco cae otra vez en lo mismo
+    if (this.phase === 'turn' || this.phase === 'duel') this.chain = 0;
     if (this.phase === 'robot') return this.robotChoose(pi, choice);
     if (this.phase === 'wires') return this.wiresCut(pi, choice);
     if (this.phase === 'aim') return this.aimChoose(pi, choice);
@@ -193,7 +197,13 @@ export class Engine {
 
     const duels = this.options.duels || this.forceDuel;   // el cañón arma el duelo aunque estén apagados
     if (moved && !this.mysteryHit && duels && p.pos > 0 && p.pos < this.total) {
-      const rivals = this.players.filter(o => o !== p && o.pos === p.pos);
+      const here = this.players.filter(o => o !== p && o.pos === p.pos);
+      // con alguien aturdido (o congelado) no hay duelo
+      const rivals = p.frozen > 0 ? [] : here.filter(o => !(o.frozen > 0));
+      if (here.length && !rivals.length) {
+        const who = p.frozen > 0 ? p : here[0];
+        ev.push({ t: 'noDuel', p: pi, frozen: who.index, kind: who.frozenKind || 'stun', cell: p.pos });
+      }
       if (rivals.length) {
         const rival = rivals[this.rint(0, rivals.length - 1)];
         const keys = Object.keys(DUEL_MODES);
@@ -613,11 +623,14 @@ export class Engine {
     const keys = Object.keys(MYSTERY_EVENTS);
     const key = keys[this.rint(0, keys.length - 1)];
     const players = this.players;
-    const e = { t: 'mystery', p: p.index, at: p.pos, key, moves: [] };
+    const e = { t: 'mystery', p: p.index, at: p.pos, key, moves: [], blocked: [] };
     const target = new Map();   // índice -> nueva casilla
+    const stuck = x => x.frozen > 0;   // aturdido o congelado: no se le puede mover
 
     if (key === 'shuffle') {
-      const pos = players.map(x => x.pos);
+      // sólo se revuelven los que se pueden mover
+      const free = players.filter(x => !stuck(x));
+      const pos = free.map(x => x.pos);
       let perm = pos, tries = 0;
       do {
         perm = [...pos];
@@ -625,8 +638,9 @@ export class Engine {
           const j = this.rint(0, i);
           [perm[i], perm[j]] = [perm[j], perm[i]];
         }
-      } while (perm.every((v, i) => v === pos[i]) && tries++ < 20);
-      players.forEach((x, i) => target.set(i, perm[i]));
+      } while (perm.length > 1 && perm.every((v, i) => v === pos[i]) && tries++ < 20);
+      free.forEach((x, k) => target.set(x.index, perm[k]));
+      e.blocked = players.filter(stuck).map(x => x.index);
     } else if (key === 'swap') {
       let a, b, tries = 0;
       do {
@@ -658,6 +672,7 @@ export class Engine {
       e.roll = this.rint(1, 6);
       p.stats.mysteries = (p.stats.mysteries || 0) + 1;
       ev.push(e);
+      if (stuck(t)) { e.blocked = [t.index]; return; }   // aturdido: no se mueve
       this.move(t, key === 'forward' ? e.roll : -e.roll, ev, false);
       return;
     } else {
@@ -667,6 +682,13 @@ export class Engine {
       target.set(p.index, to);
     }
 
+    if (key !== 'shuffle') {
+      // si alguno de los que se moverían está aturdido, no se mueve (y en un intercambio, ninguno de los dos)
+      const blocked = [...target.keys()].filter(i => stuck(players[i]) && players[i].pos !== target.get(i));
+      e.blocked = blocked;
+      if (blocked.length && (key === 'swap' || key === 'swapMe')) target.clear();
+      blocked.forEach(i => target.delete(i));
+    }
     for (const [i, to] of target) {
       if (players[i].pos !== to) e.moves.push({ p: i, from: players[i].pos, to });
     }

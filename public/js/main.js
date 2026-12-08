@@ -606,8 +606,9 @@ renderer.domElement.addEventListener('pointermove', e => {
   mouse.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(mouse, camera);
   const hit = raycaster.intersectObjects(board.tiles, false)[0];
-  if (!hit) { tooltip.style.opacity = 0; return; }
+  if (!hit) { tooltip.style.opacity = 0; board.peek(null); return; }
   const n = hit.object.userData.n;
+  board.peek(n);   // se asoma la escalera o serpiente de esa casilla
   let txt = `Casilla ${n}`;
   if (board.ladders[n]) txt += ` · 🪜 sube a ${board.ladders[n].to}`;
   if (board.snakes[n]) txt += ` · 🐍 baja a ${board.snakes[n].to}`;
@@ -626,7 +627,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   tooltip.style.top = e.clientY + 14 + 'px';
   tooltip.style.opacity = 1;
 });
-renderer.domElement.addEventListener('pointerleave', () => { tooltip.style.opacity = 0; });
+renderer.domElement.addEventListener('pointerleave', () => { tooltip.style.opacity = 0; board?.peek(null); });
 
 /* =========================================================
    Bucle principal

@@ -319,6 +319,15 @@ export class Presenter {
       case 'bombDefused':
         await this.bombDefused(p, e, next);
         break;
+      case 'noDuel': {
+        const f = this.players[e.frozen];
+        const why = this.stuckWord(e.frozen);
+        this.ui.toast(`${why.icon} ¡No hay duelo!`, `${esc(f.name)} ${why.text}`);
+        this.ui.log(`${why.icon} No hubo duelo en la casilla ${e.cell}: ${this.name(e.frozen)} ${why.text}`);
+        f.pawn.knock?.();
+        await wait(1.4);
+        break;
+      }
       case 'cannonShot':
         await this.cannonShot(p, e);
         break;
@@ -467,12 +476,27 @@ export class Presenter {
     } else {
       detail = 'Todos a un lugar nuevo';
     }
-    if (!e.moves.length && !['frog', 'forward', 'back'].includes(e.key)) detail += ' (nadie se movió)';
+    const blocked = e.blocked || [];
+    if ((e.key === 'forward' || e.key === 'back') && blocked.length) {
+      const why = this.stuckWord(e.target);
+      detail = `${why.icon} ${nm(e.target)} ${why.text}: no se puede mover`;
+    } else if (blocked.length) {
+      const names = blocked.map(nm).join(', ');
+      detail += ` · ${this.stuckWord(blocked[0]).icon} ${names} no se ${blocked.length === 1 ? 'puede' : 'pueden'} mover`;
+    } else if (!e.moves.length && !['frog', 'forward', 'back'].includes(e.key)) detail += ' (nadie se movió)';
     this.ui.mystery.result(detail);
-    await wait(1.6);
+    await wait(blocked.length ? 2.2 : 1.6);
     this.ui.mystery.hide();
     this.ui.log(`${M.icon} <b>${M.title}</b>: ${esc(detail)}`);
     this.ui.toast(`${M.icon} ${M.title}`, esc(detail));
+    if (blocked.length) {
+      blocked.forEach(i => this.players[i].pawn.knock?.());
+      const one = blocked.length === 1;
+      const why = this.stuckWord(blocked[0]);
+      await wait(0.8);
+      this.ui.toast(`${why.icon} ¡${one ? 'No se puede' : 'No se pueden'} mover!`,
+        `${esc(blocked.map(nm).join(', '))} ${one ? why.text : why.textMany}`);
+    }
     await this.applyMoves(e.moves);
   }
 
@@ -572,6 +596,14 @@ export class Presenter {
       },
       onChoose: choice => this.onRobotChoose?.(choice),
     });
+  }
+
+  /** Cómo decir que alguien no se puede mover: aturdido 💫 o congelado ❄️. */
+  stuckWord(i) {
+    const q = this.players[i];
+    return q?.frozenKind === 'ice'
+      ? { icon: '❄️', text: 'está congelado', textMany: 'están congelados' }
+      : { icon: '💫', text: 'está aturdido', textMany: 'están aturdidos' };
   }
 
   /** La bala sale del cañón directo a la ficha de e.target y la deja aturdida. */

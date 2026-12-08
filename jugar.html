@@ -1805,6 +1805,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'ladder'|'snake'|'pipe', p, from, to }
   { t:'duelStart', a, b, mode, spin, cell }
   { t:'await', p, ctx:'duel', side }           esperando que p tire en el duelo
+  { t:'noDuel', p, frozen, kind, cell }        no hay duelo porque alguien está aturdido o congelado
   { t:'duelTie' }
   { t:'duelResult', winner, loser, winSide, mode, wSum, lSum }
   { t:'toStart', p, from }                     el perdedor vuela a la salida
@@ -1814,7 +1815,8 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'bomb', p, at, dir, jumps, path, bounces, turns }   bomba escondida: lo lanza y queda aturdido
   { t:'extra', p, multi }
   { t:'win', p, stats }
-  { t:'mystery', p, cell, key, moves:[{p, from, to}], target?, pair?, zone?, cell?, roll? }
+  { t:'mystery', p, cell, key, moves:[{p, from, to}], blocked:[p], target?, pair?, zone?, cell?, roll? }
+                                               blocked: aturdidos/congelados a los que no se pudo mover
   { t:'frog', p, at, dir, jumps, path:[...], bounces:[índices de path donde rebotó], special }
   { t:'spoon', p, at, to }                     la cuchara-catapulta lanza a p a una casilla al azar
   { t:'robotStart', p, at }                    cayó en ranita robot: espera a que elija (await ctx:'robot')
@@ -1917,7 +1919,9 @@ class Engine {
    */
   act(pi, choice) {
     if (this.phase === 'over' || pi !== this.actor) return null;
-    this.chain = 0;
+    // la cuenta de casillas especiales encadenadas sigue a través de las pausas del mismo turno
+    // (ranita robot, cables, cañón), así no se cicla si un brinco cae otra vez en lo mismo
+    if (this.phase === 'turn' || this.phase === 'duel') this.chain = 0;
     if (this.phase === 'robot') return this.robotChoose(pi, choice);
     if (this.phase === 'wires') return this.wiresCut(pi, choice);
     if (this.phase === 'aim') return this.aimChoose(pi, choice);
@@ -1947,7 +1951,13 @@ class Engine {
 
     const duels = this.options.duels || this.forceDuel;   // el cañón arma el duelo aunque estén apagados
     if (moved && !this.mysteryHit && duels && p.pos > 0 && p.pos < this.total) {
-      const rivals = this.players.filter(o => o !== p && o.pos === p.pos);
+      const here = this.players.filter(o => o !== p && o.pos === p.pos);
+      // con alguien aturdido (o congelado) no hay duelo
+      const rivals = p.frozen > 0 ? [] : here.filter(o => !(o.frozen > 0));
+      if (here.length && !rivals.length) {
+        const who = p.frozen > 0 ? p : here[0];
+        ev.push({ t: 'noDuel', p: pi, frozen: who.index, kind: who.frozenKind || 'stun', cell: p.pos });
+      }
       if (rivals.length) {
         const rival = rivals[this.rint(0, rivals.length - 1)];
         const keys = Object.keys(DUEL_MODES);
@@ -2367,11 +2377,14 @@ class Engine {
     const keys = Object.keys(MYSTERY_EVENTS);
     const key = keys[this.rint(0, keys.length - 1)];
     const players = this.players;
-    const e = { t: 'mystery', p: p.index, at: p.pos, key, moves: [] };
+    const e = { t: 'mystery', p: p.index, at: p.pos, key, moves: [], blocked: [] };
     const target = new Map();   // índice -> nueva casilla
+    const stuck = x => x.frozen > 0;   // aturdido o congelado: no se le puede mover
 
     if (key === 'shuffle') {
-      const pos = players.map(x => x.pos);
+      // sólo se revuelven los que se pueden mover
+      const free = players.filter(x => !stuck(x));
+      const pos = free.map(x => x.pos);
       let perm = pos, tries = 0;
       do {
         perm = [...pos];
@@ -2379,8 +2392,9 @@ class Engine {
           const j = this.rint(0, i);
           [perm[i], perm[j]] = [perm[j], perm[i]];
         }
-      } while (perm.every((v, i) => v === pos[i]) && tries++ < 20);
-      players.forEach((x, i) => target.set(i, perm[i]));
+      } while (perm.length > 1 && perm.every((v, i) => v === pos[i]) && tries++ < 20);
+      free.forEach((x, k) => target.set(x.index, perm[k]));
+      e.blocked = players.filter(stuck).map(x => x.index);
     } else if (key === 'swap') {
       let a, b, tries = 0;
       do {
@@ -2412,6 +2426,7 @@ class Engine {
       e.roll = this.rint(1, 6);
       p.stats.mysteries = (p.stats.mysteries || 0) + 1;
       ev.push(e);
+      if (stuck(t)) { e.blocked = [t.index]; return; }   // aturdido: no se mueve
       this.move(t, key === 'forward' ? e.roll : -e.roll, ev, false);
       return;
     } else {
@@ -2421,6 +2436,13 @@ class Engine {
       target.set(p.index, to);
     }
 
+    if (key !== 'shuffle') {
+      // si alguno de los que se moverían está aturdido, no se mueve (y en un intercambio, ninguno de los dos)
+      const blocked = [...target.keys()].filter(i => stuck(players[i]) && players[i].pos !== target.get(i));
+      e.blocked = blocked;
+      if (blocked.length && (key === 'swap' || key === 'swapMe')) target.clear();
+      blocked.forEach(i => target.delete(i));
+    }
     for (const [i, to] of target) {
       if (players[i].pos !== to) e.moves.push({ p: i, from: players[i].pos, to });
     }
@@ -2701,7 +2723,8 @@ const SPOON_FIRED = -1.75;
 const SPOON_BIG = 1.8;      // tamaño de la cuchara mientras lanza
 
 /** Opacidad de escaleras y serpientes cuando nadie las está usando. */
-const IDLE_OPACITY = 0.3;
+// en reposo el cuerpo de escaleras y serpientes no se dibuja (sólo sus puntas): el juego corre más ligero
+const IDLE_OPACITY = 0;
 
 /** Desplazamiento para que varias fichas quepan en una misma casilla. */
 function slotOffset(index, count) {
@@ -3142,6 +3165,28 @@ class Board {
       group.add(rung);
     }
     this.group.add(group);
+
+    // puntas de la escalera (siempre visibles): un pedacito abajo y otro arriba
+    const ends = new THREE.Group();
+    const endRail = railMat.clone(), endRung = rungMat.clone();   // materiales propios: el cuerpo se desvanece
+    const sub = (curve, a, b) => new THREE.CatmullRomCurve3([0, 1, 2, 3].map(k => curve.getPoint(a + (b - a) * k / 3)));
+    const endLen = Math.min(0.2, 0.55 / Math.max(len, 0.1));
+    [[0, endLen], [1 - endLen, 1]].forEach(([a, b]) => {
+      const l = sub(left, a, b), r = sub(right, a, b);
+      [l, r].forEach(c => {
+        const rail = new THREE.Mesh(new THREE.TubeGeometry(c, 6, 0.05, 8, false), endRail);
+        rail.castShadow = true;
+        ends.add(rail);
+      });
+      const pa = left.getPoint((a + b) / 2), pb = right.getPoint((a + b) / 2);
+      const d = new THREE.Vector3().subVectors(pb, pa);
+      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, d.length(), 8), endRung);
+      rung.position.copy(pa).add(pb).multiplyScalar(0.5);
+      rung.quaternion.setFromUnitVectors(up, d.normalize());
+      ends.add(rung);
+    });
+    this.group.add(ends);
+
     this.ladders[from] = { to, curve: center, length: center.getLength(), group };
     this.makeGhost(group);
   }
@@ -3211,8 +3256,22 @@ class Board {
     const body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0.1 }));
     body.castShadow = true;
 
-    const group = new THREE.Group();
+    const group = new THREE.Group();   // el cuerpo (sólo se ve cuando alguien baja por ella)
     group.add(body);
+
+    // punta de la cola (siempre visible)
+    const tailDir = curve.getTangentAt(1);
+    tailDir.y = 0; tailDir.normalize();
+    const tailTip = new THREE.Mesh(
+      new THREE.ConeGeometry(0.075, 0.34, 12),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 })
+    );
+    tailTip.position.copy(curve.getPointAt(1)).addScaledVector(tailDir, -0.06);
+    tailTip.position.y = y - 0.02;
+    tailTip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tailDir);
+    tailTip.rotateX(-0.25);
+    tailTip.castShadow = true;
+    this.group.add(tailTip);
 
     const tangent = curve.getTangentAt(0).negate();
     tangent.y = 0; tangent.normalize();
@@ -3255,14 +3314,14 @@ class Board {
     headGroup.add(tongue);
     this.tongues.push({ mesh: tongue, phase: Math.random() * 10 });
 
-    group.add(headGroup);
+    this.group.add(headGroup);   // la cabeza siempre se ve
     this.group.add(group);
     this.snakes[head] = { to: tail, curve, length: curve.getLength(), group };
     this.makeGhost(group);
   }
 
   /* ---------------- Transparencia de escaleras y serpientes ---------------- */
-  /** Deja el grupo semitransparente (en reposo no tapa casillas ni fichas). */
+  /** En reposo el cuerpo queda invisible (sólo se ven las puntas); aparece cuando alguien lo usa. */
   makeGhost(group) {
     const mats = new Set();
     const meshes = [];
@@ -3277,6 +3336,7 @@ class Board {
 
   setOpacity(group, opacity) {
     const { mats, meshes } = group.userData.ghost;
+    group.visible = opacity > 0.001;   // invisible: ni se dibuja ni hace sombra
     const solid = opacity >= 0.999;
     for (const m of mats) {
       if (m.transparent !== !solid) m.needsUpdate = true;
@@ -3287,7 +3347,20 @@ class Board {
     for (const o of meshes) o.castShadow = solid;
   }
 
-  /** Vuelve opaca la escalera/serpiente (on=true) o la regresa a transparente. */
+  /**
+   * Con el mouse encima de la casilla de una escalera o serpiente se asoma su cuerpo (n = null lo esconde).
+   */
+  peek(n) {
+    if (this.peeking === n) return;
+    const groupOf = c => (this.ladders[c] || this.snakes[c])?.group;
+    const prev = groupOf(this.peeking);
+    if (prev && !prev.userData.ghost.active) this.setOpacity(prev, IDLE_OPACITY);
+    this.peeking = n;
+    const g = groupOf(n);
+    if (g && !g.userData.ghost.active) this.setOpacity(g, 0.55);
+  }
+
+  /** Muestra la escalera/serpiente (on=true) o la vuelve a esconder. */
   highlight(kind, from, on) {
     const item = (kind === 'ladder' ? this.ladders : this.snakes)[from];
     const g = item?.group?.userData.ghost;
@@ -3295,8 +3368,8 @@ class Board {
     g.active += on ? 1 : -1;
     if (!on && g.active > 0) return Promise.resolve();   // otra ficha la sigue usando
     const group = item.group;
-    const startO = g.mats[0].opacity;
-    const endO = on ? 1 : IDLE_OPACITY;
+    const startO = item.group.visible ? g.mats[0].opacity : 0;
+    const endO = on ? 1 : (this.peeking === from ? 0.55 : IDLE_OPACITY);
     return tween(0.25, t => this.setOpacity(group, startO + (endO - startO) * t));
   }
 
@@ -5287,6 +5360,15 @@ class Presenter {
       case 'bombDefused':
         await this.bombDefused(p, e, next);
         break;
+      case 'noDuel': {
+        const f = this.players[e.frozen];
+        const why = this.stuckWord(e.frozen);
+        this.ui.toast(`${why.icon} ¡No hay duelo!`, `${esc(f.name)} ${why.text}`);
+        this.ui.log(`${why.icon} No hubo duelo en la casilla ${e.cell}: ${this.name(e.frozen)} ${why.text}`);
+        f.pawn.knock?.();
+        await wait(1.4);
+        break;
+      }
       case 'cannonShot':
         await this.cannonShot(p, e);
         break;
@@ -5435,12 +5517,27 @@ class Presenter {
     } else {
       detail = 'Todos a un lugar nuevo';
     }
-    if (!e.moves.length && !['frog', 'forward', 'back'].includes(e.key)) detail += ' (nadie se movió)';
+    const blocked = e.blocked || [];
+    if ((e.key === 'forward' || e.key === 'back') && blocked.length) {
+      const why = this.stuckWord(e.target);
+      detail = `${why.icon} ${nm(e.target)} ${why.text}: no se puede mover`;
+    } else if (blocked.length) {
+      const names = blocked.map(nm).join(', ');
+      detail += ` · ${this.stuckWord(blocked[0]).icon} ${names} no se ${blocked.length === 1 ? 'puede' : 'pueden'} mover`;
+    } else if (!e.moves.length && !['frog', 'forward', 'back'].includes(e.key)) detail += ' (nadie se movió)';
     this.ui.mystery.result(detail);
-    await wait(1.6);
+    await wait(blocked.length ? 2.2 : 1.6);
     this.ui.mystery.hide();
     this.ui.log(`${M.icon} <b>${M.title}</b>: ${esc(detail)}`);
     this.ui.toast(`${M.icon} ${M.title}`, esc(detail));
+    if (blocked.length) {
+      blocked.forEach(i => this.players[i].pawn.knock?.());
+      const one = blocked.length === 1;
+      const why = this.stuckWord(blocked[0]);
+      await wait(0.8);
+      this.ui.toast(`${why.icon} ¡${one ? 'No se puede' : 'No se pueden'} mover!`,
+        `${esc(blocked.map(nm).join(', '))} ${one ? why.text : why.textMany}`);
+    }
     await this.applyMoves(e.moves);
   }
 
@@ -5540,6 +5637,14 @@ class Presenter {
       },
       onChoose: choice => this.onRobotChoose?.(choice),
     });
+  }
+
+  /** Cómo decir que alguien no se puede mover: aturdido 💫 o congelado ❄️. */
+  stuckWord(i) {
+    const q = this.players[i];
+    return q?.frozenKind === 'ice'
+      ? { icon: '❄️', text: 'está congelado', textMany: 'están congelados' }
+      : { icon: '💫', text: 'está aturdido', textMany: 'están aturdidos' };
   }
 
   /** La bala sale del cañón directo a la ficha de e.target y la deja aturdida. */
@@ -7321,8 +7426,9 @@ renderer.domElement.addEventListener('pointermove', e => {
   mouse.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(mouse, camera);
   const hit = raycaster.intersectObjects(board.tiles, false)[0];
-  if (!hit) { tooltip.style.opacity = 0; return; }
+  if (!hit) { tooltip.style.opacity = 0; board.peek(null); return; }
   const n = hit.object.userData.n;
+  board.peek(n);   // se asoma la escalera o serpiente de esa casilla
   let txt = `Casilla ${n}`;
   if (board.ladders[n]) txt += ` · 🪜 sube a ${board.ladders[n].to}`;
   if (board.snakes[n]) txt += ` · 🐍 baja a ${board.snakes[n].to}`;
@@ -7341,7 +7447,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   tooltip.style.top = e.clientY + 14 + 'px';
   tooltip.style.opacity = 1;
 });
-renderer.domElement.addEventListener('pointerleave', () => { tooltip.style.opacity = 0; });
+renderer.domElement.addEventListener('pointerleave', () => { tooltip.style.opacity = 0; board?.peek(null); });
 
 /* =========================================================
    Bucle principal

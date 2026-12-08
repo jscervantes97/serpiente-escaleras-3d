@@ -10,7 +10,8 @@ const SPOON_FIRED = -1.75;
 const SPOON_BIG = 1.8;      // tamaño de la cuchara mientras lanza
 
 /** Opacidad de escaleras y serpientes cuando nadie las está usando. */
-export const IDLE_OPACITY = 0.3;
+// en reposo el cuerpo de escaleras y serpientes no se dibuja (sólo sus puntas): el juego corre más ligero
+export const IDLE_OPACITY = 0;
 
 /** Desplazamiento para que varias fichas quepan en una misma casilla. */
 export function slotOffset(index, count) {
@@ -451,6 +452,28 @@ export class Board {
       group.add(rung);
     }
     this.group.add(group);
+
+    // puntas de la escalera (siempre visibles): un pedacito abajo y otro arriba
+    const ends = new THREE.Group();
+    const endRail = railMat.clone(), endRung = rungMat.clone();   // materiales propios: el cuerpo se desvanece
+    const sub = (curve, a, b) => new THREE.CatmullRomCurve3([0, 1, 2, 3].map(k => curve.getPoint(a + (b - a) * k / 3)));
+    const endLen = Math.min(0.2, 0.55 / Math.max(len, 0.1));
+    [[0, endLen], [1 - endLen, 1]].forEach(([a, b]) => {
+      const l = sub(left, a, b), r = sub(right, a, b);
+      [l, r].forEach(c => {
+        const rail = new THREE.Mesh(new THREE.TubeGeometry(c, 6, 0.05, 8, false), endRail);
+        rail.castShadow = true;
+        ends.add(rail);
+      });
+      const pa = left.getPoint((a + b) / 2), pb = right.getPoint((a + b) / 2);
+      const d = new THREE.Vector3().subVectors(pb, pa);
+      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, d.length(), 8), endRung);
+      rung.position.copy(pa).add(pb).multiplyScalar(0.5);
+      rung.quaternion.setFromUnitVectors(up, d.normalize());
+      ends.add(rung);
+    });
+    this.group.add(ends);
+
     this.ladders[from] = { to, curve: center, length: center.getLength(), group };
     this.makeGhost(group);
   }
@@ -520,8 +543,22 @@ export class Board {
     const body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0.1 }));
     body.castShadow = true;
 
-    const group = new THREE.Group();
+    const group = new THREE.Group();   // el cuerpo (sólo se ve cuando alguien baja por ella)
     group.add(body);
+
+    // punta de la cola (siempre visible)
+    const tailDir = curve.getTangentAt(1);
+    tailDir.y = 0; tailDir.normalize();
+    const tailTip = new THREE.Mesh(
+      new THREE.ConeGeometry(0.075, 0.34, 12),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 })
+    );
+    tailTip.position.copy(curve.getPointAt(1)).addScaledVector(tailDir, -0.06);
+    tailTip.position.y = y - 0.02;
+    tailTip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tailDir);
+    tailTip.rotateX(-0.25);
+    tailTip.castShadow = true;
+    this.group.add(tailTip);
 
     const tangent = curve.getTangentAt(0).negate();
     tangent.y = 0; tangent.normalize();
@@ -564,14 +601,14 @@ export class Board {
     headGroup.add(tongue);
     this.tongues.push({ mesh: tongue, phase: Math.random() * 10 });
 
-    group.add(headGroup);
+    this.group.add(headGroup);   // la cabeza siempre se ve
     this.group.add(group);
     this.snakes[head] = { to: tail, curve, length: curve.getLength(), group };
     this.makeGhost(group);
   }
 
   /* ---------------- Transparencia de escaleras y serpientes ---------------- */
-  /** Deja el grupo semitransparente (en reposo no tapa casillas ni fichas). */
+  /** En reposo el cuerpo queda invisible (sólo se ven las puntas); aparece cuando alguien lo usa. */
   makeGhost(group) {
     const mats = new Set();
     const meshes = [];
@@ -586,6 +623,7 @@ export class Board {
 
   setOpacity(group, opacity) {
     const { mats, meshes } = group.userData.ghost;
+    group.visible = opacity > 0.001;   // invisible: ni se dibuja ni hace sombra
     const solid = opacity >= 0.999;
     for (const m of mats) {
       if (m.transparent !== !solid) m.needsUpdate = true;
@@ -596,7 +634,20 @@ export class Board {
     for (const o of meshes) o.castShadow = solid;
   }
 
-  /** Vuelve opaca la escalera/serpiente (on=true) o la regresa a transparente. */
+  /**
+   * Con el mouse encima de la casilla de una escalera o serpiente se asoma su cuerpo (n = null lo esconde).
+   */
+  peek(n) {
+    if (this.peeking === n) return;
+    const groupOf = c => (this.ladders[c] || this.snakes[c])?.group;
+    const prev = groupOf(this.peeking);
+    if (prev && !prev.userData.ghost.active) this.setOpacity(prev, IDLE_OPACITY);
+    this.peeking = n;
+    const g = groupOf(n);
+    if (g && !g.userData.ghost.active) this.setOpacity(g, 0.55);
+  }
+
+  /** Muestra la escalera/serpiente (on=true) o la vuelve a esconder. */
   highlight(kind, from, on) {
     const item = (kind === 'ladder' ? this.ladders : this.snakes)[from];
     const g = item?.group?.userData.ghost;
@@ -604,8 +655,8 @@ export class Board {
     g.active += on ? 1 : -1;
     if (!on && g.active > 0) return Promise.resolve();   // otra ficha la sigue usando
     const group = item.group;
-    const startO = g.mats[0].opacity;
-    const endO = on ? 1 : IDLE_OPACITY;
+    const startO = item.group.visible ? g.mats[0].opacity : 0;
+    const endO = on ? 1 : (this.peeking === from ? 0.55 : IDLE_OPACITY);
     return tween(0.25, t => this.setOpacity(group, startO + (endO - startO) * t));
   }
 
