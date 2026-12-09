@@ -4,7 +4,7 @@
 import {
   DUEL_MODES, MYSTERY_EVENTS, FROG_DIRS, FROG_MAX_JUMPS,
   CANNON_BOUNCES, CANNON_FREEZE, CANNON_AIM, BOMB_CHANCE, BOMB_MAX_JUMPS, BOMB_STUN,
-  BOMB_WIRES, CANNON_CHOOSE, ROCKET_AREA, ROCKET_STUN,
+  BOMB_WIRES, CANNON_CHOOSE, CANNON_DODGE, ROCKET_AREA, ROCKET_STUN,
   boardGrid,
 } from './config.js';
 
@@ -15,7 +15,7 @@ const MAX_CHAIN = 6;   // máximo de casillas especiales encadenadas en una mism
  * (rebota en las orillas). Función pura: la usan el motor y la vista previa de la ranita robot.
  */
 export function frogPath(layout, pos, dirIdx, jumps) {
-  const G = boardGrid(layout.total, layout.shape, layout.seed);
+  const G = boardGrid(layout.total, layout.shape, layout.seed, layout.path);
   let cell = pos;
   let { dr, dc } = FROG_DIRS[dirIdx];
   const path = [], bounces = [];
@@ -86,6 +86,7 @@ export class Engine {
     this.robotSet = new Set(layout.robots || []);
     this.cannonSet = new Set(layout.cannons || []);
     this.rocketSet = new Set(layout.rockets || []);
+    this.hookSet = new Set(layout.hooks || []);
     this.pending = null;        // { kind: 'wires' | 'aim', p, … } mientras el jugador corta cables o apunta
     this.robotPending = null;   // { p, at } mientras el jugador elige el brinco de la ranita robot
     this.canPause = false;      // sólo durante el movimiento del turno se puede pausar para elegir
@@ -95,7 +96,7 @@ export class Engine {
     this.players = players.map((p, i) => ({
       id: p.id ?? null, name: p.name, color: p.color, cpu: !!p.cpu,
       index: i, pos: 0, frozen: 0, frozenKind: null,
-      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, spoons: 0, robots: 0, cannons: 0, rockets: 0, bombs: 0, defused: 0, duelsWon: 0, duelsLost: 0 },
+      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, spoons: 0, robots: 0, cannons: 0, rockets: 0, hooks: 0, bombs: 0, defused: 0, duelsWon: 0, duelsLost: 0 },
     }));
     this.order = this.players.map((_, i) => i);   // orden de turnos (lo decide el sorteo)
     this.current = 0;
@@ -112,7 +113,7 @@ export class Engine {
     if (this.phase === 'turn') return this.current;
     if (this.phase === 'duel') return this.duel.ra == null ? this.duel.a : this.duel.b;
     if (this.phase === 'robot') return this.robotPending.p;
-    if (this.phase === 'wires' || this.phase === 'aim') return this.pending.p;
+    if (this.phase === 'wires' || this.phase === 'aim' || this.phase === 'hook') return this.pending.p;
     return null;
   }
 
@@ -171,6 +172,7 @@ export class Engine {
     if (this.phase === 'robot') return this.robotChoose(pi, choice);
     if (this.phase === 'wires') return this.wiresCut(pi, choice);
     if (this.phase === 'aim') return this.aimChoose(pi, choice);
+    if (this.phase === 'hook') return this.hookChoose(pi, choice);
     return this.phase === 'turn' ? this.turnRoll(pi) : this.duelRoll(pi);
   }
 
@@ -340,6 +342,8 @@ export class Engine {
       this.cannon(p, ev);
     } else if (chain && this.rocketSet.has(p.pos)) {
       this.rocket(p, ev);
+    } else if (chain && this.hookSet.has(p.pos)) {
+      this.comeHere(p, ev);
     } else if (chain && this.mysterySet.has(p.pos)) {
       this.mystery(p, ev);
     } else if (chain && p.pos < this.total - 1 && this.rng() < BOMB_CHANCE) {
@@ -510,10 +514,21 @@ export class Engine {
     const jumps = this.rint(1, BOMB_MAX_JUMPS);
     const turns = this.rint(BOMB_STUN[0], BOMB_STUN[1]);
     const { path, bounces } = frogPath(this.layout, p.pos, dir, jumps);
+    // los que estaban en la misma casilla también salen volando (cada uno para su lado)
+    const also = this.players.filter(o => o !== p && o.pos === p.pos && p.pos > 0).map(o => {
+      const d = this.rint(0, FROG_DIRS.length - 1);
+      const j = this.rint(1, BOMB_MAX_JUMPS);
+      const t = this.rint(BOMB_STUN[0], BOMB_STUN[1]);
+      const fp = frogPath(this.layout, o.pos, d, j);
+      const to = fp.path.length ? fp.path[fp.path.length - 1] : o.pos;
+      this.stun(o, t);
+      o.pos = to;
+      return { p: o.index, dir: d, jumps: j, to, turns: t };
+    });
     this.stun(p, turns);
     p.stats.bombs++;
     this.mysteryHit = true;   // después de la explosión no hay duelo
-    ev.push({ t: 'bomb', p: p.index, at: p.pos, dir, jumps, path, bounces, turns });
+    ev.push({ t: 'bomb', p: p.index, at: p.pos, dir, jumps, path, bounces, turns, also });
     p.pos = path[path.length - 1];
     this.land(p, ev, true);
   }
@@ -538,8 +553,9 @@ export class Engine {
 
     if (mode === 'shoot') {
       const t = others[this.rint(0, others.length - 1)];
-      this.stun(t, CANNON_FREEZE);
-      ev.push({ t: 'cannon', p: p.index, at, mode, target: t.index, to: t.pos, hit: [t.index], turns: CANNON_FREEZE });
+      const dodged = this.dodges(t);
+      if (!dodged) this.stun(t, CANNON_FREEZE);
+      ev.push({ t: 'cannon', p: p.index, at, mode, target: t.index, to: t.pos, hit: dodged ? [] : [t.index], turns: CANNON_FREEZE, dodged });
       return;
     }
 
@@ -572,8 +588,17 @@ export class Engine {
 
   cannonShot(p, at, ti, ev, auto) {
     const t = this.players[ti];
-    this.stun(t, CANNON_FREEZE);
-    ev.push({ t: 'cannonShot', p: p.index, at, target: ti, to: t.pos, hit: [ti], turns: CANNON_FREEZE, auto });
+    const dodged = this.dodges(t);
+    if (!dodged) this.stun(t, CANNON_FREEZE);
+    ev.push({ t: 'cannonShot', p: p.index, at, target: ti, to: t.pos, hit: dodged ? [] : [ti], turns: CANNON_FREEZE, auto, dodged });
+  }
+
+  /** ¿Esquiva la bala directa? 10%, y sólo si no está aturdido (ni congelado). */
+  dodges(t) {
+    if (t.frozen > 0) return false;
+    if (this.rng() >= CANNON_DODGE) return false;
+    t.stats.dodges = (t.stats.dodges || 0) + 1;
+    return true;
   }
 
   /** El jugador eligió a quién dispararle (sin elección válida, al que va más adelante). */
@@ -588,13 +613,55 @@ export class Engine {
     return this.continueTurn(pi, ev);
   }
 
+  /* ---------- ¡Ven aquí! ⛓️ ---------- */
+  /**
+   * Una cadena agarra a otro jugador (tú eliges o al azar) y lo trae a tu casilla, aunque esté aturdido.
+   * Si ninguno de los dos está aturdido, hay duelo (aunque los duelos estén apagados).
+   */
+  comeHere(p, ev) {
+    const targets = this.players.filter(o => o !== p && o.pos !== p.pos && o.pos < this.total).map(o => o.index);
+    p.stats.hooks++;
+    if (!targets.length) {
+      ev.push({ t: 'hookStart', p: p.index, at: p.pos, mode: 'none', targets, ask: false });
+      return;
+    }
+    const mode = this.rng() < 0.5 ? 'pick' : 'random';
+    const ask = mode === 'pick' && this.canAsk(p);
+    ev.push({ t: 'hookStart', p: p.index, at: p.pos, mode, targets, ask });
+    if (ask) { this.pending = { kind: 'hook', p: p.index, at: p.pos, targets }; return; }
+    const ti = mode === 'pick' ? this.bestTarget(targets) : targets[this.rint(0, targets.length - 1)];
+    this.hookPull(p, ti, ev, true);
+  }
+
+  hookPull(p, ti, ev, auto) {
+    const t = this.players[ti];
+    const from = t.pos;
+    t.pos = p.pos;
+    ev.push({ t: 'hook', p: p.index, at: p.pos, target: ti, from, to: p.pos, auto });
+    // al quedar juntos: duelo (si alguno está aturdido, afterMove avisa que no hay)
+    this.mysteryHit = false;
+    this.forceDuel = true;
+  }
+
+  /** El jugador eligió a quién traerse (sin elección válida, al que va más adelante). */
+  hookChoose(pi, choice) {
+    const ev = [];
+    const state = this.pending;
+    let ti = choice?.target, auto = false;
+    if (!state.targets.includes(ti)) { ti = this.bestTarget(state.targets); auto = true; }
+    this.pending = null;
+    this.phase = 'turn';
+    this.hookPull(this.players[pi], ti, ev, auto);
+    return this.continueTurn(pi, ev);
+  }
+
   /* ---------- Cohete 🚀 ---------- */
   /**
    * El cohete cae en cualquier parte del tablero y explota en una zona de 2×2 a 5×5 casillas:
    * cada jugador que esté ahí (incluso quien lo lanzó) queda aturdido de 1 a 5 turnos, al azar.
    */
   rocket(p, ev) {
-    const G = boardGrid(this.total, this.layout.shape, this.layout.seed);
+    const G = boardGrid(this.total, this.layout.shape, this.layout.seed, this.layout.path);
     let size, x0, y0, cells = [];
     for (let tries = 0; tries < 30 && !cells.length; tries++) {
       size = Math.min(this.rint(ROCKET_AREA[0], ROCKET_AREA[1]), G.cols, G.rows);
@@ -665,6 +732,11 @@ export class Engine {
       p.stats.mysteries = (p.stats.mysteries || 0) + 1;
       ev.push(e);
       this.frog(p, ev, false);
+      return;
+    } else if (key === 'comeHere') {
+      p.stats.mysteries = (p.stats.mysteries || 0) + 1;
+      ev.push(e);
+      this.comeHere(p, ev);
       return;
     } else if (key === 'forward' || key === 'back') {
       const t = players[this.rint(0, players.length - 1)];

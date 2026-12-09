@@ -44,7 +44,7 @@ export class Board {
     this.scene = scene;
     this.layout = layout;
     this.total = layout.total;
-    this.grid = boardGrid(layout.total, layout.shape, layout.seed);
+    this.grid = boardGrid(layout.total, layout.shape, layout.seed, layout.path);
     this.shape = this.grid.shape;
     this.cols = this.grid.cols;
     this.rows = this.grid.rows;
@@ -68,6 +68,7 @@ export class Board {
     this.cannonSet = new Set(layout.cannons || []);
     this.cannons = {};      // casilla -> { group (gira), barrel (se inclina), muzzle }
     this.rocketSet = new Set(layout.rockets || []);
+    this.hookSet = new Set(layout.hooks || []);
     this.rockets = {};      // casilla -> grupo del cohete (se esconde mientras vuela)
     this.previewCells = []; // casillas iluminadas por la vista previa de la ranita robot
     this.spoons = {};       // casilla -> { group (gira para apuntar), arm (pivote), bowl }
@@ -85,6 +86,7 @@ export class Board {
     (layout.robots || []).forEach(n => this.buildFrog(n, true));
     (layout.cannons || []).forEach(n => this.buildCannon(n));
     (layout.rockets || []).forEach(n => this.buildRocket(n));
+    (layout.hooks || []).forEach(n => this.buildHook(n));
   }
 
   /* ---------------- Coordenadas ---------------- */
@@ -120,7 +122,7 @@ export class Board {
     const d = this.rows * CELL + 0.8;
     const wood = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.7 });
     if (this.shape === 'triangle') this.buildPyramidBase(wood);
-    else if (['vertical', 'horizontal', 'spiral'].includes(this.shape)) this.buildBoxBase(w, d, wood);
+    else if (['vertical', 'horizontal', 'square'].includes(this.shape)) this.buildBoxBase(w, d, wood);
     else this.buildRunsBase(wood, this.shape === 'treasure' ? 0.2 : 0.4);
 
     const table = new THREE.Mesh(
@@ -221,7 +223,14 @@ export class Board {
     const dark = (row + Math.floor(col)) % 2 === 0;
     g.fillStyle = dark ? `hsl(${hue}, 72%, 68%)` : `hsl(${hue}, 65%, 88%)`;
     g.fillRect(0, 0, 128, 128);
-    g.strokeStyle = 'rgba(0,0,0,0.12)';
+    // relieve: luz arriba a la izquierda, sombra abajo a la derecha
+    const shine = g.createLinearGradient(0, 0, 128, 128);
+    shine.addColorStop(0, 'rgba(255,255,255,0.35)');
+    shine.addColorStop(0.45, 'rgba(255,255,255,0)');
+    shine.addColorStop(1, 'rgba(0,0,0,0.12)');
+    g.fillStyle = shine;
+    g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = `hsla(${hue}, 50%, 30%, 0.35)`;
     g.lineWidth = 6;
     g.strokeRect(3, 3, 122, 122);
 
@@ -278,6 +287,26 @@ export class Board {
       g.fillStyle = '#2b2b35';
       g.font = 'bold 30px Fredoka, sans-serif';
       g.fillText(String(n), 64, 66);
+    } else if (this.hookSet.has(n)) {
+      // casilla de "¡Ven aquí!": fondo de fuego con eslabones
+      const grad = g.createRadialGradient(64, 64, 8, 64, 64, 80);
+      grad.addColorStop(0, '#ffb347');
+      grad.addColorStop(0.55, '#d9480f');
+      grad.addColorStop(1, '#5a1a06');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = 'rgba(40, 30, 30, 0.75)';
+      g.lineWidth = 6;
+      for (let k = 0; k < 4; k++) {   // cadena en diagonal
+        g.save();
+        g.translate(22 + k * 26, 22 + k * 26);
+        g.rotate(Math.PI / 4 + (k % 2) * Math.PI / 2);
+        g.beginPath(); g.ellipse(0, 0, 14, 8, 0, 0, Math.PI * 2); g.stroke();
+        g.restore();
+      }
+      g.fillStyle = '#fff4d6';
+      g.font = 'bold 30px Fredoka, sans-serif';
+      g.fillText(String(n), 64, 104);
     } else if (this.rocketSet.has(n)) {
       // casilla de cohete: cielo de noche con estrellas
       const grad = g.createLinearGradient(0, 0, 0, 128);
@@ -341,13 +370,43 @@ export class Board {
       g.font = 'bold 26px Fredoka, sans-serif';
       g.fillText('INICIO', 64, 102);
     } else {
-      g.font = `bold ${n >= 100 ? 56 : 70}px Fredoka, sans-serif`;
-      g.fillText(String(n), 64, 68);
+      g.font = `bold ${n >= 100 ? 50 : 64}px Fredoka, sans-serif`;
+      g.fillText(String(n), 64, 66);
     }
+    if (n < this.total) this.drawDirection(g, n);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     return tex;
+  }
+
+  /**
+   * Flechita en la orilla de la casilla que apunta hacia la siguiente (para no perderse en el tablero).
+   * En las vueltas (donde cambia la dirección) la flecha es más grande y brillante.
+   */
+  drawDirection(g, n) {
+    const xy = this.grid.xy;
+    const [x, y] = xy[n], [x2, y2] = xy[n + 1];
+    const a = Math.atan2(-(y2 - y), x2 - x);   // en el lienzo, "arriba" es hacia el fondo del tablero
+    let turn = false;
+    if (n > 1) {
+      const [x0, y0] = xy[n - 1];
+      turn = Math.abs(Math.atan2(-(y - y0), x - x0) - a) > 0.01;
+    }
+    const r = 49, s = turn ? 14 : 11;
+    g.save();
+    g.translate(64 + Math.cos(a) * r, 64 + Math.sin(a) * r);
+    g.rotate(a);
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    const chevron = () => { g.beginPath(); g.moveTo(-s * 0.7, -s); g.lineTo(s * 0.5, 0); g.lineTo(-s * 0.7, s); g.stroke(); };
+    g.strokeStyle = 'rgba(30, 25, 50, 0.55)';
+    g.lineWidth = turn ? 12 : 10;
+    chevron();
+    g.strokeStyle = turn ? '#ffd23f' : 'rgba(255,255,255,0.95)';
+    g.lineWidth = turn ? 7 : 6;
+    chevron();
+    g.restore();
   }
 
   buildTiles() {
@@ -972,6 +1031,29 @@ export class Board {
     this.rockets[n] = group;
   }
 
+  /** "¡Ven aquí!": un gancho clavado en la casilla con su cadena enrollada. */
+  buildHook(n) {
+    const p = this.tilePosition(n);
+    const steel = new THREE.MeshStandardMaterial({ color: 0xc3c8d2, metalness: 0.85, roughness: 0.3 });
+    const g = new THREE.Group();
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.3, 4), steel);
+    blade.rotation.x = Math.PI;   // clavado con la punta hacia abajo
+    blade.position.y = 0.12;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.018, 6, 14), steel);
+    ring.position.y = 0.33;
+    g.add(blade, ring);
+    for (let k = 0; k < 3; k++) {   // eslabones tirados alrededor
+      const link = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.018, 6, 12), steel);
+      const a = k * 2.1;
+      link.position.set(Math.cos(a) * 0.17, 0.02, Math.sin(a) * 0.17);
+      link.rotation.set(Math.PI / 2, 0, a);
+      g.add(link);
+    }
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    g.position.set(p.x + 0.24, TILE_TOP, p.z - 0.24);
+    this.group.add(g);
+  }
+
   /** El cohete de la casilla n despega (se esconde) o vuelve a aparecer. */
   rocketVisible(n, v) { if (this.rockets[n]) this.rockets[n].visible = v; }
   rocketBase(n) { return this.rockets[n]?.position.clone() ?? this.tilePosition(n); }
@@ -1049,6 +1131,7 @@ export class Board {
     if (this.spoonSet.has(n)) return '🥄 cuchara';
     if (this.cannonSet.has(n)) return '💣 cañón';
     if (this.rocketSet.has(n)) return '🚀 cohete';
+    if (this.hookSet.has(n)) return '⛓️ ¡ven aquí!';
     if (this.mysterySet?.has(n)) return '❓ misteriosa';
     return '';
   }

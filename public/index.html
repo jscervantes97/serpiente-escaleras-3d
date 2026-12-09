@@ -45,13 +45,17 @@
 
       <label class="section-label">Tamaño del tablero</label>
       <div id="board-size" class="segmented">
-        <button data-t="100" class="active">100</button>
-        <button data-t="200">200</button>
-        <button data-t="300">300</button>
+        <button data-t="150" class="active">150</button>
+        <button data-t="250">250</button>
+        <button data-t="350">350</button>
       </div>
 
       <label class="section-label">Forma del tablero</label>
       <div id="board-shape" class="segmented shape-picker"></div>
+      <div id="board-path-wrap">
+        <label class="section-label">Recorrido</label>
+        <div id="board-path" class="segmented"></div>
+      </div>
 
       <div id="dice-block" class="hidden">
         <label class="section-label">Número de dados</label>
@@ -171,13 +175,17 @@
 
         <label class="section-label">Tamaño del tablero</label>
         <div id="r-size" class="segmented">
-          <button data-t="100">100</button>
-          <button data-t="200">200</button>
-          <button data-t="300">300</button>
+          <button data-t="150">150</button>
+          <button data-t="250">250</button>
+          <button data-t="350">350</button>
         </div>
 
         <label class="section-label">Forma del tablero</label>
         <div id="r-shape" class="segmented shape-picker"></div>
+        <div id="r-path-wrap">
+          <label class="section-label">Recorrido</label>
+          <div id="r-path" class="segmented"></div>
+        </div>
 
         <label class="section-label">Contenido del tablero <small id="r-bc-host" class="note"></small></label>
         <div id="r-board-config" class="board-config"></div>

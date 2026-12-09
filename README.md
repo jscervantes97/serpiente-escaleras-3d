@@ -91,37 +91,40 @@ Variables de entorno opcionales: `DATA_DIR` (carpeta de perfiles), `AFK_MS` (ina
 
 ## Reglas
 
-- Tablero de **100, 200 o 300 casillas**. Serpientes, escaleras y tuberías se generan **al azar en cada partida**: por cada 100 casillas hay 10 serpientes y 10 escaleras, y 5 de cada uno de los demás (tuberías, misteriosas, ranitas, ranitas robot, cucharas, cañones y cohetes); en el de 200 es el doble y en el de 300 el triple. A serpientes, escaleras y tuberías se suma 1 de la zona final (en 100: 11 serpientes, 11 escaleras y 6 tuberías). Tuberías, ranitas y casillas misteriosas se reparten parejo por bloques de 50 casillas (en el de 100: mitad y mitad).
+- Tablero de **150, 250 o 350 casillas**. Serpientes, escaleras y tuberías se generan **al azar en cada partida**: por cada 100 casillas hay 10 serpientes y 10 escaleras, y 5 de cada uno de los demás (tuberías, misteriosas, ranitas, ranitas robot, cucharas, cañones y cohetes); todo en proporción al tamaño (3 ¡Ven aquí! por cada 100). A serpientes, escaleras y tuberías se suma 1 de la zona final (en 150: 16 serpientes, 16 escaleras y 9 tuberías). Tuberías, ranitas y casillas misteriosas se reparten parejo por bloques de 50 casillas.
 - 2 a 8 jugadores, cada uno humano o CPU. Cada quien elige **color** (12 colores, sin repetir) y **ficha**: la clásica o una pieza de ajedrez (torre, caballo, alfil, reina o rey). En línea, tu elección se guarda en tu perfil.
 - **Sorteo inicial**: antes de empezar, todos tiran un dado y el más alto empieza; los demás siguen en orden de su tiro. Si hay empate, sólo los empatados vuelven a tirar.
-- **Dados**: 1 en el tablero de 100; hasta 2 en el de 200 y hasta 3 en el de 300. Se suman.
+- **Dados**: 1 en el tablero de 150; hasta 2 en el de 250 y hasta 3 en el de 350. Se suman.
 - **Ranking** en vivo ordenado por cercanía a la meta.
 - **Forma del tablero** (se elige al crear la partida; en línea la elige el anfitrión):
-  - ↕️ **Vertical**: filas de 10 hacia arriba (100 = 10×10, 200 = 10×20, 300 = 10×30).
-  - ↔️ **Horizontal**: a lo ancho (100 = 20×5, 200 = 20×10, 300 = 30×10).
-  - 🌀 **Caracol**: el camino da vueltas por la orilla hacia adentro y la meta queda al centro.
+  - ↕️ **Vertical**: 10 de ancho (150 = 10×15, 250 = 10×25, 350 = 10×35).
+  - ↔️ **Horizontal**: a lo ancho (150 = 25×6, 250 = 25×10, 350 = 35×10).
+  - ⏹️ **Cuadrado**: 150 = 13×12, 250 = 16×16, 350 = 19×19 (si sobran casillas, la última fila o el centro quedan vacíos).
+  - En esas tres eliges el **recorrido**: 〰️ **Zigzag** (fila por fila, de ida y vuelta) o 🌀 **Caracol** (por la orilla y hacia adentro, con la meta en el centro).
   - 🔺 **Triángulo**: pirámide de filas cada vez más cortas; la meta está en la punta.
-  - ⭐ **Estrella**: sales de la punta de un pico y das vueltas por toda la estrella hasta la meta en el centro (5 picos en 100, 7 en 200 y 9 en 300).
+  - ⭐ **Estrella**: sales de la punta de un pico y das vueltas por toda la estrella hasta la meta en el centro (5 picos en 150, 7 en 250 y 9 en 350).
   - 🎯 **Diana**, 💎 **Rombo** y ❤️ **Corazón**: igual, de la orilla hacia el centro dando vueltas.
   - 🗺️ **Mapa del tesoro**: un caminito que serpentea y es **distinto en cada partida** (en línea todos ven el mismo).
   - Las ranitas, la ranita robot y la bomba brincan por la figura y rebotan en sus orillas.
 - **Escaleras y serpientes ligeras**: en reposo sólo se ven sus puntas (la cabeza y la cola de la serpiente, los extremos de la escalera); el cuerpo aparece cuando alguien la usa o cuando pasas el mouse por su casilla, y se vuelve a esconder. Así el juego corre más ligero.
 - **Aturdido = quieto** 💫: con un jugador aturdido (o congelado) no hay duelo en esa casilla, y los castigos que lo moverían (casilla misteriosa: intercambios, revolución, todos a…, avanzar o retroceder) no lo mueven; sale un mensaje avisando que no se puede mover.
+- **Flechitas de dirección**: cada casilla tiene en su orilla una flechita que apunta hacia la siguiente; en las vueltas (donde cambia la dirección) la flecha es amarilla y más grande.
 - **Contador de casillas**: mientras tu ficha avanza, un globito encima de ella muestra cuántas casillas le faltan.
-- **Contenido del tablero**: en *Predeterminado* se muestra lo que trae cada tamaño (en el de 100: 10 serpientes, 10 escaleras y 5 de todo lo demás; en 200 el doble y en 300 el triple). En *Personalizado* aparecen esos mismos valores para cambiarlos: mínimo 1 de cada uno, con un tope por tipo y por el espacio del tablero. La zona final siempre agrega 1 serpiente, 1 escalera y 1 tubería más, así que con el mínimo habrá 2 de esas. En línea sólo el anfitrión lo cambia.
+- **Contenido del tablero**: en *Predeterminado* se muestra lo que trae cada tamaño (siempre en proporción: por cada 100 casillas, 10 serpientes, 10 escaleras, 3 ¡Ven aquí! y 5 de todo lo demás; en el de 150 son 15 serpientes, 15 escaleras y 8 de casi todo lo demás). En *Personalizado* aparecen esos mismos valores para cambiarlos: mínimo 1 de cada uno, con un tope por tipo y por el espacio del tablero. La zona final siempre agrega 1 serpiente, 1 escalera y 1 tubería más, así que con el mínimo habrá 2 de esas. En línea sólo el anfitrión lo cambia.
 - **¡Pal lobby!** 🏠: cuando a alguien lo regresan a la salida aparece al azar *Pal lobby pa*, *Pal lobby* o *Pal Lobby Crack*; y si una casilla misteriosa manda a todos al inicio: *¡Órale todos, a chingar a su madre pa' allá!*
 - **Tuberías** 🟢: al caer en una entras y sales por otra al azar — puedes avanzar o retroceder.
 - **Zona final**: `meta | vacía | X | X | X`, donde las tres X son una tubería, una cabeza de serpiente y el **final de una escalera** (la escalera sube hasta ahí desde más abajo), en orden al azar.
 - **Ranitas** 🐸 (5 por cada 100): una ruleta elige una de las 8 direcciones (arriba, abajo, lados y diagonales) y otra cuántos brincos (1 a 6). La ficha brinca casilla por casilla; si topa con la orilla del tablero, rebota. Donde caiga se activa lo que haya ahí: escaleras, serpientes, tuberías, otra ranita, cuchara, cañón, casilla misteriosa… (hasta 6 casillas especiales encadenadas por jugada).
 - **Ranita robot** 🤖 (5 por cada 100): tú eliges la dirección y cuántos brincos (1 a 6); el tablero te enseña dónde caerías. La CPU (y quien esté en automático) elige el mejor brinco.
 - **Cañón** 💣 (5 por cada 100): una ruleta elige el disparo:
-  - 🎯 **Tú apuntas** (55%): eliges a qué jugador dispararle; al seleccionarlo aparece una **mira** sobre su ficha y con *¡Fuego!* le pega y queda **aturdido 2 turnos**. La CPU le apunta al que va más adelante.
+  - 🎯 **Tú apuntas** (55%): eliges a qué jugador dispararle; al seleccionarlo aparece una **mira** sobre su ficha y con *¡Fuego!* le pega y queda **aturdido 2 turnos**. La CPU le apunta al que va más adelante. En los disparos directos (este y la bala directa) hay un **10% de que el jugador lo esquive** brincando de lado, siempre que no esté aturdido.
   - En el otro 45% sale una de estas:
   - 💨 **Disparo al rival**: te dispara a la casilla de otro jugador y se arma un duelo.
   - 💣 **Bala rebotadora**: rebota 5 veces por el tablero; a quien le pegue en el último rebote queda **aturdido 2 turnos**.
   - 💥 **Bala directa**: le dispara a un jugador al azar, que queda **aturdido 2 turnos**.
-- **Bomba escondida** 💣: al caer en una casilla sin efecto hay un 20% de que aparezca una bomba con **2 a 5 cables**. Te dice cuántos hay que cortar (de 1 a uno menos que el total) y tú eliges cuáles, uno por uno: si cortas todos los buenos, **la desactivas**; si cortas uno malo, **explota**. La CPU corta al azar. Si explota, sales volando en parábola, girando, de 1 a 3 casillas en una dirección al azar y quedas **aturdido de 2 a 4 turnos** (no te puedes mover; se ven estrellitas 💫 sobre tu ficha).
+- **Bomba escondida** 💣: al caer en una casilla sin efecto hay un 20% de que aparezca una bomba con **2 a 5 cables**. Te dice cuántos hay que cortar (de 1 a uno menos que el total) y tú eliges cuáles, uno por uno: si cortas todos los buenos, **la desactivas**; si cortas uno malo, **explota**. La CPU corta al azar. Si explota, sales volando —y **también los que estén en tu misma casilla**, cada uno para su lado y aturdido— en parábola, girando, de 1 a 3 casillas en una dirección al azar y quedas **aturdido de 2 a 4 turnos** (no te puedes mover; se ven estrellitas 💫 sobre tu ficha).
 - **Cohete** 🚀 (5 por cada 100): sale disparado y cae en cualquier parte del tablero, en una zona de **2×2 a 5×5** casillas (se marca en rojo mientras vuela). Cada jugador que esté ahí —incluso quien lo lanzó— queda **aturdido de 1 a 5 turnos**, al azar para cada uno.
+- **¡Ven aquí!** ⛓️ (3 por cada 100, y también puede salir en la casilla ❓): lanzas una cadena con gancho y te traes a otro jugador a tu casilla. Una ruleta decide si **tú eliges** a quién (aparece la mira sobre su ficha) o si es **al azar**. Se lo puede traer aunque esté aturdido; ya juntos, si ninguno está aturdido, **hay duelo** (aunque los duelos estén apagados). La CPU se trae al que va más adelante.
 - **Cuchara** 🥄 (5 por cada 100): aparece el letrero *¿Cuchara?* y la cuchara te lanza como catapulta a una casilla al azar de todo el tablero (nunca a la meta). Donde caigas se activan escaleras, serpientes y tuberías.
 - **Casillas misteriosas** ❓ (5 por cada 100): una ruleta elige un evento. Lo que pase ahí no activa escaleras, serpientes, tuberías ni duelos.
   - 🔀 **Revolución**: todos cambian de lugar al azar.

@@ -432,13 +432,18 @@ export function createUI({ onTurnColor }) {
         const box = $('#aim');
         this.opts = opts;
         this.sel = null;
+        const hook = opts.kind === 'hook';   // ¡Ven aquí! usa el mismo panel
+        box.classList.toggle('hook', hook);
+        box.querySelector('.aim-title').textContent = hook ? '⛓️ ¡VEN AQUÍ! ⛓️' : '🎯 ¡TÚ APUNTAS! 🎯';
+        box.querySelector('.aim-go').textContent = hook ? '⛓️ ¡Ven aquí!' : '🔥 ¡Fuego!';
+        const verb = hook ? 'traerte con la cadena' : 'dispararle';
         box.querySelector('.aim-who').innerHTML = opts.canChoose
-          ? `<span style="color:${p.color.css}">●</span> ${esc(p.name)}, elige a quién dispararle`
-          : `<span style="color:${p.color.css}">●</span> ${esc(p.name)} ${opts.isCpu ? 'está apuntando…' : 'está eligiendo a quién dispararle…'}`;
+          ? `<span style="color:${p.color.css}">●</span> ${esc(p.name)}, elige a quién ${verb}`
+          : `<span style="color:${p.color.css}">●</span> ${esc(p.name)} ${opts.isCpu ? (hook ? 'está eligiendo a quién jalar…' : 'está apuntando…') : `está eligiendo a quién ${verb}…`}`;
         box.querySelector('.aim-list').innerHTML = opts.targets.map(t => `
           <button class="aim-t" data-t="${t.index}" ${opts.canChoose ? '' : 'disabled'}>
             <span class="dot" style="background:${t.color.css}"></span>
-            <span class="nm">${esc(t.name)}</span><small>casilla ${t.pos}</small>
+            <span class="nm">${esc(t.name)}${t.frozen > 0 ? ' 💫' : ''}</span><small>${t.pos ? `casilla ${t.pos}` : 'en la salida'}</small>
           </button>`).join('');
         const go = box.querySelector('.aim-go');
         go.classList.toggle('hidden', !opts.canChoose);

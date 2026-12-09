@@ -5,7 +5,7 @@ export const COLS = 10;           // columnas del tablero (las filas dependen de
 export const CELL = 1;            // tamaño de cada casilla en unidades 3D
 export const TILE_TOP = 0.12;     // altura de la cara superior de las casillas
 export const PIPE_H = 0.5;        // altura de las tuberías
-export const BOARD_SIZES = [100, 200, 300];
+export const BOARD_SIZES = [150, 250, 350];
 
 /* =========================================================
    Forma del tablero
@@ -13,9 +13,9 @@ export const BOARD_SIZES = [100, 200, 300];
 export const BOARD_SHAPES = {
   vertical:   { icon: '↕️', name: 'Vertical',   desc: 'Filas de 10, hacia arriba' },
   horizontal: { icon: '↔️', name: 'Horizontal', desc: 'Tablero a lo ancho' },
-  spiral:     { icon: '🌀', name: 'Caracol',    desc: 'Espiral de afuera hacia el centro' },
+  square:     { icon: '⏹️', name: 'Cuadrado',   desc: 'Tablero cuadrado' },
   triangle:   { icon: '🔺', name: 'Triángulo',  desc: 'Pirámide: la meta en la punta' },
-  star:       { icon: '⭐', name: 'Estrella',   desc: 'Sales de un pico y vas dando vueltas hasta el centro (5 picos en 100, 7 en 200, 9 en 300)' },
+  star:       { icon: '⭐', name: 'Estrella',   desc: 'Sales de un pico y vas dando vueltas hasta el centro (5 picos en 150, 7 en 250, 9 en 350)' },
   target:     { icon: '🎯', name: 'Diana',      desc: 'Anillos redondos que se cierran hasta el centro' },
   diamond:    { icon: '💎', name: 'Rombo',      desc: 'De la punta de abajo, en vueltas, hasta el centro' },
   heart:      { icon: '❤️', name: 'Corazón',    desc: 'De la punta de abajo, en vueltas, hasta el centro' },
@@ -104,7 +104,16 @@ function ringDepth(xy) {
   return depth;
 }
 export const SHAPE_KEYS = Object.keys(BOARD_SHAPES);
-export const validShape = s => (SHAPE_KEYS.includes(s) ? s : 'vertical');
+// 'spiral' era una forma aparte: ahora es el cuadrado con recorrido de caracol
+export const validShape = s => (SHAPE_KEYS.includes(s) ? s : s === 'spiral' ? 'square' : 'vertical');
+
+/** Recorrido de los tableros rectangulares (vertical, horizontal y cuadrado). */
+export const BOARD_PATHS = {
+  zigzag: { icon: '〰️', name: 'Zigzag', desc: 'Fila por fila, de ida y vuelta' },
+  spiral: { icon: '🌀', name: 'Caracol', desc: 'Por la orilla y hacia adentro: la meta queda en el centro' },
+};
+export const PATH_SHAPES = ['vertical', 'horizontal', 'square'];
+export const validPath = (p, shape) => (shape === 'spiral' || p === 'spiral' ? 'spiral' : 'zigzag');
 
 /**
  * Geometría de un tablero: posición (x = columna, y = fila; la fila 0 es la de enfrente)
@@ -112,28 +121,36 @@ export const validShape = s => (SHAPE_KEYS.includes(s) ? s : 'vertical');
  * Devuelve { shape, cols, rows, xy: [null, [x, y], ...], band: [null, n...], at(x, y) → casilla|null }.
  */
 const gridCache = new Map();
-export function boardGrid(total, shape = 'vertical', seed = 0) {
+export function boardGrid(total, shape = 'vertical', seed = 0, path = 'zigzag') {
+  path = validPath(path, shape);
   shape = validShape(shape);
-  const key = `${shape}:${total}:${RANDOM_SHAPES.includes(shape) ? seed : 0}`;
+  if (!PATH_SHAPES.includes(shape)) path = 'zigzag';
+  const key = `${shape}:${total}:${RANDOM_SHAPES.includes(shape) ? seed : 0}:${path}`;
   if (gridCache.has(key)) return gridCache.get(key);
   let xy = [null], band = [null];
   let cols, rows;
-  const snake = (W, H) => {   // filas en zigzag, de abajo hacia arriba
-    for (let n = 0; n < W * H; n++) {
+  const snake = (W, H) => {   // filas en zigzag, de abajo hacia arriba (la última puede quedar a medias)
+    for (let n = 0; n < total; n++) {
       const r = Math.floor(n / W);
       const c = n % W;
       xy.push([r % 2 ? W - 1 - c : c, r]);
       band.push(r);
     }
   };
-  if (shape === 'horizontal') {
-    cols = total <= 100 ? 20 : total / 10;
-    rows = total / cols;
-    snake(cols, rows);
-  } else if (shape === 'spiral') {
-    cols = total <= 100 ? 10 : 20;
-    rows = total / cols;
-    // de la esquina de enfrente a la izquierda, por la orilla y hacia adentro (meta al centro)
+  if (PATH_SHAPES.includes(shape)) {
+    if (shape === 'horizontal') {
+      rows = total <= 150 ? 6 : 10;   // 150 = 25×6, 250 = 25×10, 350 = 35×10
+      cols = Math.ceil(total / rows);
+    } else if (shape === 'square') {
+      cols = Math.ceil(Math.sqrt(total));   // 150 = 13×12, 250 = 16×16, 350 = 19×19
+      rows = Math.ceil(total / cols);
+    } else {
+      cols = 10;   // 150 = 10×15, 250 = 10×25, 350 = 10×35
+      rows = Math.ceil(total / cols);
+    }
+    if (path === 'zigzag') snake(cols, rows);
+    else {
+    // caracol: de la esquina de enfrente a la izquierda, por la orilla y hacia adentro (meta al centro)
     let x0 = 0, x1 = cols - 1, y0 = 0, y1 = rows - 1, ring = 0;
     while (xy.length <= total) {
       for (let x = x0; x <= x1 && xy.length <= total; x++) { xy.push([x, y0]); band.push(ring); }
@@ -141,6 +158,7 @@ export function boardGrid(total, shape = 'vertical', seed = 0) {
       for (let x = x1 - 1; x >= x0 && y1 > y0 && xy.length <= total; x--) { xy.push([x, y1]); band.push(ring); }
       for (let y = y1 - 1; y > y0 && x1 > x0 && xy.length <= total; y--) { xy.push([x0, y]); band.push(ring); }
       x0++; x1--; y0++; y1--; ring++;
+    }
     }
   } else if (SHAPE_PATHS[`${shape}:${total}`] || shape === 'treasure') {
     // figuras precalculadas, o el mapa del tesoro (al azar con semilla)
@@ -159,10 +177,11 @@ export function boardGrid(total, shape = 'vertical', seed = 0) {
       ? [null, ...pts.map((_, i) => Math.floor(i / 10))]
       : ringDepth(xy);
   } else if (shape === 'triangle') {
-    // filas impares de largo (1, 3, 5…) de la punta a la base; lo que sobra alarga las filas de abajo
+    // filas impares de largo (1, 3, 5…) de la punta a la base; lo que sobra alarga las filas de arriba
     const n = Math.floor(Math.sqrt(total));
     const lens = Array.from({ length: n }, (_, i) => 2 * (n - 1 - i) + 1);   // de la base a la punta
-    for (let i = 0, extra = total - n * n; extra > 0; i = (i + 1) % n, extra--) lens[i]++;
+    // lo que sobra se agrega de la punta hacia abajo: así entre fila y fila nunca hay un salto de más de una casilla
+    for (let i = n - 1, extra = total - n * n; extra > 0; i = i ? i - 1 : n - 1, extra--) lens[i]++;
     rows = n;
     cols = lens[0];
     lens.forEach((len, r) => {
@@ -172,17 +191,13 @@ export function boardGrid(total, shape = 'vertical', seed = 0) {
         band.push(r);
       }
     });
-  } else {
-    cols = 10;
-    rows = total / cols;
-    snake(cols, rows);
   }
   const index = new Map();
   for (let i = 1; i <= total; i++) index.set(`${xy[i][0] * 2}:${xy[i][1]}`, i);
   // casilla en (x, y): exacta o, en filas desfasadas, la que quede a media casilla
   const at = (x, y) => index.get(`${Math.round(x * 2)}:${y}`)
     ?? index.get(`${Math.round(x * 2) - 1}:${y}`) ?? index.get(`${Math.round(x * 2) + 1}:${y}`) ?? null;
-  const g = { shape, total, cols, rows, xy, band, at };
+  const g = { shape, path, total, cols, rows, xy, band, at };
   gridCache.set(key, g);
   return g;
 }
@@ -261,7 +276,7 @@ const shuffle = arr => {
  * - Por cada 100 casillas: 10 escaleras, 10 serpientes, 5 tuberías, 5 casillas misteriosas ❓
  *   5 casillas de ranita 🐸 y 5 de cuchara 🥄.
  * - Zona final (extra): meta | vacía | tubería, cabeza de serpiente y final de escalera
- *   (orden al azar). Esas 3 son adicionales: en 100 hay 11 escaleras, 11 serpientes y 6 tuberías.
+ *   (orden al azar). Esas 3 son adicionales: en 150 hay 16 escaleras, 16 serpientes y 9 tuberías (7.5 → 8, más 1).
  */
 /* =========================================================
    Contenido del tablero (predeterminado o personalizado)
@@ -278,6 +293,7 @@ export const BOARD_ITEMS = [
   { key: 'spoons',  icon: '🥄', name: 'Cucharas',      per100: 5,  max100: 10, cells: 1, extra: 0 },
   { key: 'cannons', icon: '💣', name: 'Cañones',       per100: 5,  max100: 10, cells: 1, extra: 0 },
   { key: 'rockets', icon: '🚀', name: 'Cohetes',       per100: 5,  max100: 10, cells: 1, extra: 0 },
+  { key: 'hooks',   icon: '⛓️', name: '¡Ven aquí!',    per100: 3,  max100: 8,  cells: 1, extra: 0 },
 ];
 
 /** Cantidad predeterminada de un tipo para un tablero de `total` casillas. */
@@ -310,11 +326,13 @@ export function sanitizeCounts(total, counts) {
  * counts (opcional): cantidades personalizadas { snakes, ladders, pipes, mystery, frogs, robots, spoons, cannons, rockets };
  * a cada una se le suman las de la zona final.
  */
-export function generateLayout(total, counts = null, shape = 'vertical') {
+export function generateLayout(total, counts = null, shape = 'vertical', path = 'zigzag') {
+  path = validPath(path, shape);
   shape = validShape(shape);
+  if (!PATH_SHAPES.includes(shape)) path = 'zigzag';
   const N = counts ? sanitizeCounts(total, counts) : defaultCounts(total);
   const seed = RANDOM_SHAPES.includes(shape) ? 1 + Math.floor(Math.random() * 2e9) : 0;
-  const G = boardGrid(total, shape, seed);
+  const G = boardGrid(total, shape, seed, path);
   const { cols, rows } = G;
   const rowOf = n => G.xy[n][1];
   const used = new Set([1, total, total - 1]);   // la penúltima siempre queda vacía
@@ -421,8 +439,10 @@ export function generateLayout(total, counts = null, shape = 'vertical') {
   spread(cannons, N.cannons, 5, total - 6);
   const rockets = [];
   spread(rockets, N.rockets, 5, total - 6);
+  const hooks = [];
+  spread(hooks, N.hooks, 5, total - 6);
 
-  return { total, shape, seed, cols, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons, rockets };
+  return { total, shape, path, seed, cols, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons, rockets, hooks };
 }
 
 // Consecuencias posibles de un duelo
@@ -441,7 +461,7 @@ export const DUEL_MODES = {
   },
 };
 
-/** Máximo de dados según el tamaño del tablero: 100 → 1, 200 → 2, 300 → 3. */
+/** Máximo de dados según el tamaño del tablero: 150 → 1, 250 → 2, 350 → 3. */
 export const maxDiceFor = total => Math.max(1, Math.floor(total / 100));
 
 // Eventos de las casillas misteriosas ❓
@@ -454,6 +474,13 @@ export const MYSTERY_EVENTS = {
   frog: { icon: '🐸', title: '¡Ranita!', desc: 'Brincas como ranita: una ruleta elige la dirección y cuántas casillas (1 a 6).' },
   forward: { icon: '⏩', title: '¡Adelante!', desc: 'Una ruleta elige a un jugador y avanza lo que salga en el dado.' },
   back: { icon: '⏪', title: '¡Para atrás!', desc: 'Una ruleta elige a un jugador y retrocede lo que salga en el dado.' },
+  comeHere: { icon: '⛓️', title: '¡Ven aquí!', desc: 'Lanzas una cadena y te traes a un jugador a tu casilla… ¡y a pelear!' },
+};
+
+// ¡Ven aquí! ⛓️: la cadena agarra a un jugador (tú eliges o al azar) y lo trae a tu casilla
+export const HOOK_MODES = {
+  pick: { icon: '🫵', title: 'Tú eliges', desc: 'Tú escoges a quién te traes con la cadena.' },
+  random: { icon: '🎲', title: 'Al azar', desc: 'La cadena agarra a un jugador al azar.' },
 };
 
 /**
@@ -482,6 +509,7 @@ export const CANNON_MODES = {
 };
 export const CANNON_BOUNCES = 5;
 export const CANNON_FREEZE = 2;      // turnos que queda aturdido a quien le pega una bala
+export const CANNON_DODGE = 0.1;     // 10%: el jugador esquiva la bala directa (si no está aturdido)
 export const CANNON_CHOOSE = 0.55;   // 55%: el jugador elige a quién dispararle; 45%: disparo al azar
 export const CANNON_AIM = 0.55;      // probabilidad de que el último rebote vaya hacia un jugador
 

@@ -2,7 +2,7 @@
 import { $, esc } from './utils.js';
 import { PLAYER_COLORS, DUEL_MODES, maxDiceFor, PIECES, pieceBadge } from './config.js';
 import { sfx } from './audio.js';
-import { renderBoardConfig, renderShapePicker } from './boardconfig.js';
+import { renderBoardConfig, renderShapePicker, renderPathPicker } from './boardconfig.js';
 
 export class OnlineClient {
   /**
@@ -213,7 +213,7 @@ export class OnlineClient {
         const board = this.h.buildBoard(msg.layout);
         this.players = msg.players;
         this.actor = msg.resume ? msg.resume.actor : null;
-        this.robotWait = ['robot', 'wires', 'aim'].includes(msg.resume?.phase);
+        this.robotWait = ['robot', 'wires', 'aim', 'hook'].includes(msg.resume?.phase);
         this.sentAct = false;
         this.inGame = true;
         this.h.presenter.begin(board, msg.players, msg.options,
@@ -242,7 +242,7 @@ export class OnlineClient {
         this.sentAct = false;
         // ¿quedó esperando la elección de la ranita robot?
         const last = [...msg.events].reverse().find(e => e.t === 'await' || e.t === 'turn');
-        if (last) this.robotWait = last.t === 'await' && ['robot', 'wires', 'aim'].includes(last.ctx);
+        if (last) this.robotWait = last.t === 'await' && ['robot', 'wires', 'aim', 'hook'].includes(last.ctx);
         const seq = msg.seq;
         if (msg.events.some(e => e.t === 'win')) this.inGame = false;
         this.h.presenter.play(msg.events).then(() => this.send({ t: 'ack', seq }));
@@ -524,6 +524,10 @@ export class OnlineClient {
     renderShapePicker($('#r-shape'), {
       shape: st.shape || 'vertical', editable: host && r.status === 'waiting',
       onChange: shape => this.sendSettings({ shape }),
+    });
+    renderPathPicker($('#r-path-wrap'), $('#r-path'), {
+      shape: st.shape || 'vertical', path: st.path || 'zigzag', editable: host && r.status === 'waiting',
+      onChange: path => this.sendSettings({ path }),
     });
     renderBoardConfig($('#r-board-config'), {
       total: st.size, counts: st.counts || null, editable: host && r.status === 'waiting',

@@ -1,8 +1,23 @@
 // "Contenido del tablero": muestra cuántas serpientes, escaleras, etc. trae el tablero
 // y, en modo Personalizado, deja cambiarlas (mínimo 1). Lo usan la partida local y la sala en línea.
-import { BOARD_ITEMS, defaultCounts, itemMax, cellsNeeded, cellsAvailable, BOARD_SHAPES } from './config.js';
+import { BOARD_ITEMS, defaultCounts, itemMax, cellsNeeded, cellsAvailable, BOARD_SHAPES, BOARD_PATHS, PATH_SHAPES } from './config.js';
 
-/** Selector de forma del tablero (vertical, horizontal, caracol, triángulo). */
+/**
+ * Recorrido (zigzag o caracol) para los tableros rectangulares. wrap: contenedor que se esconde
+ * cuando la forma no lo usa.
+ */
+export function renderPathPicker(wrap, el, { shape, path, editable, onChange }) {
+  wrap.classList.toggle('hidden', !PATH_SHAPES.includes(shape));
+  el.innerHTML = Object.entries(BOARD_PATHS).map(([k, s]) => `
+    <button data-path="${k}" class="${k === path ? 'active' : ''}" title="${s.desc}" ${editable ? '' : 'disabled'}>
+      ${s.icon} ${s.name}
+    </button>`).join('');
+  if (editable) el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.path !== path) onChange(b.dataset.path);
+  }));
+}
+
+/** Selector de forma del tablero. */
 export function renderShapePicker(el, { shape, editable, onChange }) {
   el.innerHTML = Object.entries(BOARD_SHAPES).map(([k, s]) => `
     <button data-shape="${k}" class="${k === shape ? 'active' : ''}" title="${s.desc}" ${editable ? '' : 'disabled'}>

@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Board } from './board.js';
 import { Dice } from './dice.js';
 import { DiceView } from './diceview.js';
-import { renderBoardConfig, renderShapePicker } from './boardconfig.js';
+import { renderBoardConfig, renderShapePicker, renderPathPicker } from './boardconfig.js';
 import { Confetti } from './confetti.js';
 import { Presenter } from './presenter.js';
 import { LocalMatch } from './local.js';
@@ -12,7 +12,7 @@ import { createUI } from './ui.js';
 import { sfx } from './audio.js';
 import { settings, tween, ease, $, esc } from './utils.js';
 import {
-  PLAYER_COLORS, BOARD_SIZES, DUEL_MODES, generateLayout, maxDiceFor, validShape,
+  PLAYER_COLORS, BOARD_SIZES, DUEL_MODES, generateLayout, maxDiceFor, validShape, validPath,
   REACTION_EMOJIS, REACTION_PHRASES, REACTION_MAX,
   MAX_PLAYERS, PIECES, pieceBadge, validPiece, validColor, freeColor,
 } from './config.js';
@@ -173,7 +173,7 @@ function stopLocal() { if (local) { local.stop(); local = null; } }
 
 const saved = (() => { try { return JSON.parse(localStorage.getItem('sye3d') || 'null'); } catch { return null; } })();
 let playerCount = Math.min(saved?.count || 2, MAX_PLAYERS);
-let boardSize = BOARD_SIZES.includes(saved?.size) ? saved.size : 100;
+let boardSize = BOARD_SIZES.includes(saved?.size) ? saved.size : BOARD_SIZES[0];
 let diceCount = Math.min(saved?.dice || 1, maxDiceFor(boardSize));
 // contenido del tablero: null = predeterminado, objeto = personalizado (se guarda por tamaño)
 let boardCounts = saved?.countsBySize?.[boardSize] || null;
@@ -186,10 +186,15 @@ function renderBoardContent() {
 }
 renderBoardContent();
 let boardShape = validShape(saved?.shape);
+let boardPath = validPath(saved?.path, saved?.shape);   // zigzag o caracol (tableros rectangulares)
 function renderShape() {
   renderShapePicker($('#board-shape'), {
     shape: boardShape, editable: true,
-    onChange: s => { boardShape = s; renderShape(); buildBoard(generateLayout(boardSize, boardCounts, boardShape)); },
+    onChange: s => { boardShape = s; renderShape(); buildBoard(generateLayout(boardSize, boardCounts, boardShape, boardPath)); },
+  });
+  renderPathPicker($('#board-path-wrap'), $('#board-path'), {
+    shape: boardShape, path: boardPath, editable: true,
+    onChange: v => { boardPath = v; renderShape(); buildBoard(generateLayout(boardSize, boardCounts, boardShape, boardPath)); },
   });
 }
 renderShape();
@@ -331,7 +336,7 @@ $('#board-size').addEventListener('click', e => {
   boardCounts = countsBySize[boardSize] || null;
   renderBoardContent();
   renderSetupRows();
-  buildBoard(generateLayout(boardSize, boardCounts, boardShape));   // vista previa detrás del menú
+  buildBoard(generateLayout(boardSize, boardCounts, boardShape, boardPath));   // vista previa detrás del menú
   renderDice();
 });
 
@@ -359,7 +364,7 @@ function startLocal() {
   };
   try {
     localStorage.setItem('sye3d', JSON.stringify({
-      count: playerCount, size: boardSize, players: playerDraft, dice: diceCount, countsBySize, shape: boardShape,
+      count: playerCount, size: boardSize, players: playerDraft, dice: diceCount, countsBySize, shape: boardShape, path: boardPath,
       bounce: options.bounce, six: options.sixExtra, duel: options.duels, duelMode: options.duelMode,
     }));
   } catch { /* sin almacenamiento */ }
@@ -369,7 +374,7 @@ function startLocal() {
 
 function launchLocal() {
   mode = 'local';
-  buildBoard(generateLayout(boardSize, boardCounts, boardShape));   // reparto nuevo al azar en cada partida
+  buildBoard(generateLayout(boardSize, boardCounts, boardShape, boardPath));   // reparto nuevo al azar en cada partida
   local = new LocalMatch(presenter);
   local.start(board, lastLocal.configs, lastLocal.options);
   $('#btn-again').disabled = false;
@@ -619,6 +624,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (board.robotSet.has(n)) txt += ' · 🤖 ranita robot (tú eliges el brinco)';
   if (board.cannonSet.has(n)) txt += ' · 💣 cañón';
   if (board.rocketSet.has(n)) txt += ' · 🚀 cohete';
+  if (board.hookSet.has(n)) txt += ' · ⛓️ ¡ven aquí!';
   if (n === board.total - 1) txt += ' · zona final';
   const here = presenter.players.filter(p => p.pos === n).map(p => p.name);
   if (here.length) txt += ` · ${here.join(', ')}`;
@@ -683,7 +689,7 @@ await Promise.race([
   document.fonts?.load('bold 56px Fredoka').catch(() => {}),
   new Promise(r => setTimeout(r, 2000)),
 ]);
-buildBoard(generateLayout(boardSize, boardCounts, boardShape));
+buildBoard(generateLayout(boardSize, boardCounts, boardShape, boardPath));
 renderSetupRows();
 renderDice();
 renderDuelMode();
