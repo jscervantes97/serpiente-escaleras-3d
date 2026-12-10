@@ -278,8 +278,8 @@ export class Presenter {
       }
       case 'pipe': {
         const fwd = e.to > e.from;
-        this.ui.toast('🟢 ¡Tubería!', `${e.from} → ${e.to} · ${fwd ? '¡Avanzas!' : '¡Retrocedes!'}`);
-        this.ui.log(`🟢 ${this.name(e.p)} entra a la tubería ${e.from} y sale en <b>${e.to}</b> ${fwd ? '⬆️' : '⬇️'}`);
+        this.ui.toast('🧪 ¡Tubería!', `${e.from} → ${e.to} · ${fwd ? '¡Avanzas!' : '¡Retrocedes!'}`);
+        this.ui.log(`🧪 ${this.name(e.p)} entra a la tubería ${e.from} y sale en <b>${e.to}</b> ${fwd ? '⬆️' : '⬇️'}`);
         sfx.pipe();
         this.focus = p.pawn.group;
         await p.pawn.sinkInto();

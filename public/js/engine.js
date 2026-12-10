@@ -13,21 +13,24 @@ const MAX_CHAIN = 6;   // máximo de casillas especiales encadenadas en una mism
 /**
  * Camino de un brinco de ranita: desde `pos`, `jumps` casillas en la dirección `dirIdx`
  * (rebota en las orillas). Función pura: la usan el motor y la vista previa de la ranita robot.
+ * La meta cuenta como pared: ningún brinco (ranita, ranita robot, bomba) cae en ella ni la cruza;
+ * a la meta sólo se llega con el dado.
  */
 export function frogPath(layout, pos, dirIdx, jumps) {
   const G = boardGrid(layout.total, layout.shape, layout.seed, layout.path);
+  const at = (x, y) => { const c = G.at(x, y); return c === layout.total ? null : c; };
   let cell = pos;
   let { dr, dc } = FROG_DIRS[dirIdx];
   const path = [], bounces = [];
   for (let k = 0; k < jumps; k++) {
     const [x, y] = G.xy[cell];
-    let next = G.at(x + dc, y + dr);
+    let next = at(x + dc, y + dr);
     if (next == null) {
-      // topó con la orilla: rebota (cambia de sentido de lado, de fondo o ambos)
+      // topó con la orilla (o con la meta): rebota (cambia de sentido de lado, de fondo o ambos)
       // (en la punta del triángulo, si no hay ninguna, se baja o se va de lado)
       for (const [a, b] of [[-dc, dr], [dc, -dr], [-dc, -dr], [dc, -1], [-dc, -1], [0, -1], [1, 0], [-1, 0], [0, 1]]) {
         if (!a && !b) continue;
-        next = G.at(x + a, y + b);
+        next = at(x + a, y + b);
         if (next != null) { dc = a; dr = b; break; }
       }
       if (next == null) break;   // sin salida (no debería pasar)
@@ -436,7 +439,7 @@ export class Engine {
       for (let jumps = 1; jumps <= FROG_MAX_JUMPS; jumps++) {
         const { path } = frogPath(L, p.pos, dir, jumps);
         const c = path[path.length - 1];
-        const score = c === this.total ? 1e6 : +(L.ladders[c] ?? L.snakes[c] ?? c) + this.rng() * 0.5;
+        const score = +(L.ladders[c] ?? L.snakes[c] ?? c) + this.rng() * 0.5;
         if (!best || score > best.score) best = { dir, jumps, score };
       }
     }

@@ -922,7 +922,7 @@ html { font-size: 18px; }
         </select>
       </div>
       <p class="note" id="duel-mode-desc"></p>
-      <p class="note">🎲 Serpientes, escaleras y tuberías se acomodan al azar en cada partida. 🟢 Las tuberías te mandan a otra tubería al azar. ❓ Las casillas misteriosas activan una ruleta de eventos. 🐸 En las casillas de ranita brincas de 1 a 6 casillas en una dirección al azar. 🥄 La cuchara te lanza como catapulta a cualquier casilla (nunca a la meta). 🏁 Justo antes de la meta hay una tubería, una cabeza de serpiente y el final de una escalera.</p>
+      <p class="note">🎲 Serpientes, escaleras y tuberías se acomodan al azar en cada partida. 🧪 Las tuberías te mandan a otra tubería al azar. ❓ Las casillas misteriosas activan una ruleta de eventos. 🐸 En las casillas de ranita brincas de 1 a 6 casillas en una dirección al azar. 🥄 La cuchara te lanza como catapulta a cualquier casilla (nunca a la meta). 🏁 Justo antes de la meta hay una tubería, una cabeza de serpiente y el final de una escalera.</p>
 
       <label class="section-label">Velocidad de animación</label>
       <div id="speed" class="segmented">
@@ -1264,7 +1264,7 @@ const SHAPE_PATHS = {
 const COLS = 10;           // columnas del tablero (las filas dependen del tamaño)
 const CELL = 1;            // tamaño de cada casilla en unidades 3D
 const TILE_TOP = 0.12;     // altura de la cara superior de las casillas
-const PIPE_H = 0.5;        // altura de las tuberías
+const PIPE_H = 0.8;        // altura de las tuberías
 const BOARD_SIZES = [150, 250, 350];
 
 /* =========================================================
@@ -1546,7 +1546,7 @@ const shuffle = arr => {
 const BOARD_ITEMS = [
   { key: 'snakes',  icon: '🐍', name: 'Serpientes',    per100: 10, max100: 15, cells: 2, extra: 1 },
   { key: 'ladders', icon: '🪜', name: 'Escaleras',     per100: 10, max100: 15, cells: 2, extra: 1 },
-  { key: 'pipes',   icon: '🟢', name: 'Tuberías',      per100: 5,  max100: 10, cells: 1, extra: 1 },
+  { key: 'pipes',   icon: '🧪', name: 'Tuberías',      per100: 5,  max100: 10, cells: 1, extra: 1 },
   { key: 'mystery', icon: '❓', name: 'Misteriosas',   per100: 5,  max100: 10, cells: 1, extra: 0 },
   { key: 'frogs',   icon: '🐸', name: 'Ranitas',       per100: 5,  max100: 10, cells: 1, extra: 0 },
   { key: 'robots',  icon: '🤖', name: 'Ranitas robot', per100: 5,  max100: 10, cells: 1, extra: 0 },
@@ -1803,21 +1803,24 @@ const MAX_CHAIN = 6;   // máximo de casillas especiales encadenadas en una mism
 /**
  * Camino de un brinco de ranita: desde `pos`, `jumps` casillas en la dirección `dirIdx`
  * (rebota en las orillas). Función pura: la usan el motor y la vista previa de la ranita robot.
+ * La meta cuenta como pared: ningún brinco (ranita, ranita robot, bomba) cae en ella ni la cruza;
+ * a la meta sólo se llega con el dado.
  */
 function frogPath(layout, pos, dirIdx, jumps) {
   const G = boardGrid(layout.total, layout.shape, layout.seed, layout.path);
+  const at = (x, y) => { const c = G.at(x, y); return c === layout.total ? null : c; };
   let cell = pos;
   let { dr, dc } = FROG_DIRS[dirIdx];
   const path = [], bounces = [];
   for (let k = 0; k < jumps; k++) {
     const [x, y] = G.xy[cell];
-    let next = G.at(x + dc, y + dr);
+    let next = at(x + dc, y + dr);
     if (next == null) {
-      // topó con la orilla: rebota (cambia de sentido de lado, de fondo o ambos)
+      // topó con la orilla (o con la meta): rebota (cambia de sentido de lado, de fondo o ambos)
       // (en la punta del triángulo, si no hay ninguna, se baja o se va de lado)
       for (const [a, b] of [[-dc, dr], [dc, -dr], [-dc, -dr], [dc, -1], [-dc, -1], [0, -1], [1, 0], [-1, 0], [0, 1]]) {
         if (!a && !b) continue;
-        next = G.at(x + a, y + b);
+        next = at(x + a, y + b);
         if (next != null) { dc = a; dr = b; break; }
       }
       if (next == null) break;   // sin salida (no debería pasar)
@@ -2226,7 +2229,7 @@ class Engine {
       for (let jumps = 1; jumps <= FROG_MAX_JUMPS; jumps++) {
         const { path } = frogPath(L, p.pos, dir, jumps);
         const c = path[path.length - 1];
-        const score = c === this.total ? 1e6 : +(L.ladders[c] ?? L.snakes[c] ?? c) + this.rng() * 0.5;
+        const score = +(L.ladders[c] ?? L.snakes[c] ?? c) + this.rng() * 0.5;
         if (!best || score > best.score) best = { dir, jumps, score };
       }
     }
@@ -2755,11 +2758,20 @@ const sfx = {
 
 // Sonidos extra: tuberías y duelos
 Object.assign(sfx, {
+  // tubo de cristal: campanitas que bajan con un "glup" de burbuja, y suben al salir
   pipe() {
-    [784, 587, 392, 294, 196].forEach((f, i) => tone(f, 0.09, { type: 'square', vol: 0.06, when: i * 0.07 }));
+    [2093, 1568, 1319, 1047, 784].forEach((f, i) => {
+      tone(f, 0.22, { type: 'sine', vol: 0.05, when: i * 0.07 });
+      tone(f * 2.01, 0.12, { type: 'sine', vol: 0.015, when: i * 0.07 });
+    });
+    tone(520, 0.18, { type: 'sine', vol: 0.06, slideTo: 140, when: 0.36 });
   },
   pipeOut() {
-    [196, 294, 392, 587, 784].forEach((f, i) => tone(f, 0.08, { type: 'square', vol: 0.06, when: i * 0.06 }));
+    tone(160, 0.14, { type: 'sine', vol: 0.06, slideTo: 620 });
+    [784, 1047, 1319, 1568, 2093].forEach((f, i) => {
+      tone(f, 0.2, { type: 'sine', vol: 0.05, when: 0.1 + i * 0.06 });
+      tone(f * 2.01, 0.1, { type: 'sine', vol: 0.015, when: 0.1 + i * 0.06 });
+    });
   },
   duel() {
     tone(220, 0.25, { type: 'sawtooth', vol: 0.07 });
@@ -3540,44 +3552,158 @@ class Board {
     return tween(0.25, t => this.setOpacity(group, startO + (endO - startO) * t));
   }
 
-  /* ---------------- Tuberías (estilo Mario) ---------------- */
-  buildPipe(n) {
-    if (!this.pipeGeo) {
-      this.pipeGeo = {
-        body: new THREE.CylinderGeometry(0.37, 0.37, PIPE_H - 0.14, 32),
-        lip: new THREE.CylinderGeometry(0.46, 0.46, 0.14, 32),
-        hole: new THREE.CircleGeometry(0.36, 32),
-        shine: new THREE.BoxGeometry(0.05, PIPE_H - 0.18, 0.02),
-        lipShine: new THREE.BoxGeometry(0.06, 0.1, 0.02),
-      };
-      this.pipeMat = {
-        green: new THREE.MeshStandardMaterial({ color: 0x18a33a, roughness: 0.3, metalness: 0.1 }),
-        dark: new THREE.MeshBasicMaterial({ color: 0x041a08 }),
-        shine: new THREE.MeshStandardMaterial({ color: 0x8dff9e, roughness: 0.2, emissive: 0x2f8f3f, emissiveIntensity: 0.4 }),
-      };
-    }
-    const G = this.pipeGeo, M = this.pipeMat;
-    const p = this.tilePosition(n);
-    const g = new THREE.Group();
-    g.position.copy(p);
+  /* ---------------- Tuberías: tubos de cristal de fábrica de dulces ---------------- */
+  /** Texturas y materiales compartidos por todos los tubos (se crean una sola vez). */
+  pipeAssets() {
+    if (this.pipeKit) return this.pipeKit;
+    const canvasTex = (w, h, draw) => {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      draw(c.getContext('2d'), w, h);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    // reflejo falso para el vidrio y el oro: cielo oscuro con una franja de luz y unos destellos
+    const env = canvasTex(256, 128, (x, w, h) => {
+      const g = x.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#1b1630'); g.addColorStop(0.42, '#6a6fa8'); g.addColorStop(0.5, '#ffffff');
+      g.addColorStop(0.58, '#8a7fb8'); g.addColorStop(1, '#241a2c');
+      x.fillStyle = g; x.fillRect(0, 0, w, h);
+      x.fillStyle = 'rgba(255,255,255,0.9)';
+      [[40, 30, 14], [150, 22, 10], [210, 40, 8]].forEach(([cx, cy, r]) => { x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill(); });
+    });
+    env.mapping = THREE.EquirectangularReflectionMapping;
 
-    const body = new THREE.Mesh(G.body, M.green);
-    body.position.y = (PIPE_H - 0.14) / 2;
-    const lip = new THREE.Mesh(G.lip, M.green);
-    lip.position.y = PIPE_H - 0.07;
-    const hole = new THREE.Mesh(G.hole, M.dark);
-    hole.rotation.x = -Math.PI / 2;
-    hole.position.y = PIPE_H + 0.002;
-    const shine = new THREE.Mesh(G.shine, M.shine);
-    shine.position.set(-0.16, (PIPE_H - 0.14) / 2, 0.32);
-    shine.rotation.y = -0.45;
-    const lipShine = new THREE.Mesh(G.lipShine, M.shine);
-    lipShine.position.set(-0.21, PIPE_H - 0.07, 0.41);
-    lipShine.rotation.y = -0.45;
-    [body, lip].forEach(m => { m.castShadow = true; m.receiveShadow = true; });
-    g.add(body, lip, hole, shine, lipShine);
+    // remolino del líquido (franjas diagonales de caramelo; se desplaza en update)
+    const swirl = (a, b) => {
+      const t = canvasTex(64, 128, (x, w, h) => {
+        x.fillStyle = a; x.fillRect(0, 0, w, h);
+        x.fillStyle = b;
+        for (let i = -2; i < 6; i++) {
+          x.beginPath();
+          x.moveTo(0, i * 32); x.lineTo(w, i * 32 + 32); x.lineTo(w, i * 32 + 46); x.lineTo(0, i * 32 + 14);
+          x.fill();
+        }
+      });
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(2, 1);
+      return t;
+    };
+    // remolino brillante de la boca del tubo
+    const portal = canvasTex(128, 128, (x, w) => {
+      const c = w / 2;
+      const g = x.createRadialGradient(c, c, 0, c, c, c);
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(0, 0, w, w);
+      x.strokeStyle = 'rgba(255,255,255,0.9)'; x.lineWidth = 4; x.lineCap = 'round';
+      for (let arm = 0; arm < 3; arm++) {
+        x.beginPath();
+        for (let k = 0; k <= 40; k++) {
+          const t = k / 40, ang = arm * (Math.PI * 2 / 3) + t * Math.PI * 2.2, r = 6 + t * (c - 10);
+          const px = c + Math.cos(ang) * r, py = c + Math.sin(ang) * r;
+          k ? x.lineTo(px, py) : x.moveTo(px, py);
+        }
+        x.stroke();
+      }
+    });
+
+    // sabores: [fondo del líquido, franja, brillo]
+    const FLAVORS = [
+      ['#ff4f9a', '#ffd1e6', 0xff3d8f],   // fresa
+      ['#21d4c4', '#c8fff8', 0x14c8b8],   // menta
+      ['#9b5cff', '#e6d6ff', 0x8a47ff],   // uva
+      ['#ffa526', '#fff0c2', 0xff9a10],   // caramelo
+    ];
+    const H = PIPE_H;
+    this.pipeKit = {
+      H,
+      geo: {
+        glass: new THREE.CylinderGeometry(0.3, 0.3, H - 0.06, 40, 1, true),
+        cap: new THREE.CircleGeometry(0.3, 40),
+        liquid: new THREE.CylinderGeometry(0.25, 0.25, H * 0.72, 28, 1, true),
+        ring: new THREE.TorusGeometry(0.31, 0.03, 12, 40),
+        base: new THREE.CylinderGeometry(0.36, 0.42, 0.08, 40),
+        gem: new THREE.OctahedronGeometry(0.06),
+        bubble: new THREE.SphereGeometry(0.035, 10, 8),
+        portal: new THREE.CircleGeometry(0.28, 40),
+      },
+      mat: {
+        glass: new THREE.MeshPhysicalMaterial({
+          color: 0xeaf6ff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.22,
+          clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 0.9, iridescenceIOR: 1.6,
+          envMap: env, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false,
+        }),
+        gold: new THREE.MeshStandardMaterial({ color: 0xf2c35b, metalness: 1, roughness: 0.22, envMap: env, envMapIntensity: 1.4 }),
+        bubble: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.5, transparent: true, opacity: 0.7, roughness: 0.1 }),
+        flavors: FLAVORS.map(([a, b, glow]) => ({
+          liquid: new THREE.MeshStandardMaterial({
+            map: swirl(a, b), emissive: glow, emissiveIntensity: 0.55, transparent: true, opacity: 0.92,
+            roughness: 0.3, side: THREE.DoubleSide, depthWrite: false,
+          }),
+          portal: new THREE.MeshBasicMaterial({ map: portal, color: glow, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+          gem: new THREE.MeshPhysicalMaterial({ color: glow, emissive: glow, emissiveIntensity: 0.4, roughness: 0.05, metalness: 0.1, clearcoat: 1, envMap: env }),
+        })),
+      },
+    };
+    return this.pipeKit;
+  }
+
+  buildPipe(n) {
+    const { H, geo: G, mat: M } = this.pipeAssets();
+    const flavor = M.flavors[Object.keys(this.pipes).length % M.flavors.length];
+    const g = new THREE.Group();
+    g.position.copy(this.tilePosition(n));
+
+    // pie dorado
+    const base = new THREE.Mesh(G.base, M.gold);
+    base.position.y = 0.035;
+    base.castShadow = base.receiveShadow = true;
+    // líquido de caramelo girando por dentro
+    const liquid = new THREE.Mesh(G.liquid, flavor.liquid);
+    liquid.position.y = 0.07 + H * 0.36;
+    liquid.renderOrder = 1;
+    // tubo de vidrio
+    const glass = new THREE.Mesh(G.glass, M.glass);
+    glass.position.y = (H - 0.06) / 2 + 0.03;
+    glass.renderOrder = 3;
+    glass.castShadow = true;
+    // anillo dorado en la boca
+    const rings = [H - 0.02].map(y => {
+      const r = new THREE.Mesh(G.ring, M.gold);
+      r.rotation.x = Math.PI / 2;
+      r.position.y = y;
+      r.castShadow = true;
+      return r;
+    });
+    // gemas alrededor de la boca
+    const gems = [0, 1, 2, 3].map(i => {
+      const a = i * Math.PI / 2 + Math.PI / 4;
+      const m = new THREE.Mesh(G.gem, flavor.gem);
+      m.position.set(Math.cos(a) * 0.33, H - 0.02, Math.sin(a) * 0.33);
+      m.scale.y = 1.5;
+      return m;
+    });
+    // tapa de vidrio casi invisible (aquí se para la ficha) y el remolino que brilla
+    const cap = new THREE.Mesh(G.cap, M.glass);
+    cap.rotation.x = -Math.PI / 2;
+    cap.position.y = H;
+    cap.renderOrder = 3;
+    const portal = new THREE.Mesh(G.portal, flavor.portal);
+    portal.rotation.x = -Math.PI / 2;
+    portal.position.y = H + 0.004;
+    portal.renderOrder = 4;
+    // burbujas que suben
+    const bubbles = [0, 1, 2, 3, 4].map(i => {
+      const b = new THREE.Mesh(G.bubble, M.bubble);
+      b.userData = { phase: i / 5 + Math.random() * 0.1, ang: Math.random() * Math.PI * 2, r: 0.06 + Math.random() * 0.12, size: 0.6 + Math.random() * 0.7 };
+      b.renderOrder = 2;
+      return b;
+    });
+
+    g.add(base, liquid, glass, ...rings, ...gems, cap, portal, ...bubbles);
     this.group.add(g);
-    this.pipes[n] = { group: g };
+    this.pipes[n] = { group: g, portal, bubbles, gems, liquid, phase: Math.random() * 10 };
   }
 
   /* ---------------- Casillas misteriosas ❓ ---------------- */
@@ -3946,7 +4072,7 @@ class Board {
     if (n === this.total) return '🏆 ¡la meta!';
     if (L.ladders[n] != null) return `🪜 sube a ${L.ladders[n]}`;
     if (L.snakes[n] != null) return `🐍 baja a ${L.snakes[n]}`;
-    if (this.pipeSet.has(n)) return '🟢 tubería';
+    if (this.pipeSet.has(n)) return '🧪 tubo de cristal';
     if (this.robotSet.has(n)) return '🤖 ranita robot';
     if (this.frogSet.has(n)) return '🐸 ranita';
     if (this.spoonSet.has(n)) return '🥄 cuchara';
@@ -3991,11 +4117,23 @@ class Board {
       f.group.position.y = TILE_TOP + f.hop * 0.45;
       if (f.light) f.light.material.emissiveIntensity = 0.6 + Math.max(0, Math.sin(time * 6 + f.phase)) * 1.4;
     }
-    // las tuberías "respiran" un poquito
-    for (const n in this.pipes) {
-      const g = this.pipes[n].group;
-      const s = 1 + Math.sin(time * 2.5 + +n) * 0.025;
-      g.scale.set(s, 1, s);
+    // tubos de cristal: el remolino gira, las burbujas suben y las gemas destellan
+    if (this.pipeKit) {
+      for (const fl of this.pipeKit.mat.flavors) fl.liquid.map.offset.set(time * 0.08, -time * 0.35);
+      const top = this.pipeKit.H * 0.78;
+      for (const n in this.pipes) {
+        const p = this.pipes[n];
+        p.portal.rotation.z = -time * 1.6 + p.phase;
+        const pulse = 1 + Math.sin(time * 3 + p.phase) * 0.06;
+        p.portal.scale.set(pulse, pulse, 1);
+        for (const b of p.bubbles) {
+          const u = (time * 0.32 + b.userData.phase) % 1;
+          const a = b.userData.ang + u * 3;
+          b.position.set(Math.cos(a) * b.userData.r, 0.1 + u * top, Math.sin(a) * b.userData.r);
+          b.scale.setScalar(b.userData.size * (0.5 + u * 0.7) * (u > 0.92 ? (1 - u) / 0.08 : 1));
+        }
+        p.gems.forEach((m, i) => { m.rotation.y = time * 1.2 + i; });
+      }
     }
   }
 
@@ -5530,8 +5668,8 @@ class Presenter {
       }
       case 'pipe': {
         const fwd = e.to > e.from;
-        this.ui.toast('🟢 ¡Tubería!', `${e.from} → ${e.to} · ${fwd ? '¡Avanzas!' : '¡Retrocedes!'}`);
-        this.ui.log(`🟢 ${this.name(e.p)} entra a la tubería ${e.from} y sale en <b>${e.to}</b> ${fwd ? '⬆️' : '⬇️'}`);
+        this.ui.toast('🧪 ¡Tubería!', `${e.from} → ${e.to} · ${fwd ? '¡Avanzas!' : '¡Retrocedes!'}`);
+        this.ui.log(`🧪 ${this.name(e.p)} entra a la tubería ${e.from} y sale en <b>${e.to}</b> ${fwd ? '⬆️' : '⬇️'}`);
         sfx.pipe();
         this.focus = p.pawn.group;
         await p.pawn.sinkInto();
@@ -7809,7 +7947,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   let txt = `Casilla ${n}`;
   if (board.ladders[n]) txt += ` · 🪜 sube a ${board.ladders[n].to}`;
   if (board.snakes[n]) txt += ` · 🐍 baja a ${board.snakes[n].to}`;
-  if (board.pipeSet.has(n)) txt += ' · 🟢 tubería sorpresa';
+  if (board.pipeSet.has(n)) txt += ' · 🧪 tubo de cristal sorpresa';
   if (board.mysterySet.has(n)) txt += ' · ❓ casilla misteriosa';
   if (board.frogSet.has(n)) txt += ' · 🐸 ranita';
   if (board.spoonSet.has(n)) txt += ' · 🥄 cuchara catapulta';

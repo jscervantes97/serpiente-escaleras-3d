@@ -4,7 +4,7 @@ import { SHAPE_PATHS } from './shapes.js';
 export const COLS = 10;           // columnas del tablero (las filas dependen del tamaño)
 export const CELL = 1;            // tamaño de cada casilla en unidades 3D
 export const TILE_TOP = 0.12;     // altura de la cara superior de las casillas
-export const PIPE_H = 0.5;        // altura de las tuberías
+export const PIPE_H = 0.8;        // altura de las tuberías
 export const BOARD_SIZES = [150, 250, 350];
 
 /* =========================================================
@@ -286,7 +286,7 @@ const shuffle = arr => {
 export const BOARD_ITEMS = [
   { key: 'snakes',  icon: '🐍', name: 'Serpientes',    per100: 10, max100: 15, cells: 2, extra: 1 },
   { key: 'ladders', icon: '🪜', name: 'Escaleras',     per100: 10, max100: 15, cells: 2, extra: 1 },
-  { key: 'pipes',   icon: '🟢', name: 'Tuberías',      per100: 5,  max100: 10, cells: 1, extra: 1 },
+  { key: 'pipes',   icon: '🧪', name: 'Tuberías',      per100: 5,  max100: 10, cells: 1, extra: 1 },
   { key: 'mystery', icon: '❓', name: 'Misteriosas',   per100: 5,  max100: 10, cells: 1, extra: 0 },
   { key: 'frogs',   icon: '🐸', name: 'Ranitas',       per100: 5,  max100: 10, cells: 1, extra: 0 },
   { key: 'robots',  icon: '🤖', name: 'Ranitas robot', per100: 5,  max100: 10, cells: 1, extra: 0 },

@@ -94,11 +94,20 @@ export const sfx = {
 
 // Sonidos extra: tuberías y duelos
 Object.assign(sfx, {
+  // tubo de cristal: campanitas que bajan con un "glup" de burbuja, y suben al salir
   pipe() {
-    [784, 587, 392, 294, 196].forEach((f, i) => tone(f, 0.09, { type: 'square', vol: 0.06, when: i * 0.07 }));
+    [2093, 1568, 1319, 1047, 784].forEach((f, i) => {
+      tone(f, 0.22, { type: 'sine', vol: 0.05, when: i * 0.07 });
+      tone(f * 2.01, 0.12, { type: 'sine', vol: 0.015, when: i * 0.07 });
+    });
+    tone(520, 0.18, { type: 'sine', vol: 0.06, slideTo: 140, when: 0.36 });
   },
   pipeOut() {
-    [196, 294, 392, 587, 784].forEach((f, i) => tone(f, 0.08, { type: 'square', vol: 0.06, when: i * 0.06 }));
+    tone(160, 0.14, { type: 'sine', vol: 0.06, slideTo: 620 });
+    [784, 1047, 1319, 1568, 2093].forEach((f, i) => {
+      tone(f, 0.2, { type: 'sine', vol: 0.05, when: 0.1 + i * 0.06 });
+      tone(f * 2.01, 0.1, { type: 'sine', vol: 0.015, when: 0.1 + i * 0.06 });
+    });
   },
   duel() {
     tone(220, 0.25, { type: 'sawtooth', vol: 0.07 });
