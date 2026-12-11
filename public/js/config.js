@@ -474,10 +474,29 @@ export const MYSTERY_EVENTS = {
   frog: { icon: '🐸', title: '¡Ranita!', desc: 'Brincas como ranita: una ruleta elige la dirección y cuántas casillas (1 a 6).' },
   forward: { icon: '⏩', title: '¡Adelante!', desc: 'Una ruleta elige a un jugador y avanza lo que salga en el dado.' },
   back: { icon: '⏪', title: '¡Para atrás!', desc: 'Una ruleta elige a un jugador y retrocede lo que salga en el dado.' },
-  comeHere: { icon: '⛓️', title: '¡Ven aquí!', desc: 'Lanzas una cadena y te traes a un jugador a tu casilla… ¡y a pelear!' },
+  comeHere: { icon: '⛓️', title: '¡Ven aquí!', desc: 'Lanzas una cadena y te traes a un jugador: o se queda a pelear, o le das un batazo.' },
 };
 
 // ¡Ven aquí! ⛓️: la cadena agarra a un jugador (tú eliges o al azar) y lo trae a tu casilla
+export const HOOK_EFFECTS = {
+  pull: { icon: '⛓️', title: '¡Ven aquí!', desc: 'Te lo traes a tu casilla… ¡y a pelear!' },
+  bat: { icon: '🏏', title: '¡Batazo!', desc: 'Te lo traes y lo mandas volando para atrás de un batazo.' },
+};
+/** Batazo: cuántas casillas para atrás (contadas desde la casilla de quien batea) sale volando. */
+export const BAT_BACK = [10, 20];
+/** Batazo: queda aturdido de 1 a 3 turnos… salvo un 10% de las veces, que lo resiste como campeón. */
+export const BAT_STUN = [1, 3];
+export const BAT_RESIST = 0.1;
+
+/**
+ * Aturdido (o congelado) = quieto: si lo mandan a otra casilla, ahí sólo le afectan
+ * la serpiente, la ranita normal y la tubería. Esto es lo que NO hace nada (para el aviso).
+ */
+export const STUN_BLOCKED = {
+  ladder: '🪜 escalera', spoon: '🥄 cuchara', robot: '🤖 ranita robot', cannon: '💣 cañón',
+  rocket: '🚀 cohete', hook: '⛓️ ¡ven aquí!', mystery: '❓ casilla misteriosa',
+};
+
 export const HOOK_MODES = {
   pick: { icon: '🫵', title: 'Tú eliges', desc: 'Tú escoges a quién te traes con la cadena.' },
   random: { icon: '🎲', title: 'Al azar', desc: 'La cadena agarra a un jugador al azar.' },
@@ -521,7 +540,21 @@ export const BOMB_STUN = [2, 4];     // y quedas aturdido de 2 a 4 turnos
 
 // Cohete 🚀: cae en cualquier parte del tablero y aturde a todos en una zona cuadrada
 export const ROCKET_AREA = [2, 5];   // de 2×2 a 5×5 casillas
-export const ROCKET_STUN = [1, 5];   // cada jugador en la zona: de 1 a 5 turnos (al azar)
+export const ROCKET_STUN = [1, 5];
+/** Ruleta del cohete: qué tipo de lanzamiento sale (weight = probabilidad relativa). */
+export const ROCKET_MODES = {
+  random: { icon: '🎲', title: 'Lanzamiento al azar', desc: 'Una ruleta de países decide si salen 1, 2 o 3 misiles a cualquier parte.', weight: 45 },
+  guided: { icon: '🎯', title: 'Misiles dirigidos', desc: 'De 1 a 3 misiles directo a donde están los jugadores.', weight: 35 },
+  oops: { icon: '😬', title: '¡UPS!', desc: 'Se le fue la mano al del botón: salen un montón de misiles al azar.', weight: 20 },
+};
+/** Lanzamiento al azar: cada país es un número de misiles. */
+export const ROCKET_COUNTRIES = [
+  { flag: '🇰🇵', name: 'Corea del Norte', count: 1 },
+  { flag: '🇷🇺', name: 'Rusia', count: 2 },
+  { flag: '🇺🇸', name: 'Estados Unidos', count: 3 },
+];
+export const ROCKET_GUIDED = [1, 3];   // misiles dirigidos
+export const ROCKET_OOPS = [4, 6];     // ¡UPS!: misiles al azar   // cada jugador en la zona: de 1 a 5 turnos (al azar)
 
 export const MYSTERY_ZONES = ['🏁 Salida', '⛰️ Mitad', '🏆 Casi meta'];
 

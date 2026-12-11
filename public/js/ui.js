@@ -432,11 +432,12 @@ export function createUI({ onTurnColor }) {
         const box = $('#aim');
         this.opts = opts;
         this.sel = null;
-        const hook = opts.kind === 'hook';   // ¡Ven aquí! usa el mismo panel
+        const hook = opts.kind === 'hook';   // ¡Ven aquí! (y el batazo) usan el mismo panel
+        const bat = hook && opts.effect === 'bat';
         box.classList.toggle('hook', hook);
-        box.querySelector('.aim-title').textContent = hook ? '⛓️ ¡VEN AQUÍ! ⛓️' : '🎯 ¡TÚ APUNTAS! 🎯';
-        box.querySelector('.aim-go').textContent = hook ? '⛓️ ¡Ven aquí!' : '🔥 ¡Fuego!';
-        const verb = hook ? 'traerte con la cadena' : 'dispararle';
+        box.querySelector('.aim-title').textContent = bat ? '🏏 ¡BATAZO! 🏏' : hook ? '⛓️ ¡VEN AQUÍ! ⛓️' : '🎯 ¡TÚ APUNTAS! 🎯';
+        box.querySelector('.aim-go').textContent = bat ? '🏏 ¡Batazo!' : hook ? '⛓️ ¡Ven aquí!' : '🔥 ¡Fuego!';
+        const verb = bat ? 'darle un batazo' : hook ? 'traerte con la cadena' : 'dispararle';
         box.querySelector('.aim-who').innerHTML = opts.canChoose
           ? `<span style="color:${p.color.css}">●</span> ${esc(p.name)}, elige a quién ${verb}`
           : `<span style="color:${p.color.css}">●</span> ${esc(p.name)} ${opts.isCpu ? (hook ? 'está eligiendo a quién jalar…' : 'está apuntando…') : `está eligiendo a quién ${verb}…`}`;

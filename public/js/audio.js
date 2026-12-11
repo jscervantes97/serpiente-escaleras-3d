@@ -163,5 +163,12 @@ Object.assign(sfx, {
     tone(900, 0.12, { type: 'square', vol: 0.05, slideTo: 120 });
   },
   /** Rebote de la bala de cañón. */
+  /** ¡Batazo!: chasquido de madera + golpe seco. */
+  bat() {
+    tone(2600, 0.04, { type: 'square', vol: 0.08 });
+    tone(1300, 0.06, { type: 'triangle', vol: 0.12, slideTo: 700 });
+    tone(210, 0.22, { type: 'triangle', vol: 0.2, slideTo: 70 });
+    tone(900, 0.7, { type: 'sine', vol: 0.05, slideTo: 300, when: 0.08 });
+  },
   thud() { tone(150, 0.18, { type: 'triangle', vol: 0.18, slideTo: 70 }); },
 });

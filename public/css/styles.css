@@ -20,7 +20,7 @@ html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  font-family: 'Fredoka', system-ui, sans-serif;
+  font-family: 'Fredoka', 'Noto Color Emoji', system-ui, sans-serif;
   color: var(--ink);
   background: radial-gradient(ellipse at 50% 30%, var(--bg1), var(--bg2) 75%);
   user-select: none;

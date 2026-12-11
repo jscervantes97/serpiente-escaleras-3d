@@ -4,7 +4,8 @@
 import {
   DUEL_MODES, MYSTERY_EVENTS, FROG_DIRS, FROG_MAX_JUMPS,
   CANNON_BOUNCES, CANNON_FREEZE, CANNON_AIM, BOMB_CHANCE, BOMB_MAX_JUMPS, BOMB_STUN,
-  BOMB_WIRES, CANNON_CHOOSE, CANNON_DODGE, ROCKET_AREA, ROCKET_STUN,
+  BOMB_WIRES, CANNON_CHOOSE, CANNON_DODGE, ROCKET_AREA, ROCKET_STUN, BAT_BACK, BAT_STUN, BAT_RESIST,
+  ROCKET_MODES, ROCKET_COUNTRIES, ROCKET_GUIDED, ROCKET_OOPS,
   boardGrid,
 } from './config.js';
 
@@ -99,7 +100,7 @@ export class Engine {
     this.players = players.map((p, i) => ({
       id: p.id ?? null, name: p.name, color: p.color, cpu: !!p.cpu,
       index: i, pos: 0, frozen: 0, frozenKind: null,
-      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, spoons: 0, robots: 0, cannons: 0, rockets: 0, hooks: 0, bombs: 0, defused: 0, duelsWon: 0, duelsLost: 0 },
+      stats: { rolls: 0, ladders: 0, snakes: 0, pipes: 0, frogs: 0, spoons: 0, robots: 0, cannons: 0, rockets: 0, hooks: 0, bats: 0, bombs: 0, defused: 0, duelsWon: 0, duelsLost: 0 },
     }));
     this.order = this.players.map((_, i) => i);   // orden de turnos (lo decide el sorteo)
     this.current = 0;
@@ -125,7 +126,7 @@ export class Engine {
     const q = this.pending;
     if (!q) return null;
     if (q.kind === 'wires') return { kind: q.kind, p: q.p, at: q.at, wires: q.wires, need: q.need, cut: q.cut.map(c => ({ ...c })) };
-    return { kind: q.kind, p: q.p, at: q.at, targets: [...q.targets] };
+    return { kind: q.kind, p: q.p, at: q.at, targets: [...q.targets], ...(q.effect ? { effect: q.effect } : {}) };
   }
 
   /** ¿Se puede detener aquí para que el jugador decida? (sólo en su propio movimiento) */
@@ -319,6 +320,17 @@ export class Engine {
     const L = this.layout;
     const ladder = L.ladders[p.pos];
     const snake = L.snakes[p.pos];
+    // aturdido (o congelado) = quieto: sólo le afectan la serpiente, la tubería y la ranita normal;
+    // lo demás (escalera, ❓, cohete, cadena, ranita robot, cuchara, cañón, bomba escondida) no hace nada
+    if (p.frozen > 0 && snake == null && !this.pipeSet.has(p.pos) && !(chain && this.frogSet.has(p.pos))) {
+      const kind = ladder != null ? 'ladder'
+        : !chain ? null
+        : this.spoonSet.has(p.pos) ? 'spoon' : this.robotSet.has(p.pos) ? 'robot'
+        : this.cannonSet.has(p.pos) ? 'cannon' : this.rocketSet.has(p.pos) ? 'rocket'
+        : this.hookSet.has(p.pos) ? 'hook' : this.mysterySet.has(p.pos) ? 'mystery' : null;
+      if (kind) ev.push({ t: 'stunnedSkip', p: p.index, cell: p.pos, kind, frozenKind: p.frozenKind || 'stun' });
+      return;
+    }
     if (ladder != null) {
       p.stats.ladders++;
       ev.push({ t: 'ladder', p: p.index, from: p.pos, to: +ladder });
@@ -534,6 +546,9 @@ export class Engine {
     ev.push({ t: 'bomb', p: p.index, at: p.pos, dir, jumps, path, bounces, turns, also });
     p.pos = path[path.length - 1];
     this.land(p, ev, true);
+    // los demás que salieron volando también caen en su casilla (aturdidos: sólo serpiente, tubería o ranita)
+    also.forEach(a => this.land(this.players[a.p], ev, true));
+    this.mysteryHit = true;
   }
 
   /* ---------- Cañón 💣 ---------- */
@@ -616,31 +631,52 @@ export class Engine {
     return this.continueTurn(pi, ev);
   }
 
-  /* ---------- ¡Ven aquí! ⛓️ ---------- */
+  /* ---------- ¡Ven aquí! ⛓️ / ¡Batazo! 🏏 ---------- */
   /**
    * Una cadena agarra a otro jugador (tú eliges o al azar) y lo trae a tu casilla, aunque esté aturdido.
-   * Si ninguno de los dos está aturdido, hay duelo (aunque los duelos estén apagados).
+   * Una ruleta 50/50 decide qué pasa después:
+   *  - pull ⛓️: se queda contigo y, si ninguno está aturdido, hay duelo (aunque los duelos estén apagados).
+   *  - bat 🏏: le das un batazo y sale volando para atrás, de 10 a 20 casillas antes de tu casilla
+   *    (o de la suya, si ya iba más atrás: el batazo nunca le ayuda). Sin duelo.
    */
   comeHere(p, ev) {
     const targets = this.players.filter(o => o !== p && o.pos !== p.pos && o.pos < this.total).map(o => o.index);
     p.stats.hooks++;
     if (!targets.length) {
-      ev.push({ t: 'hookStart', p: p.index, at: p.pos, mode: 'none', targets, ask: false });
+      ev.push({ t: 'hookStart', p: p.index, at: p.pos, mode: 'none', effect: 'none', targets, ask: false });
       return;
     }
+    const effect = this.rng() < 0.5 ? 'pull' : 'bat';
     const mode = this.rng() < 0.5 ? 'pick' : 'random';
     const ask = mode === 'pick' && this.canAsk(p);
-    ev.push({ t: 'hookStart', p: p.index, at: p.pos, mode, targets, ask });
-    if (ask) { this.pending = { kind: 'hook', p: p.index, at: p.pos, targets }; return; }
+    ev.push({ t: 'hookStart', p: p.index, at: p.pos, mode, effect, targets, ask });
+    if (ask) { this.pending = { kind: 'hook', p: p.index, at: p.pos, targets, effect }; return; }
     const ti = mode === 'pick' ? this.bestTarget(targets) : targets[this.rint(0, targets.length - 1)];
-    this.hookPull(p, ti, ev, true);
+    this.hookPull(p, ti, ev, true, effect);
   }
 
-  hookPull(p, ti, ev, auto) {
+  hookPull(p, ti, ev, auto, effect = 'pull') {
     const t = this.players[ti];
     const from = t.pos;
     t.pos = p.pos;
-    ev.push({ t: 'hook', p: p.index, at: p.pos, target: ti, from, to: p.pos, auto });
+    if (effect === 'bat') {
+      const back = this.rint(BAT_BACK[0], BAT_BACK[1]);
+      const to = Math.max(0, Math.min(p.pos, from) - back);
+      t.pos = to;
+      p.stats.bats++;
+      // 10%: lo resiste como todo un campeón; si no, queda aturdido de 1 a 3 turnos
+      const resisted = this.rng() < BAT_RESIST;
+      const turns = resisted ? 0 : this.rint(BAT_STUN[0], BAT_STUN[1]);
+      if (!resisted) this.stun(t, turns);
+      ev.push({ t: 'hook', effect: 'bat', p: p.index, at: p.pos, target: ti, from, to: p.pos, batTo: to,
+        back: Math.min(p.pos, from) - to, turns, resisted, auto });
+      // donde cae se activa la casilla (aturdido: sólo serpiente, tubería o ranita)
+      this.land(t, ev, true);
+      this.mysteryHit = true;   // salió volando: no hay duelo
+      this.forceDuel = false;
+      return;
+    }
+    ev.push({ t: 'hook', effect: 'pull', p: p.index, at: p.pos, target: ti, from, to: p.pos, auto });
     // al quedar juntos: duelo (si alguno está aturdido, afterMove avisa que no hay)
     this.mysteryHit = false;
     this.forceDuel = true;
@@ -654,7 +690,7 @@ export class Engine {
     if (!state.targets.includes(ti)) { ti = this.bestTarget(state.targets); auto = true; }
     this.pending = null;
     this.phase = 'turn';
-    this.hookPull(this.players[pi], ti, ev, auto);
+    this.hookPull(this.players[pi], ti, ev, auto, state.effect);
     return this.continueTurn(pi, ev);
   }
 
@@ -663,20 +699,70 @@ export class Engine {
    * El cohete cae en cualquier parte del tablero y explota en una zona de 2×2 a 5×5 casillas:
    * cada jugador que esté ahí (incluso quien lo lanzó) queda aturdido de 1 a 5 turnos, al azar.
    */
+  /**
+   * Una ruleta elige el lanzamiento:
+   *  - random 🎲: otra ruleta de países decide 1, 2 o 3 misiles a cualquier parte.
+   *  - guided 🎯: de 1 a 3 misiles, cada uno a la casilla de un jugador distinto (puede ser el que lanzó).
+   *  - oops 😬: ¡UPS!, de 4 a 6 misiles a cualquier parte.
+   * Cada misil cae en una zona de 2×2 a 5×5; cada jugador alcanzado queda aturdido de 1 a 5 turnos.
+   */
   rocket(p, ev) {
     const G = boardGrid(this.total, this.layout.shape, this.layout.seed, this.layout.path);
-    let size, x0, y0, cells = [];
-    for (let tries = 0; tries < 30 && !cells.length; tries++) {
-      size = Math.min(this.rint(ROCKET_AREA[0], ROCKET_AREA[1]), G.cols, G.rows);
-      x0 = this.rint(0, G.cols - size);
-      y0 = this.rint(0, G.rows - size);
-      cells = [];
+    const zoneCells = (size, x0, y0) => {
+      const cells = [];
       for (let n = 1; n < this.total; n++) {
         const [x, y] = G.xy[n];
         if (x >= x0 - 0.5 && x < x0 + size - 0.5 && y >= y0 && y < y0 + size) cells.push(n);
       }
+      return cells;
+    };
+    const randomZone = () => {
+      let z = null;
+      for (let tries = 0; tries < 30 && !z?.cells.length; tries++) {
+        const size = Math.min(this.rint(ROCKET_AREA[0], ROCKET_AREA[1]), G.cols, G.rows);
+        const x0 = this.rint(0, G.cols - size);
+        const y0 = this.rint(0, G.rows - size);
+        z = { size, x0, y0, cells: zoneCells(size, x0, y0) };
+      }
+      return z;
+    };
+    const aimedZone = q => {
+      const [x, y] = G.xy[q.pos];
+      const size = Math.min(this.rint(ROCKET_AREA[0], ROCKET_AREA[1]), G.cols, G.rows);
+      // la zona siempre incluye la casilla del jugador (no siempre centrada)
+      const cx = Math.round(x), cy = Math.round(y);
+      const x0 = Math.max(0, Math.min(G.cols - size, cx - this.rint(0, size - 1)));
+      const y0 = Math.max(0, Math.min(G.rows - size, cy - this.rint(0, size - 1)));
+      const cells = zoneCells(size, x0, y0);
+      if (!cells.includes(q.pos)) cells.push(q.pos);
+      return { size, x0, y0, cells, target: q.index };
+    };
+
+    // ruleta del tipo de lanzamiento
+    const keys = Object.keys(ROCKET_MODES);
+    let r = this.rng() * keys.reduce((a, k) => a + ROCKET_MODES[k].weight, 0);
+    let mode = keys[keys.length - 1];
+    for (const k of keys) { r -= ROCKET_MODES[k].weight; if (r < 0) { mode = k; break; } }
+
+    const zones = [];
+    let country = null;
+    if (mode === 'guided') {
+      const pool = this.players.filter(o => o.pos > 0 && o.pos < this.total);
+      const n = Math.min(this.rint(ROCKET_GUIDED[0], ROCKET_GUIDED[1]), pool.length);
+      for (let i = 0; i < n; i++) zones.push(aimedZone(pool.splice(this.rint(0, pool.length - 1), 1)[0]));
+      if (!zones.length) zones.push(randomZone());   // todos en la salida: cae donde sea
+    } else {
+      let n;
+      if (mode === 'random') {
+        country = this.rint(0, ROCKET_COUNTRIES.length - 1);
+        n = ROCKET_COUNTRIES[country].count;
+      } else {
+        n = this.rint(ROCKET_OOPS[0], ROCKET_OOPS[1]);
+      }
+      for (let i = 0; i < n; i++) zones.push(randomZone());
     }
-    const inside = new Set(cells);
+
+    const inside = new Set(zones.flatMap(z => z.cells));
     const hits = this.players.filter(o => inside.has(o.pos)).map(o => {
       const turns = this.rint(ROCKET_STUN[0], ROCKET_STUN[1]);
       this.stun(o, turns);
@@ -684,7 +770,9 @@ export class Engine {
     });
     p.stats.rockets++;
     this.mysteryHit = true;   // después del cohete no hay duelo
-    ev.push({ t: 'rocket', p: p.index, at: p.pos, size, x0, y0, cells, hits });
+    const z0 = zones[0];
+    ev.push({ t: 'rocket', p: p.index, at: p.pos, mode, country, zones, hits,
+      size: z0.size, x0: z0.x0, y0: z0.y0, cells: z0.cells });
   }
 
   /** Casilla misteriosa ❓: ruleta de eventos. No activa escaleras, serpientes, tuberías ni duelos. */

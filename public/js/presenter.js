@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { Board, slotOffset, startSlot } from './board.js';
 import { Pawn } from './pawn.js';
 import { sfx } from './audio.js';
-import { wait, esc, tween } from './utils.js';
-import { DUEL_MODES, PLAYER_COLORS, MYSTERY_EVENTS, MYSTERY_ZONES, FROG_DIRS, CANNON_MODES, HOOK_MODES, CELL as CELL_SIZE, TILE_TOP as TILE_LIFT } from './config.js';
+import { wait, esc, tween, ease } from './utils.js';
+import { DUEL_MODES, PLAYER_COLORS, MYSTERY_EVENTS, MYSTERY_ZONES, FROG_DIRS, CANNON_MODES, HOOK_MODES, HOOK_EFFECTS, ROCKET_MODES, ROCKET_COUNTRIES, STUN_BLOCKED, CELL as CELL_SIZE, TILE_TOP as TILE_LIFT } from './config.js';
 import { frogPath } from './engine.js';
 
 // eventos que siguen a un movimiento en la misma casilla (la ficha no se reacomoda antes de ellos)
@@ -326,6 +326,16 @@ export class Presenter {
         this.ui.log(`${why.icon} No hubo duelo en la casilla ${e.cell}: ${this.name(e.frozen)} ${why.text}`);
         f.pawn.knock?.();
         await wait(1.4);
+        break;
+      }
+      case 'stunnedSkip': {
+        const ice = e.frozenKind === 'ice';
+        const what = STUN_BLOCKED[e.kind] || 'una casilla especial';
+        this.board.flashTile(e.cell, 0x9aa3b5);
+        this.ui.toast(`${ice ? '❄️' : '💫'} ¡${esc(p.name)} ${ice ? 'está congelado' : 'está aturdido'}!`, `Cayó en ${what}, pero así no puede hacer nada`);
+        this.ui.log(`${ice ? '❄️' : '💫'} ${this.name(e.p)} cayó en ${what} (casilla ${e.cell}), pero ${ice ? 'está congelado' : 'está aturdido'}: no pasa nada`);
+        p.pawn.knock?.();
+        await wait(1.3);
         break;
       }
       case 'hookStart':
@@ -711,6 +721,7 @@ export class Presenter {
     const canChoose = this.canAct(e.p);
     this.ui.aim.open(p, {
       kind: e.ctx || e.kind,
+      effect: e.effect,
       targets: e.targets.map(i => this.players[i]),
       canChoose,
       isCpu: p.cpu,
@@ -731,15 +742,25 @@ export class Presenter {
       await wait(1);
       return;
     }
-    this.ui.mystery.show(p, { title: '⛓️ ¡VEN AQUÍ! ⛓️', who: 'lanza la cadena', label: 'Cadena', icon: '⛓️', theme: 'cannon' });
+    // 1) ruleta 50/50: ¿se lo trae a pelear o le da un batazo?
+    const bat = e.effect === 'bat';
+    this.ui.mystery.show(p, { title: '⛓️ ¡VEN AQUÍ! ⛓️', who: 'lanza la cadena', label: '¿Qué le toca?', icon: '⛓️', theme: 'cannon' });
+    await this.ui.mystery.spin(bat ? 'bat' : 'pull', HOOK_EFFECTS, 8);
+    this.ui.mystery.result(bat ? '🏏 ¡Se lo trae y lo saca volando para atrás!' : '⛓️ ¡Se lo trae a pelear!');
+    await wait(0.9);
+    // 2) ruleta: ¿quién elige?
+    const title = bat ? '🏏 ¡BATAZO! 🏏' : '⛓️ ¡VEN AQUÍ! ⛓️';
+    this.ui.mystery.show(p, { title, who: 'lanza la cadena', label: 'Cadena', icon: bat ? '🏏' : '⛓️', theme: 'cannon' });
     await this.ui.mystery.spin(e.mode, HOOK_MODES, 8);
-    this.ui.mystery.result(e.mode === 'pick' ? `🫵 ¡${p.name} elige a quién traerse!` : '🎲 La cadena va a agarrar a alguien al azar…');
+    this.ui.mystery.result(e.mode === 'pick'
+      ? `🫵 ¡${p.name} elige a quién ${bat ? 'batear' : 'traerse'}!`
+      : `🎲 La cadena va a agarrar a alguien al azar…`);
     await wait(1.1);
     this.ui.mystery.hide();
     if (e.mode === 'random' && next?.t === 'hook') {
       // ruleta de jugadores para el que sale al azar
       const names = e.targets.map(i => this.players[i].name);
-      this.ui.mystery.show(p, { title: '⛓️ ¡VEN AQUÍ! ⛓️', who: 'lanza la cadena', label: 'Cadena', icon: '🎲', theme: 'cannon' });
+      this.ui.mystery.show(p, { title, who: 'lanza la cadena', label: 'Cadena', icon: '🎲', theme: 'cannon' });
       await this.ui.mystery.pick(names, this.players[next.target].name);
       this.ui.mystery.hide();
     }
@@ -753,7 +774,7 @@ export class Presenter {
     this.setReticle(e.target);
     this.focus = victim.pawn.group;
     const stunned = victim.frozen > 0;
-    this.ui.toast('⛓️ ¡VEN AQUÍ!', `${esc(p.name)} → ${esc(victim.name)}${stunned ? ' 💫' : ''}`);
+    this.ui.toast(e.effect === 'bat' ? '⛓️ ¡VEN AQUÍ… 🏏' : '⛓️ ¡VEN AQUÍ!', `${esc(p.name)} → ${esc(victim.name)}${stunned ? ' 💫' : ''}`);
     await wait(0.7);
     this.setReticle(null);
 
@@ -818,6 +839,7 @@ export class Presenter {
     ring.geometry.dispose();
     steel.dispose();
     dark.dispose();
+    if (e.effect === 'bat') { await this.batSwing(p, victim, e); return; }
     sfx.land();
     B.flashTile(e.to, 0x9aa3b5);
     this.ui.log(`⛓️ ${this.name(e.p)} se trajo a ${this.name(e.target)} de la casilla ${e.from} a la <b>${e.to}</b>${stunned ? ' (aunque estaba aturdido 💫)' : ''}`);
@@ -825,6 +847,91 @@ export class Presenter {
     this.focus = p.pawn.group;
     await wait(0.3);
     await this.layoutCell(e.to);   // los dos juntos en la casilla (si hay duelo, viene enseguida)
+  }
+
+  /** ¡Batazo! 🏏: aparece un bate en la mano, se echa para atrás, ¡pum! y el otro sale volando hacia atrás. */
+  async batSwing(p, victim, e) {
+    const B = this.board;
+    const wood = new THREE.MeshStandardMaterial({ color: 0xc98f55, roughness: 0.5 });
+    const grip = new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.85 });
+    const geos = [
+      new THREE.CylinderGeometry(0.032, 0.038, 0.34, 10),   // mango
+      new THREE.SphereGeometry(0.05, 10, 8),                // perilla
+      new THREE.CylinderGeometry(0.095, 0.04, 0.72, 16),    // cuerpo del bate
+      new THREE.SphereGeometry(0.095, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),   // punta redonda
+    ];
+    const bat = new THREE.Group();   // eje +Y = a lo largo del bate; el origen es la mano
+    const handle = new THREE.Mesh(geos[0], grip); handle.position.y = 0.1;
+    const knob = new THREE.Mesh(geos[1], grip); knob.position.y = -0.07;
+    const barrel = new THREE.Mesh(geos[2], wood); barrel.position.y = 0.27 + 0.36;
+    const tipCap = new THREE.Mesh(geos[3], wood); tipCap.position.y = 0.99;
+    [handle, barrel, tipCap].forEach(m => { m.castShadow = true; });
+    bat.add(handle, knob, barrel, tipCap);
+    bat.rotation.z = -Math.PI / 2 + 0.25;   // acostado, apuntando a +X y un poquito hacia arriba
+    const yaw = new THREE.Group();          // gira alrededor de la ficha que batea
+    yaw.add(bat);
+    this.scene.add(yaw);
+
+    const hand = p.pawn.position.clone().add(new THREE.Vector3(0, p.pawn.worldHeight * 0.6, 0));
+    yaw.position.copy(hand);
+    const d = victim.pawn.position.clone().sub(p.pawn.position);
+    const hitYaw = Math.atan2(-d.z, d.x);   // donde el bate apunta hacia el otro
+    const backYaw = hitYaw + 2.4;
+    yaw.rotation.y = backYaw;
+    this.focus = p.pawn.group;
+
+    // aparece el bate y se echa para atrás
+    sfx.pop();
+    await tween(0.3, k => { bat.scale.setScalar(Math.max(0.01, k)); yaw.rotation.y = backYaw + 0.5 * k; }, ease.outBack);
+    await wait(0.25);
+    // ¡swing!
+    sfx.fly();
+    await tween(0.18, k => { yaw.rotation.y = backYaw + 0.5 - (2.9 * k); }, t => t * t * t);
+    sfx.bat();
+    this.burst(victim.pawn.position.clone().add(new THREE.Vector3(0, victim.pawn.worldHeight * 0.5, 0)), 0xffe08a, 0.9);
+    this.ui.toast('🏏 ¡BATAZO!', `¡${esc(victim.name)} sale volando ${e.back} casillas para atrás!`);
+    // sigue el swing mientras el otro sale volando
+    const follow = tween(0.25, k => { yaw.rotation.y = hitYaw - 0.5 - 0.9 * k; }, ease.outCubic);
+    this.layoutCell(e.to, false, victim);
+    const dest = e.batTo === 0 ? B.cellPosition(0).add(startSlot(victim.index)) : B.cellPosition(e.batTo);
+    this.focus = victim.pawn.group;
+    await victim.pawn.launchTo(dest);
+    await follow;
+    this.scene.remove(yaw);
+    geos.forEach(g => g.dispose());
+    wood.dispose();
+    grip.dispose();
+
+    victim.pos = e.batTo;
+    sfx.thud();
+    B.flashTile(e.batTo, 0xff8080);
+    const lobby = e.batTo === 0 ? ` · ¡${palLobby(e.target + e.back)}!` : '';
+    this.ui.log(`🏏 ${this.name(e.p)} se trajo a ${this.name(e.target)} y le dio un batazo: de la casilla ${e.to} sale volando a la <b>${e.batTo || 'salida'}</b> (−${e.back})${lobby}`);
+    if (lobby) {
+      this.ui.toast(`🏠 ¡${palLobby(e.target + e.back)}!`, this.name(e.target));
+      await wait(1);
+    }
+    if (e.resisted) {
+      // 10%: no queda aturdido
+      this.ui.toast(`💪 ${esc(victim.name)} voló ${e.back} casillas, pero lo resistió como todo un campeón`);
+      this.ui.log(`💪 ${this.name(e.target)} voló ${e.back} casillas, pero lo resistió como todo un campeón`);
+      sfx.stake();
+      await victim.pawn.squash?.();
+      await wait(1.2);
+    } else if (e.turns) {
+      victim.frozen = Math.max(victim.frozen || 0, e.turns);
+      victim.frozenKind = 'stun';
+      victim.pawn.setFrozen(false);
+      victim.pawn.setStunned(true);
+      await victim.pawn.knock();
+      this.ui.toast(`💫 ¡${esc(victim.name)} quedó aturdido!`, `No se podrá mover por ${e.turns} turno${e.turns === 1 ? '' : 's'}`);
+      this.ui.log(`💫 ${this.name(e.target)} quedó aturdido por el batazo: ${e.turns} turno${e.turns === 1 ? '' : 's'}`);
+      await wait(0.9);
+    }
+    this.refresh();
+    await wait(0.3);
+    await Promise.all([this.layoutCell(e.to), this.layoutCell(e.batTo)]);
+    this.focus = p.pawn.group;
   }
 
   /** Se eligió a quién dispararle: la mira se fija en su ficha y ¡fuego! */
@@ -893,29 +1000,92 @@ export class Presenter {
     this.focus = p.pawn.group;
     B.flashTile(e.at, 0xffd166);
     sfx.mystery();
-    this.ui.toast('🚀 ¡Cohete!', `Va a caer en una zona de ${e.size}×${e.size}`);
-    this.ui.log(`🚀 ${name} lanzó un cohete: zona de ${e.size}×${e.size}`);
+    const zones = e.zones || [{ size: e.size, x0: e.x0, y0: e.y0, cells: e.cells }];
+    const n = zones.length;
+    const misiles = `${n} misil${n === 1 ? '' : 'es'}`;
+
+    // ruleta: al azar (con la ruleta de países), dirigidos o ¡UPS!
+    if (e.mode) {
+      this.ui.mystery.show(p, { title: '🚀 ¡COHETE! 🚀', who: 'tiene el botón rojo', label: 'Lanzamiento', icon: '🚀', theme: 'cannon' });
+      await this.ui.mystery.spin(e.mode, ROCKET_MODES, 8);
+      if (e.mode === 'random') {
+        const labels = ROCKET_COUNTRIES.map(c => `${c.flag} ${c.name} · ${c.count} misil${c.count === 1 ? '' : 'es'}`);
+        await this.ui.mystery.pick(labels, labels[e.country]);
+        this.ui.mystery.result(`${ROCKET_COUNTRIES[e.country].flag} ¡${misiles} a cualquier parte!`);
+      } else if (e.mode === 'guided') {
+        this.ui.mystery.result('🎯 Muy bien todos.... vámonos a la chingada');
+      } else {
+        this.ui.mystery.result(`😬 UPS… ¡${misiles}!`);
+      }
+      await wait(1.4);
+      this.ui.mystery.hide();
+    }
+    if (e.mode === 'guided') {
+      const who = zones.filter(z => z.target != null).map(z => esc(this.players[z.target].name)).join(', ');
+      this.ui.toast('🎯 Muy bien todos.... vámonos a la chingada', `${misiles} dirigido${n === 1 ? '' : 's'}: ${who}`);
+      this.ui.log(`🎯 ${name}: «Muy bien todos.... vámonos a la chingada» · ${misiles} dirigido${n === 1 ? '' : 's'} a ${zones.filter(z => z.target != null).map(z => this.name(z.target)).join(', ')}`);
+    } else if (e.mode === 'oops') {
+      this.ui.toast('😬 ¡UPS!', `¡Se le fueron ${misiles}!`);
+      this.ui.log(`😬 ¡UPS! A ${name} se le fueron ${misiles}`);
+    } else {
+      const c = e.mode === 'random' ? `${ROCKET_COUNTRIES[e.country].flag} ` : '';
+      this.ui.toast(`🚀 ¡Cohete${n === 1 ? '' : 's'}!`, n === 1 ? `Va a caer en una zona de ${zones[0].size}×${zones[0].size}` : `${c}¡${misiles} en el aire!`);
+      this.ui.log(`🚀 ${name} lanzó ${c}${misiles}`);
+    }
     await wait(0.8);
 
-    // zona donde va a caer (parpadea en rojo mientras vuela)
-    const c = (e.size - 1) / 2;
-    const center = B.gridPoint(e.x0 + c, e.y0 + c);
+    // despegan uno tras otro
+    const from = B.rocketBase(e.at);
+    B.rocketVisible(e.at, false);
+    const marks = [];
+    await Promise.all(zones.map((z, i) => wait(i * 0.45).then(() => this.flyRocket(from, z, i === 0, marks))));
+
+    if (e.hits.length) {
+      await Promise.all(e.hits.map(h => {
+        const v = this.players[h.p];
+        v.frozen = Math.max(v.frozen || 0, h.turns);
+        v.frozenKind = 'stun';
+        v.pawn.setFrozen(false);
+        v.pawn.setStunned(true);
+        return v.pawn.knock();
+      }));
+      sfx.thud();
+      const list = e.hits.map(h => `${esc(this.players[h.p].name)}: ${h.turns} turno${h.turns === 1 ? '' : 's'}`).join(' · ');
+      this.ui.toast(`💫 ¡Aturdido${e.hits.length === 1 ? '' : 's'} por ${n === 1 ? 'el cohete' : 'los misiles'}!`, list);
+      this.ui.log(`🚀💫 ${n === 1 ? 'El cohete' : 'Los misiles'} de ${name} aturdi${n === 1 ? 'ó' : 'eron'} a ${e.hits.map(h => `${this.name(h.p)} (${h.turns})`).join(', ')}`);
+    } else {
+      this.ui.toast(`💨 ¡${n === 1 ? 'El cohete no' : 'Ningún misil'} le dio a nadie!`);
+      this.ui.log(`🚀 ${n === 1 ? 'El cohete' : 'Ningún misil'} de ${name} ${n === 1 ? 'no ' : ''}le dio a nadie`);
+    }
+    this.refresh();
+    await tween(0.5, k => { marks.forEach(m => { m.material.opacity = 0.55 * (1 - k); }); });
+    marks.forEach(m => { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); });
+    B.rocketVisible(e.at, true);
+    this.focus = p.pawn.group;
+    await wait(0.3);
+    const special = next && next.p === e.p && CHAINED.includes(next.t);
+    if (!special) await this.layoutCell(p.pos);
+  }
+
+  /** Un misil: marca su zona en rojo, despega desde `from`, vuela en parábola y ¡BOOM! */
+  async flyRocket(from, z, follow, marks) {
+    const B = this.board;
+    const c = (z.size - 1) / 2;
+    const center = B.gridPoint(z.x0 + c, z.y0 + c);
     const zone = new THREE.Mesh(
-      new THREE.PlaneGeometry(e.size * CELL_SIZE, e.size * CELL_SIZE),
+      new THREE.PlaneGeometry(z.size * CELL_SIZE, z.size * CELL_SIZE),
       new THREE.MeshBasicMaterial({ color: 0xff2b1f, transparent: true, opacity: 0.3, depthWrite: false })
     );
     zone.rotation.x = -Math.PI / 2;
     zone.position.copy(center).setY(center.y + 0.05);
     zone.renderOrder = 5;
     this.scene.add(zone);
+    marks.push(zone);
 
-    // despega y vuela en parábola, con la punta hacia donde va
     const rocket = Board.makeRocket();
-    const from = B.rocketBase(e.at);
     rocket.position.copy(from);
-    B.rocketVisible(e.at, false);
     this.scene.add(rocket);
-    this.focus = rocket;
+    if (follow) this.focus = rocket;
     sfx.fly();
     const up = from.clone().setY(from.y + 3.2);
     const peak = new THREE.Vector3((up.x + center.x) / 2, Math.max(7, up.distanceTo(center) * 0.45 + 5), (up.z + center.z) / 2);
@@ -923,7 +1093,7 @@ export class Presenter {
     await tween(0.7, (k, t) => {
       rocket.position.lerpVectors(from, up, k);
       zone.material.opacity = 0.15 + Math.abs(Math.sin(t * 9)) * 0.3;
-    }, ease => ease * ease);
+    }, x => x * x);
     const dist = up.distanceTo(center);
     await tween(1 + dist * 0.035, (k, t) => {
       const pos = bez(up, peak, center, t);
@@ -939,43 +1109,15 @@ export class Presenter {
 
     // ¡BOOM!
     sfx.boom();
-    this.focus = zone;
+    if (follow) this.focus = zone;
     zone.material.opacity = 0.55;
-    e.cells.forEach(n => B.flashTile(n, 0xff3b1f));
-    const bursts = [this.burst(center.clone().setY(center.y + 0.3), 0xff6a1f, 1 + e.size * 0.45, true)];
-    for (let k = 0; k < Math.min(4, e.cells.length); k++) {
-      const n = e.cells[Math.floor(Math.random() * e.cells.length)];
+    z.cells.forEach(n => B.flashTile(n, 0xff3b1f));
+    const bursts = [this.burst(center.clone().setY(center.y + 0.3), 0xff6a1f, 1 + z.size * 0.45, true)];
+    for (let k = 0; k < Math.min(4, z.cells.length); k++) {
+      const n = z.cells[Math.floor(Math.random() * z.cells.length)];
       bursts.push(wait(0.12 * (k + 1)).then(() => this.burst(B.cellPosition(n).add(new THREE.Vector3(0, 0.3, 0)), 0xffb347, 0.8)));
     }
     await Promise.all(bursts);
-
-    if (e.hits.length) {
-      await Promise.all(e.hits.map(h => {
-        const v = this.players[h.p];
-        v.frozen = Math.max(v.frozen || 0, h.turns);
-        v.frozenKind = 'stun';
-        v.pawn.setFrozen(false);
-        v.pawn.setStunned(true);
-        return v.pawn.knock();
-      }));
-      sfx.thud();
-      const list = e.hits.map(h => `${esc(this.players[h.p].name)}: ${h.turns} turno${h.turns === 1 ? '' : 's'}`).join(' · ');
-      this.ui.toast(`💫 ¡Aturdido${e.hits.length === 1 ? '' : 's'} por el cohete!`, list);
-      this.ui.log(`🚀💫 El cohete de ${name} aturdió a ${e.hits.map(h => `${this.name(h.p)} (${h.turns})`).join(', ')}`);
-    } else {
-      this.ui.toast('💨 ¡El cohete no le dio a nadie!');
-      this.ui.log(`🚀 El cohete de ${name} no le dio a nadie`);
-    }
-    this.refresh();
-    await tween(0.5, k => { zone.material.opacity = 0.55 * (1 - k); });
-    this.scene.remove(zone);
-    zone.geometry.dispose();
-    zone.material.dispose();
-    B.rocketVisible(e.at, true);
-    this.focus = p.pawn.group;
-    await wait(0.3);
-    const special = next && next.p === e.p && CHAINED.includes(next.t);
-    if (!special) await this.layoutCell(p.pos);
   }
 
   /** Cañón: ruleta de disparo y luego la animación del que salió. */
