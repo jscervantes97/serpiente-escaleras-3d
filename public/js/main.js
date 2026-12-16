@@ -511,9 +511,17 @@ const REACT_COOLDOWN = 1300;
 let lastReact = 0;
 
 $('.react-emojis').innerHTML = REACTION_EMOJIS.map(e => `<button type="button" data-r="${e}">${e}</button>`).join('');
-$('.react-phrases').innerHTML = REACTION_PHRASES.map(t => `<button type="button" data-r="${esc(t)}">${esc(t)}</button>`).join('');
+/** Frases del chat: primero los mensajes personalizados del perfil (si entraste a tu cuenta) y luego las de siempre. */
+function renderReactPhrases() {
+  const btn = t => `<button type="button" data-r="${esc(t)}">${esc(t)}</button>`;
+  const mine = online.profile?.phrases || [];
+  $('.react-phrases').innerHTML = (mine.length
+    ? `<div class="react-sub">⭐ Mis mensajes</div>${mine.map(btn).join('')}<div class="react-sub">Frases</div>`
+    : '') + REACTION_PHRASES.map(btn).join('');
+}
 
 function toggleReactPanel(show = reactPanel.classList.contains('hidden')) {
+  if (show) renderReactPhrases();
   reactPanel.classList.toggle('hidden', !show);
   $('#btn-react').classList.toggle('on', show);
   $('#btn-react').setAttribute('aria-expanded', String(show));

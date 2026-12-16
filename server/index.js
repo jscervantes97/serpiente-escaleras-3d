@@ -106,7 +106,7 @@ function tooManyAttempts(req) {
  * /api/session
  *   GET                                   perfil de esta cookie
  *   POST {mode:'register'|'login', name, password}   crear cuenta o entrar (pone la cookie)
- *   PATCH {name} | {password, current}   cambiar nombre o contraseña
+ *   PATCH {name} | {password, current} | {phrases:[…]}   cambiar nombre, contraseña o mensajes del chat
  *   DELETE                                cerrar sesión en este dispositivo
  */
 async function handleSession(req, res) {
@@ -121,7 +121,7 @@ async function handleSession(req, res) {
     return json(res, 200, { profile: null }, { 'Set-Cookie': sessionCookie(req, '', 0) });
   }
   let body;
-  try { body = await readJson(req); } catch (e) { return json(res, 400, { error: e.message }); }
+  try { body = await readJson(req, 8192); } catch (e) { return json(res, 400, { error: e.message }); }
   if (req.method === 'POST') {
     if (tooManyAttempts(req)) return json(res, 429, { error: 'Demasiados intentos. Espera unos minutos.' });
     const r = body.mode === 'register' ? profiles.register(body.name, body.password) : profiles.login(body.name, body.password);
@@ -131,6 +131,13 @@ async function handleSession(req, res) {
   }
   if (req.method === 'PATCH') {
     if (!current) return json(res, 401, { error: 'Primero entra a tu cuenta.' });
+    if (Array.isArray(body.phrases)) {
+      // mensajes personalizados del chat
+      const r = profiles.setPhrases(current, body.phrases);
+      if (r.error) return json(res, 400, { error: r.error });
+      lobby.profileRenamed(current);   // las otras pestañas abiertas reciben los mensajes nuevos
+      return json(res, 200, { profile: ownProfile(current) });
+    }
     if (typeof body.password === 'string') {
       const r = profiles.changePassword(current, body.current, body.password);
       if (r.error) return json(res, 400, { error: r.error });

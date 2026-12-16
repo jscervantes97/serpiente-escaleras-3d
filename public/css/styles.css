@@ -976,3 +976,14 @@ button.profile-chip:active { transform: scale(.97); }
 button.profile-chip.hidden { display: none; }
 .profile-chip .chip-go { margin-left: 4px; }
 #btn-myprofile { width: 100%; margin-top: 10px; }
+
+/* ---------- 💬 Mis mensajes (editor en el perfil y sección en el panel del chat) ---------- */
+.pp-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 260px; overflow-y: auto; }
+.pp-row { display: flex; gap: 6px; }
+.pp-row .text-input { flex: 1; padding: 8px 10px; }
+.pp-del { flex: none; width: 38px; border: 0; border-radius: 10px; background: rgba(255,255,255,.22); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.pp-del:hover { background: rgba(229, 72, 77, .75); }
+.profile-card .pp-add { margin-top: 8px; background: rgba(255,255,255,.2); color: #fff; }
+.react-sub { flex-basis: 100%; font-size: .7rem; text-transform: uppercase; letter-spacing: 1px; opacity: .65; margin-top: 2px; }
+.react-sub:first-child { margin-top: 0; }
+#react-panel { max-height: calc(100dvh - 90px); overflow-y: auto; }

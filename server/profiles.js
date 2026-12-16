@@ -2,7 +2,7 @@
 // Se guardan con el almacenamiento de store.js (MongoDB si hay MONGO_URL; si no, archivos en DATA_DIR).
 // La contraseña nunca se guarda tal cual: se guarda su hash (scrypt con sal).
 import crypto from 'node:crypto';
-import { validColor, validPiece } from '../public/js/config.js';
+import { validColor, validPiece, REACTION_MAX, MY_PHRASES_MAX } from '../public/js/config.js';
 
 export const COOKIE = 'sye3d_session';
 const START_POINTS = 100;
@@ -152,6 +152,24 @@ export class ProfileStore {
     return { profile };
   }
 
+  /** Guarda los mensajes personalizados del chat (hasta MY_PHRASES_MAX, de REACTION_MAX letras, sin repetir). */
+  setPhrases(profile, list) {
+    if (!Array.isArray(list)) return { error: 'Lista de mensajes inválida.' };
+    const seen = new Set();
+    const phrases = [];
+    for (const raw of list) {
+      const t = String(raw ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, REACTION_MAX);
+      const k = t.toLowerCase();
+      if (!t || seen.has(k)) continue;
+      seen.add(k);
+      phrases.push(t);
+      if (phrases.length >= MY_PHRASES_MAX) break;
+    }
+    profile.phrases = phrases;
+    this.save(profile);
+    return { profile };
+  }
+
   /** Guarda el color y la ficha favoritos del jugador. */
   setPrefs(profile, { color, piece }) {
     const c = validColor(color);
@@ -203,7 +221,7 @@ export function publicProfile(p) {
 
 /** Lo que ve el propio dueño (además sabe si ya tiene contraseña). */
 export function ownProfile(p) {
-  return { ...publicProfile(p), hasPassword: !!p.pass };
+  return { ...publicProfile(p), hasPassword: !!p.pass, phrases: p.phrases || [] };
 }
 
 export function parseCookies(header = '') {

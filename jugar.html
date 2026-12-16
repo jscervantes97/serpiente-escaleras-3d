@@ -988,6 +988,17 @@ button.profile-chip:active { transform: scale(.97); }
 button.profile-chip.hidden { display: none; }
 .profile-chip .chip-go { margin-left: 4px; }
 #btn-myprofile { width: 100%; margin-top: 10px; }
+
+/* ---------- 💬 Mis mensajes (editor en el perfil y sección en el panel del chat) ---------- */
+.pp-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 260px; overflow-y: auto; }
+.pp-row { display: flex; gap: 6px; }
+.pp-row .text-input { flex: 1; padding: 8px 10px; }
+.pp-del { flex: none; width: 38px; border: 0; border-radius: 10px; background: rgba(255,255,255,.22); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.pp-del:hover { background: rgba(229, 72, 77, .75); }
+.profile-card .pp-add { margin-top: 8px; background: rgba(255,255,255,.2); color: #fff; }
+.react-sub { flex-basis: 100%; font-size: .7rem; text-transform: uppercase; letter-spacing: 1px; opacity: .65; margin-top: 2px; }
+.react-sub:first-child { margin-top: 0; }
+#react-panel { max-height: calc(100dvh - 90px); overflow-y: auto; }
 </style>
   <script type="importmap">
     {
@@ -2020,6 +2031,8 @@ const REACTION_PHRASES = ['Chingadamadre contigo', 'CALAJO', 'JIJIJIJA', 'ahhhh 
   'SPTM' , 'NOOOMBREEEEE LOCO', 'APOCOSI MUI BRGA'
 ];
 const REACTION_MAX = 40;
+/** Mensajes personalizados que cada jugador guarda en su perfil para el chat. */
+const MY_PHRASES_MAX = 10;
 
 // ===== engine.js =====
 // Motor de reglas puro (sin Three.js ni DOM): se usa igual en el navegador (modo local)
@@ -8154,6 +8167,24 @@ class OnlineClient {
       inp.select();
       return;
     }
+    if (this.panel === 'phrases') {
+      // editor de los mensajes personalizados del chat (borrador hasta pulsar Guardar)
+      const list = this.phrDraft;
+      card.innerHTML = `
+        <div class="pc-name">💬 Mis mensajes para el chat</div>
+        <div class="pp-list">${list.length ? list.map((t, i) => `
+          <div class="pp-row">
+            <input class="text-input pp-in" maxlength="${REACTION_MAX}" value="${esc(t)}" placeholder="Escribe un mensaje…" aria-label="Mensaje ${i + 1}" />
+            <button class="pp-del" data-del="${i}" title="Quitar" aria-label="Quitar mensaje ${i + 1}">✕</button>
+          </div>`).join('') : '<p class="pc-note">Todavía no tienes mensajes. Agrega los que más uses.</p>'}</div>
+        ${list.length < MY_PHRASES_MAX ? '<button class="btn small pp-add">➕ Agregar mensaje</button>' : ''}
+        <div class="pc-rename">
+          <button id="phr-save" class="btn small primary">Guardar</button>
+          <button class="btn small pc-cancel">Cancelar</button>
+        </div>
+        <p class="pc-note">Hasta ${MY_PHRASES_MAX} mensajes de ${REACTION_MAX} letras. En la partida te aparecen en el 💬, arriba de las frases de siempre.</p>`;
+      return;
+    }
     if (this.panel === 'password') {
       card.innerHTML = `
         <div class="pc-name">🔑 ${p.hasPassword ? 'Cambiar contraseña' : 'Ponle contraseña a tu cuenta'}</div>
@@ -8179,6 +8210,7 @@ class OnlineClient {
       ${p.hasPassword ? '' : '<p class="pc-warn">⚠️ Tu cuenta aún no tiene contraseña: ponle una para poder entrar desde otros dispositivos.</p>'}
       <div class="pc-actions">
         <button id="stats-open" class="btn small primary">📊 Mis estadísticas</button>
+        <button id="phrases-open" class="btn small">💬 Mis mensajes${p.phrases?.length ? ` (${p.phrases.length})` : ''}</button>
         <button id="pass-open" class="btn small">🔑 ${p.hasPassword ? 'Contraseña' : 'Poner contraseña'}</button>
         <button id="logout" class="btn small">🚪 Salir</button>
       </div>`;
@@ -8203,6 +8235,41 @@ class OnlineClient {
       this.panel = null;
       this.renderProfile();
       this.h.ui.toast(`✏️ ¡Ahora te llamas ${esc(this.name)}!`);
+    } catch {
+      this.flash('Sin conexión con el servidor.');
+      btn.disabled = false;
+    }
+  }
+
+  /** Lee lo escrito en el editor de mensajes (para no perderlo al agregar o quitar uno). */
+  readPhrases() {
+    this.phrDraft = [...document.querySelectorAll('#profile-card .pp-in')].map(i => i.value);
+    return this.phrDraft;
+  }
+
+  openPhrases() {
+    this.phrDraft = [...(this.profile.phrases || [])];
+    if (!this.phrDraft.length) this.phrDraft.push('');
+    this.panel = 'phrases';
+    this.renderProfile();
+    document.querySelector('#profile-card .pp-in')?.focus();
+  }
+
+  async savePhrases() {
+    const phrases = this.readPhrases().map(t => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const btn = $('#phr-save');
+    btn.disabled = true;
+    try {
+      const { ok, data } = await this.api('PATCH', { phrases });
+      if (!ok || !data.profile) {
+        this.flash(data.error || 'No se pudieron guardar tus mensajes.');
+        btn.disabled = false;
+        return;
+      }
+      this.profile = data.profile;
+      this.panel = null;
+      this.renderProfile();
+      this.h.ui.toast('💬 ¡Mensajes guardados!', `${data.profile.phrases.length} mensaje${data.profile.phrases.length === 1 ? '' : 's'} para el chat`);
     } catch {
       this.flash('Sin conexión con el servidor.');
       btn.disabled = false;
@@ -8471,6 +8538,18 @@ class OnlineClient {
       else if (e.target.closest('#rename-save')) this.rename();
       else if (e.target.closest('#pass-save')) this.savePassword();
       else if (e.target.closest('#stats-open')) this.openStats();
+      else if (e.target.closest('#phrases-open')) this.openPhrases();
+      else if (e.target.closest('.pp-add')) {
+        this.readPhrases().push('');
+        this.renderProfile();
+        const ins = document.querySelectorAll('#profile-card .pp-in');
+        ins[ins.length - 1]?.focus();
+      }
+      else if (e.target.closest('[data-del]')) {
+        this.readPhrases().splice(+e.target.closest('[data-del]').dataset.del, 1);
+        this.renderProfile();
+      }
+      else if (e.target.closest('#phr-save')) this.savePhrases();
       else if (e.target.closest('#logout')) this.logout();
     });
     $('#profile-card').addEventListener('keydown', e => {
@@ -8478,6 +8557,7 @@ class OnlineClient {
       if (e.key !== 'Enter') return;
       if (e.target.id === 'rename-input') this.rename();
       if (e.target.id === 'pass-new' || e.target.id === 'pass-current') this.savePassword();
+      if (e.target.classList.contains('pp-in')) this.savePhrases();
     });
     const stats = $('#stats');
     stats.addEventListener('click', e => { if (e.target === stats || e.target.closest('.stats-close')) stats.classList.add('hidden'); });
@@ -9046,9 +9126,17 @@ const REACT_COOLDOWN = 1300;
 let lastReact = 0;
 
 $('.react-emojis').innerHTML = REACTION_EMOJIS.map(e => `<button type="button" data-r="${e}">${e}</button>`).join('');
-$('.react-phrases').innerHTML = REACTION_PHRASES.map(t => `<button type="button" data-r="${esc(t)}">${esc(t)}</button>`).join('');
+/** Frases del chat: primero los mensajes personalizados del perfil (si entraste a tu cuenta) y luego las de siempre. */
+function renderReactPhrases() {
+  const btn = t => `<button type="button" data-r="${esc(t)}">${esc(t)}</button>`;
+  const mine = online.profile?.phrases || [];
+  $('.react-phrases').innerHTML = (mine.length
+    ? `<div class="react-sub">⭐ Mis mensajes</div>${mine.map(btn).join('')}<div class="react-sub">Frases</div>`
+    : '') + REACTION_PHRASES.map(btn).join('');
+}
 
 function toggleReactPanel(show = reactPanel.classList.contains('hidden')) {
+  if (show) renderReactPhrases();
   reactPanel.classList.toggle('hidden', !show);
   $('#btn-react').classList.toggle('on', show);
   $('#btn-react').setAttribute('aria-expanded', String(show));

@@ -567,3 +567,5 @@ export const REACTION_PHRASES = ['Chingadamadre contigo', 'CALAJO', 'JIJIJIJA', 
   'SPTM' , 'NOOOMBREEEEE LOCO', 'APOCOSI MUI BRGA'
 ];
 export const REACTION_MAX = 40;
+/** Mensajes personalizados que cada jugador guarda en su perfil para el chat. */
+export const MY_PHRASES_MAX = 10;

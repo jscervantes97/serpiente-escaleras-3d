@@ -1,6 +1,6 @@
 // Cliente en línea: conexión WebSocket, lobby, salas y partida sincronizada.
 import { $, esc } from './utils.js';
-import { PLAYER_COLORS, DUEL_MODES, maxDiceFor, PIECES, pieceBadge } from './config.js';
+import { PLAYER_COLORS, DUEL_MODES, maxDiceFor, PIECES, pieceBadge, REACTION_MAX, MY_PHRASES_MAX } from './config.js';
 import { sfx } from './audio.js';
 import { renderBoardConfig, renderShapePicker, renderPathPicker } from './boardconfig.js';
 
@@ -415,6 +415,24 @@ export class OnlineClient {
       inp.select();
       return;
     }
+    if (this.panel === 'phrases') {
+      // editor de los mensajes personalizados del chat (borrador hasta pulsar Guardar)
+      const list = this.phrDraft;
+      card.innerHTML = `
+        <div class="pc-name">💬 Mis mensajes para el chat</div>
+        <div class="pp-list">${list.length ? list.map((t, i) => `
+          <div class="pp-row">
+            <input class="text-input pp-in" maxlength="${REACTION_MAX}" value="${esc(t)}" placeholder="Escribe un mensaje…" aria-label="Mensaje ${i + 1}" />
+            <button class="pp-del" data-del="${i}" title="Quitar" aria-label="Quitar mensaje ${i + 1}">✕</button>
+          </div>`).join('') : '<p class="pc-note">Todavía no tienes mensajes. Agrega los que más uses.</p>'}</div>
+        ${list.length < MY_PHRASES_MAX ? '<button class="btn small pp-add">➕ Agregar mensaje</button>' : ''}
+        <div class="pc-rename">
+          <button id="phr-save" class="btn small primary">Guardar</button>
+          <button class="btn small pc-cancel">Cancelar</button>
+        </div>
+        <p class="pc-note">Hasta ${MY_PHRASES_MAX} mensajes de ${REACTION_MAX} letras. En la partida te aparecen en el 💬, arriba de las frases de siempre.</p>`;
+      return;
+    }
     if (this.panel === 'password') {
       card.innerHTML = `
         <div class="pc-name">🔑 ${p.hasPassword ? 'Cambiar contraseña' : 'Ponle contraseña a tu cuenta'}</div>
@@ -440,6 +458,7 @@ export class OnlineClient {
       ${p.hasPassword ? '' : '<p class="pc-warn">⚠️ Tu cuenta aún no tiene contraseña: ponle una para poder entrar desde otros dispositivos.</p>'}
       <div class="pc-actions">
         <button id="stats-open" class="btn small primary">📊 Mis estadísticas</button>
+        <button id="phrases-open" class="btn small">💬 Mis mensajes${p.phrases?.length ? ` (${p.phrases.length})` : ''}</button>
         <button id="pass-open" class="btn small">🔑 ${p.hasPassword ? 'Contraseña' : 'Poner contraseña'}</button>
         <button id="logout" class="btn small">🚪 Salir</button>
       </div>`;
@@ -464,6 +483,41 @@ export class OnlineClient {
       this.panel = null;
       this.renderProfile();
       this.h.ui.toast(`✏️ ¡Ahora te llamas ${esc(this.name)}!`);
+    } catch {
+      this.flash('Sin conexión con el servidor.');
+      btn.disabled = false;
+    }
+  }
+
+  /** Lee lo escrito en el editor de mensajes (para no perderlo al agregar o quitar uno). */
+  readPhrases() {
+    this.phrDraft = [...document.querySelectorAll('#profile-card .pp-in')].map(i => i.value);
+    return this.phrDraft;
+  }
+
+  openPhrases() {
+    this.phrDraft = [...(this.profile.phrases || [])];
+    if (!this.phrDraft.length) this.phrDraft.push('');
+    this.panel = 'phrases';
+    this.renderProfile();
+    document.querySelector('#profile-card .pp-in')?.focus();
+  }
+
+  async savePhrases() {
+    const phrases = this.readPhrases().map(t => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const btn = $('#phr-save');
+    btn.disabled = true;
+    try {
+      const { ok, data } = await this.api('PATCH', { phrases });
+      if (!ok || !data.profile) {
+        this.flash(data.error || 'No se pudieron guardar tus mensajes.');
+        btn.disabled = false;
+        return;
+      }
+      this.profile = data.profile;
+      this.panel = null;
+      this.renderProfile();
+      this.h.ui.toast('💬 ¡Mensajes guardados!', `${data.profile.phrases.length} mensaje${data.profile.phrases.length === 1 ? '' : 's'} para el chat`);
     } catch {
       this.flash('Sin conexión con el servidor.');
       btn.disabled = false;
@@ -732,6 +786,18 @@ export class OnlineClient {
       else if (e.target.closest('#rename-save')) this.rename();
       else if (e.target.closest('#pass-save')) this.savePassword();
       else if (e.target.closest('#stats-open')) this.openStats();
+      else if (e.target.closest('#phrases-open')) this.openPhrases();
+      else if (e.target.closest('.pp-add')) {
+        this.readPhrases().push('');
+        this.renderProfile();
+        const ins = document.querySelectorAll('#profile-card .pp-in');
+        ins[ins.length - 1]?.focus();
+      }
+      else if (e.target.closest('[data-del]')) {
+        this.readPhrases().splice(+e.target.closest('[data-del]').dataset.del, 1);
+        this.renderProfile();
+      }
+      else if (e.target.closest('#phr-save')) this.savePhrases();
       else if (e.target.closest('#logout')) this.logout();
     });
     $('#profile-card').addEventListener('keydown', e => {
@@ -739,6 +805,7 @@ export class OnlineClient {
       if (e.key !== 'Enter') return;
       if (e.target.id === 'rename-input') this.rename();
       if (e.target.id === 'pass-new' || e.target.id === 'pass-current') this.savePassword();
+      if (e.target.classList.contains('pp-in')) this.savePhrases();
     });
     const stats = $('#stats');
     stats.addEventListener('click', e => { if (e.target === stats || e.target.closest('.stats-close')) stats.classList.add('hidden'); });
