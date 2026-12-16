@@ -49,7 +49,12 @@ try {
   store = await openStore({ mongoUrl: MONGO_URL, dataDir: DATA_DIR });
 } catch (err) {
   console.error(`❌ ${err.message}`);
-  console.error('   Revisa MONGO_URL (¿está prendido el contenedor? docker compose up -d) o quítala para guardar en archivos.');
+  if (/conectar a MongoDB/.test(err.message)) {
+    console.error('   Revisa MONGO_URL (¿está prendido el contenedor? docker compose up -d) o quítala para guardar en archivos.');
+  } else {
+    // p. ej. el driver de MongoDB 7 necesita Node 20.19 o más nuevo
+    console.error(`   Falló al cargar el driver de MongoDB con Node ${process.version}. Revisa que la versión de Node sea la de "engines" en package.json (22.x).`);
+  }
   process.exit(1);
 }
 profiles = new ProfileStore(store);

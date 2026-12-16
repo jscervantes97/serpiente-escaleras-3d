@@ -11,7 +11,7 @@ o **en línea con amigos** (WebSockets). Responsivo: funciona en computadora, ta
 | **Local + en línea** | `npm start` y abre <http://localhost:3000> |
 | **En internet** | Súbelo a Railway (ver abajo) y comparte la URL. |
 
-Requisitos: **Node.js 18 o superior**. La primera vez corre `npm install` (sólo instala el driver de MongoDB).
+Requisitos: **Node.js 22** (el driver de MongoDB 7 necesita Node 20.19 o más nuevo; `engines` en `package.json` le dice a Railway que use la 22). La primera vez corre `npm install` (sólo instala el driver de MongoDB).
 Three.js y la fuente se cargan desde CDN, así que el navegador necesita internet.
 
 ```bash
