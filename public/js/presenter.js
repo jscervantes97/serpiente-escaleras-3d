@@ -460,6 +460,11 @@ export class Presenter {
         this.ui.log(`${e.lucky ? '🍀' : '✨'} ${this.name(e.p)} tira otra vez`);
         if (!e.lucky) this.ui.toast('¡Turno extra!', e.multi ? 'Todos los dados iguales' : 'Sacaste 6');
         break;
+      case 'say':
+        // un bot comenta la jugada (sale en el chat de la derecha, como los mensajes de los jugadores)
+        this.onSay?.(e.p, e.text);
+        await wait(0.15);
+        break;
       case 'lucky':
         // 🍀 0.01%: al terminar en una casilla le toca un tiro más
         this.focus = p.pawn.group;

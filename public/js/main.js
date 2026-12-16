@@ -446,6 +446,7 @@ function requestAct(choice) {
   else online.requestAct(choice);
 }
 presenter.onRobotChoose = choice => requestAct(choice);
+presenter.onSay = (p, text) => showReaction(p, text);   // los bots comentan la jugada
 ui.onAct = () => requestAct();
 $('#btn-roll').addEventListener('click', () => requestAct());
 
@@ -536,7 +537,7 @@ function sendReaction(raw) {
   if (mode === 'online') {
     if (!online.sendReact(text)) return;
   } else {
-    showReaction(null, text);    // en local todos comparten el dispositivo: sin nombre
+    showReaction(localAuthor(), text);    // en local: el jugador humano (el del turno si hay varios)
   }
   toggleReactPanel(false);
   $('#react-input').value = '';
@@ -562,11 +563,20 @@ document.addEventListener('pointerdown', e => {
 
 const isEmojiOnly = t => /^(\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|[❓?!¡¿]|\s)+$/u.test(t) && [...t].length <= 6;
 
-/** Muestra una reacción como globo encima de la ficha de quien la manda (p = índice o null). */
+/** En una partida local, ¿quién manda el mensaje? El único humano, o el humano al que le toca, o el primero. */
+function localAuthor() {
+  const humans = presenter.players.filter(p => !p.cpu);
+  if (humans.length === 1) return humans[0].index;
+  const cur = presenter.players[presenter.current];
+  if (cur && !cur.cpu) return cur.index;
+  return humans[0]?.index ?? null;
+}
+
+/** Muestra un mensaje del chat (de un jugador o de un bot) en el lateral derecho, con su autor (p = índice o null). */
 function showReaction(p, text) {
   // los mensajes de los jugadores salen en el lateral derecho (los avisos del juego van al centro)
   const pl = p != null ? presenter.players[p] : null;
-  const who = pl ? `<span style="color:${pl.color.css}">●</span> ${esc(pl.name)}` : '';
+  const who = pl ? `<i class="dot" style="background:${pl.color.css}"></i><b>${esc(pl.name)}</b>${pl.cpu ? ' 🤖' : ''}` : '';
   ui.chat(who, text, { emoji: isEmojiOnly(text) });
   sfx.pop();
   ui.log(`💬 ${pl ? `<span style="color:${pl.color.css}">●</span> <b>${esc(pl.name)}</b>: ` : ''}${esc(text)}`);

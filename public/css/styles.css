@@ -842,7 +842,9 @@ html { font-size: 18px; }
 #chat-feed .tst small { display: block; font-size: .82rem; font-weight: 600; opacity: .85; margin-top: 2px; }
 #chat-feed .tst:not(:first-child) { opacity: .82; }
 #chat-feed .tst.out:not(:first-child) { opacity: 0; }
-#chat-feed .tst .who { margin: 0 0 2px; font-size: .74rem; font-weight: 700; opacity: 1; }
+#chat-feed .tst .who { display: flex; align-items: center; gap: 6px; margin: 0 0 3px; font-size: .85rem; font-weight: 600; opacity: 1; }
+#chat-feed .tst .who b { color: #ffd88a; }
+#chat-feed .tst .who .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px rgba(255,255,255,.75); }
 #chat-feed .tst.emoji .tst-t { font-size: 2rem; line-height: 1.1; }
 #toast.big.show { animation: luckyPulse 1s ease-in-out 3; }
 @keyframes luckyPulse { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.08); } }

@@ -16,6 +16,7 @@ import {
 } from '../public/js/config.js';
 import { Engine } from '../public/js/engine.js';
 import { MatchHistory } from '../public/js/history.js';
+import { addBotChat } from '../public/js/botchat.js';
 import { publicProfile, ownProfile } from './profiles.js';
 
 const CPU_DELAY = Number(process.env.CPU_DELAY_MS) || 700;      // ms antes de que tire la CPU
@@ -493,6 +494,7 @@ class Room {
     this.clearTimers();
     this.seq++;
     for (const ev of events) { try { this.history?.record(ev); } catch (err) { console.error('historial:', err.message); } }
+    events = addBotChat(events, this.players);   // los bots comentan la jugada (lo decide el servidor: todos ven lo mismo)
     this.broadcast({ t: 'events', seq: this.seq, events, actor: this.engine.actor });
     if (this.engine.phase === 'over') {
       this.status = 'finished';

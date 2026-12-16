@@ -854,7 +854,9 @@ html { font-size: 18px; }
 #chat-feed .tst small { display: block; font-size: .82rem; font-weight: 600; opacity: .85; margin-top: 2px; }
 #chat-feed .tst:not(:first-child) { opacity: .82; }
 #chat-feed .tst.out:not(:first-child) { opacity: 0; }
-#chat-feed .tst .who { margin: 0 0 2px; font-size: .74rem; font-weight: 700; opacity: 1; }
+#chat-feed .tst .who { display: flex; align-items: center; gap: 6px; margin: 0 0 3px; font-size: .85rem; font-weight: 600; opacity: 1; }
+#chat-feed .tst .who b { color: #ffd88a; }
+#chat-feed .tst .who .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px rgba(255,255,255,.75); }
 #chat-feed .tst.emoji .tst-t { font-size: 2rem; line-height: 1.1; }
 #toast.big.show { animation: luckyPulse 1s ease-in-out 3; }
 @keyframes luckyPulse { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.08); } }
@@ -2930,6 +2932,119 @@ class Engine {
     }
     ev.push({ t: 'turn', p: this.current });
   }
+}
+
+// ===== botchat.js =====
+// Los bots también hablan 🤖💬: según lo que pasa en la jugada, algún bot manda una de las frases del chat.
+// Función pura: la usan el servidor (en línea, para que todos vean lo mismo) y la partida local.
+// Agrega eventos { t:'say', p, text } justo después del evento que los provoca, así el mensaje
+// aparece en el momento en que se ve la jugada.
+
+
+const [CHINGA, CALAJO, JIJI, MAMASTE, SPTM, NOMBRE, APOCO] = REACTION_PHRASES;
+
+const MAX_PER_PLAY = 2;      // como mucho 2 mensajes de bots por jugada (para que no sea spam)
+const LONG_LADDER = 15;      // una escalera de 15 casillas o más ya es "te mamaste"
+
+/**
+ * events: eventos del motor · players: [{ cpu }] (los bots son los cpu)
+ * Devuelve una lista nueva con los { t:'say' } intercalados.
+ */
+function addBotChat(events, players, rng = Math.random) {
+  const bots = players.map((p, i) => (p.cpu ? i : -1)).filter(i => i >= 0);
+  if (!bots.length) return events;
+  const out = [];
+  const spoke = new Set();
+  let said = 0;
+  const pick = arr => arr[Math.floor(rng() * arr.length)];
+  const isBot = i => i != null && players[i]?.cpu;
+
+  /** El bot i dice `text` con probabilidad `chance` (si no ha hablado en esta jugada). */
+  const say = (i, text, chance = 1) => {
+    if (!isBot(i) || spoke.has(i) || said >= MAX_PER_PLAY || rng() >= chance) return false;
+    spoke.add(i);
+    said++;
+    out.push({ t: 'say', p: i, text, bot: true });
+    return true;
+  };
+  /** Algún bot (que no sea `not`) se burla o comenta. */
+  const someBot = (text, chance, ...not) => {
+    const free = bots.filter(i => !not.includes(i) && !spoke.has(i));
+    if (free.length) say(pick(free), text, chance);
+  };
+  /** A alguien le fue mal: si es bot se queja; otro bot se ríe. */
+  const ouch = (victim, complaint, chance = 0.9) => {
+    say(victim, complaint, chance);
+    someBot(JIJI, 0.7, victim);
+  };
+
+  for (const e of events) {
+    out.push(e);
+    switch (e.t) {
+      case 'snake':
+        ouch(e.p, CALAJO);
+        break;
+      case 'pipe':
+        if (e.to < e.from) ouch(e.p, CALAJO, 0.6);
+        break;
+      case 'move': {
+        // retrocede (duelo de avance y retroceso, ¡para atrás!…)
+        const to = e.path[e.path.length - 1];
+        if (to < e.from && !e.bounced) ouch(e.p, CALAJO, 0.6);
+        break;
+      }
+      case 'toStart':
+        ouch(e.p, pick([CHINGA, CALAJO]));
+        break;
+      case 'ladder':
+        if (e.to - e.from >= LONG_LADDER) someBot(MAMASTE, 0.6, e.p);
+        break;
+      case 'duelResult':
+        // el bot que pierde se enoja; a veces el que gana se ríe
+        say(e.loser, pick([CHINGA, CALAJO]), 0.95);
+        say(e.winner, JIJI, 0.35);
+        break;
+      case 'mystery':
+        if (e.key === 'allTo') someBot(NOMBRE, 0.95);
+        else if (e.key === 'shuffle' && e.moves?.length) someBot(NOMBRE, 0.5);
+        else if ((e.key === 'swap' || e.key === 'swapMe') && e.moves?.length) {
+          // al que le tocó perder lugar con el intercambio
+          const loser = e.moves.find(m => m.to < m.from);
+          if (loser) say(loser.p, NOMBRE, 0.6);
+        }
+        break;
+      case 'hook':
+        if (e.effect === 'bat') {
+          if (e.resisted) say(e.target, SPTM, 0.6);
+          else say(e.target, pick([APOCO, CHINGA]), 0.8);
+          someBot(JIJI, 0.5, e.target, e.p);
+        }
+        break;
+      case 'cannonShot':
+      case 'cannon':
+        if (e.dodged) say(e.target, SPTM, 0.7);
+        else (e.hit || []).forEach(i => say(i, pick([APOCO, SPTM]), 0.6));
+        break;
+      case 'rocket':
+        (e.hits || []).forEach(h => say(h.p, h.p === e.p ? CALAJO : pick([APOCO, NOMBRE]), 0.5));
+        break;
+      case 'bomb':
+        ouch(e.p, CALAJO, 0.8);
+        break;
+      case 'bombDefused':
+        someBot(MAMASTE, 0.4, e.p);
+        break;
+      case 'lucky':
+        someBot(MAMASTE, 0.8, e.p);
+        say(e.p, SPTM, 0.6);
+        break;
+      case 'win':
+        say(e.p, JIJI, 0.6);
+        someBot(pick([NOMBRE, CHINGA]), 0.9, e.p);
+        break;
+    }
+  }
+  return said ? out : events;
 }
 
 // ===== utils.js =====
@@ -6713,6 +6828,11 @@ class Presenter {
         this.ui.log(`${e.lucky ? '🍀' : '✨'} ${this.name(e.p)} tira otra vez`);
         if (!e.lucky) this.ui.toast('¡Turno extra!', e.multi ? 'Todos los dados iguales' : 'Sacaste 6');
         break;
+      case 'say':
+        // un bot comenta la jugada (sale en el chat de la derecha, como los mensajes de los jugadores)
+        this.onSay?.(e.p, e.text);
+        await wait(0.15);
+        break;
       case 'lucky':
         // 🍀 0.01%: al terminar en una casilla le toca un tiro más
         this.focus = p.pawn.group;
@@ -7693,6 +7813,7 @@ class Presenter {
 
 
 
+
 class LocalMatch {
   constructor(presenter) {
     this.presenter = presenter;
@@ -7710,7 +7831,7 @@ class LocalMatch {
 
   async run(events) {
     this.acting = true;
-    await this.presenter.play(events);
+    await this.presenter.play(addBotChat(events, this.engine.players));   // los bots comentan la jugada
     this.acting = false;
     if (!this.stopped) this.next();
   }
@@ -9061,6 +9182,7 @@ function requestAct(choice) {
   else online.requestAct(choice);
 }
 presenter.onRobotChoose = choice => requestAct(choice);
+presenter.onSay = (p, text) => showReaction(p, text);   // los bots comentan la jugada
 ui.onAct = () => requestAct();
 $('#btn-roll').addEventListener('click', () => requestAct());
 
@@ -9151,7 +9273,7 @@ function sendReaction(raw) {
   if (mode === 'online') {
     if (!online.sendReact(text)) return;
   } else {
-    showReaction(null, text);    // en local todos comparten el dispositivo: sin nombre
+    showReaction(localAuthor(), text);    // en local: el jugador humano (el del turno si hay varios)
   }
   toggleReactPanel(false);
   $('#react-input').value = '';
@@ -9177,11 +9299,20 @@ document.addEventListener('pointerdown', e => {
 
 const isEmojiOnly = t => /^(\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|\ufe0f|[❓?!¡¿]|\s)+$/u.test(t) && [...t].length <= 6;
 
-/** Muestra una reacción como globo encima de la ficha de quien la manda (p = índice o null). */
+/** En una partida local, ¿quién manda el mensaje? El único humano, o el humano al que le toca, o el primero. */
+function localAuthor() {
+  const humans = presenter.players.filter(p => !p.cpu);
+  if (humans.length === 1) return humans[0].index;
+  const cur = presenter.players[presenter.current];
+  if (cur && !cur.cpu) return cur.index;
+  return humans[0]?.index ?? null;
+}
+
+/** Muestra un mensaje del chat (de un jugador o de un bot) en el lateral derecho, con su autor (p = índice o null). */
 function showReaction(p, text) {
   // los mensajes de los jugadores salen en el lateral derecho (los avisos del juego van al centro)
   const pl = p != null ? presenter.players[p] : null;
-  const who = pl ? `<span style="color:${pl.color.css}">●</span> ${esc(pl.name)}` : '';
+  const who = pl ? `<i class="dot" style="background:${pl.color.css}"></i><b>${esc(pl.name)}</b>${pl.cpu ? ' 🤖' : ''}` : '';
   ui.chat(who, text, { emoji: isEmojiOnly(text) });
   sfx.pop();
   ui.log(`💬 ${pl ? `<span style="color:${pl.color.css}">●</span> <b>${esc(pl.name)}</b>: ` : ''}${esc(text)}`);

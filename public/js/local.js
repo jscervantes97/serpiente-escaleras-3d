@@ -1,5 +1,6 @@
 // Partida en este dispositivo: el motor corre en el navegador.
 import { Engine } from './engine.js';
+import { addBotChat } from './botchat.js';
 import { wait } from './utils.js';
 
 export class LocalMatch {
@@ -19,7 +20,7 @@ export class LocalMatch {
 
   async run(events) {
     this.acting = true;
-    await this.presenter.play(events);
+    await this.presenter.play(addBotChat(events, this.engine.players));   // los bots comentan la jugada
     this.acting = false;
     if (!this.stopped) this.next();
   }
