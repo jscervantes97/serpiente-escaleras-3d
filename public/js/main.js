@@ -154,6 +154,16 @@ document.querySelectorAll('[data-go]').forEach(b =>
 
 $('#btn-local').addEventListener('click', () => { sfx.unlock(); showScreen('setup'); });
 $('#btn-online').addEventListener('click', () => { sfx.unlock(); showScreen(online.room ? 'room' : 'lobby'); });
+// 👤 Mi perfil: lleva al lobby, donde está la tarjeta del perfil (o el formulario para entrar)
+$('#btn-myprofile').addEventListener('click', () => {
+  sfx.unlock();
+  showScreen('lobby');
+  const target = online.profile ? $('#profile-card') : $('#profile-form');
+  target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (!online.profile) setTimeout(() => $('#lobby-name').focus(), 150);
+});
+// el resumen del perfil en el inicio abre las estadísticas
+$('#profile-chip').addEventListener('click', () => { sfx.unlock(); if (online.profile) online.openStats(); });
 
 function enterGame(b, resumed = false) {
   showScreen('game');

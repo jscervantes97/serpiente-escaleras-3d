@@ -968,3 +968,11 @@ html { font-size: 18px; }
   .st-big { grid-template-columns: repeat(3, 1fr); }
   .st-big span:nth-child(n+4) { grid-column: span 1; }
 }
+
+/* resumen del perfil en el inicio: se puede tocar para ver las estadísticas */
+button.profile-chip { border: 0; font: inherit; cursor: pointer; transition: background .15s, transform .1s; }
+button.profile-chip:hover { background: #e6e8f3; }
+button.profile-chip:active { transform: scale(.97); }
+button.profile-chip.hidden { display: none; }
+.profile-chip .chip-go { margin-left: 4px; }
+#btn-myprofile { width: 100%; margin-top: 10px; }

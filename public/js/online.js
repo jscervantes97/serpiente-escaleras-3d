@@ -120,6 +120,7 @@ export class OnlineClient {
     badge.textContent = map[s];
     badge.className = `badge ${s}`;
     $('#btn-online').disabled = !this.available;
+    $('#btn-myprofile').disabled = !this.available;
     document.querySelectorAll('.lobby-online').forEach(el => {
       el.textContent = s === 'online' ? el.textContent : map[s];
     });
@@ -394,7 +395,8 @@ export class OnlineClient {
     const p = this.profile;
     const stats = p ? `🪙 <b>${p.points}</b> pts · 🎮 ${p.gamesPlayed} · 🏆 ${p.wins}` : '';
     $('#profile-chip').classList.toggle('hidden', !p);
-    if (p) $('#profile-chip').innerHTML = `👤 <b>${esc(p.name)}</b> · ${stats}`;
+    if (p) $('#profile-chip').innerHTML = `👤 <b>${esc(p.name)}</b> · ${stats} <span class="chip-go">📊</span>`;
+    $('#btn-myprofile').textContent = p ? '👤 Mi perfil' : '👤 Entrar a mi cuenta';
     $('#profile-card').classList.toggle('hidden', !p);
     $('#profile-form').classList.toggle('hidden', !!p);
     if (!p) return;

@@ -980,6 +980,14 @@ html { font-size: 18px; }
   .st-big { grid-template-columns: repeat(3, 1fr); }
   .st-big span:nth-child(n+4) { grid-column: span 1; }
 }
+
+/* resumen del perfil en el inicio: se puede tocar para ver las estadísticas */
+button.profile-chip { border: 0; font: inherit; cursor: pointer; transition: background .15s, transform .1s; }
+button.profile-chip:hover { background: #e6e8f3; }
+button.profile-chip:active { transform: scale(.97); }
+button.profile-chip.hidden { display: none; }
+.profile-chip .chip-go { margin-left: 4px; }
+#btn-myprofile { width: 100%; margin-top: 10px; }
 </style>
   <script type="importmap">
     {
@@ -998,12 +1006,13 @@ html { font-size: 18px; }
     <div class="card center">
       <h1>🐍 Serpientes <span>&</span> Escaleras 🪜</h1>
       <p class="subtitle">Edición 3D</p>
-      <div id="profile-chip" class="profile-chip hidden"></div>
+      <button id="profile-chip" class="profile-chip hidden" type="button" title="Ver mis estadísticas"></button>
       <button id="btn-local" class="btn primary big">🎮 Jugar en este dispositivo</button>
       <button id="btn-online" class="btn big secondary">
         🌐 Jugar en línea
         <span id="online-badge" class="badge">● conectando…</span>
       </button>
+      <button id="btn-myprofile" class="btn big">👤 Entrar a mi cuenta</button>
       <p class="note">En línea: crea una sala, comparte el código y juega con tus amigos desde su celular o computadora.</p>
     </div>
   </div>
@@ -7850,6 +7859,7 @@ class OnlineClient {
     badge.textContent = map[s];
     badge.className = `badge ${s}`;
     $('#btn-online').disabled = !this.available;
+    $('#btn-myprofile').disabled = !this.available;
     document.querySelectorAll('.lobby-online').forEach(el => {
       el.textContent = s === 'online' ? el.textContent : map[s];
     });
@@ -8124,7 +8134,8 @@ class OnlineClient {
     const p = this.profile;
     const stats = p ? `🪙 <b>${p.points}</b> pts · 🎮 ${p.gamesPlayed} · 🏆 ${p.wins}` : '';
     $('#profile-chip').classList.toggle('hidden', !p);
-    if (p) $('#profile-chip').innerHTML = `👤 <b>${esc(p.name)}</b> · ${stats}`;
+    if (p) $('#profile-chip').innerHTML = `👤 <b>${esc(p.name)}</b> · ${stats} <span class="chip-go">📊</span>`;
+    $('#btn-myprofile').textContent = p ? '👤 Mi perfil' : '👤 Entrar a mi cuenta';
     $('#profile-card').classList.toggle('hidden', !p);
     $('#profile-form').classList.toggle('hidden', !!p);
     if (!p) return;
@@ -8678,6 +8689,16 @@ document.querySelectorAll('[data-go]').forEach(b =>
 
 $('#btn-local').addEventListener('click', () => { sfx.unlock(); showScreen('setup'); });
 $('#btn-online').addEventListener('click', () => { sfx.unlock(); showScreen(online.room ? 'room' : 'lobby'); });
+// 👤 Mi perfil: lleva al lobby, donde está la tarjeta del perfil (o el formulario para entrar)
+$('#btn-myprofile').addEventListener('click', () => {
+  sfx.unlock();
+  showScreen('lobby');
+  const target = online.profile ? $('#profile-card') : $('#profile-form');
+  target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (!online.profile) setTimeout(() => $('#lobby-name').focus(), 150);
+});
+// el resumen del perfil en el inicio abre las estadísticas
+$('#profile-chip').addEventListener('click', () => { sfx.unlock(); if (online.profile) online.openStats(); });
 
 function enterGame(b, resumed = false) {
   showScreen('game');
