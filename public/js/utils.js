@@ -1,6 +1,7 @@
 // Utilidades de animación
 
-export const settings = { speed: 1 };
+// moveAnim: animar el movimiento de las fichas casilla por casilla (se puede apagar en el menú)
+export const settings = { speed: 1, moveAnim: true };
 
 export const ease = {
   linear: t => t,

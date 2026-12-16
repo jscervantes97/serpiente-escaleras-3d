@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { Board, slotOffset, startSlot } from './board.js';
 import { Pawn } from './pawn.js';
 import { sfx } from './audio.js';
-import { wait, esc, tween, ease } from './utils.js';
+import { wait, esc, tween, ease, settings } from './utils.js';
+import { MatchHistory } from './history.js';
 import { DUEL_MODES, PLAYER_COLORS, MYSTERY_EVENTS, MYSTERY_ZONES, FROG_DIRS, CANNON_MODES, HOOK_MODES, HOOK_EFFECTS, ROCKET_MODES, ROCKET_COUNTRIES, STUN_BLOCKED, CELL as CELL_SIZE, TILE_TOP as TILE_LIFT } from './config.js';
 import { frogPath } from './engine.js';
 
@@ -51,6 +52,7 @@ export class Presenter {
     this.token = 0;
     this.canAct = () => false;   // ¿el usuario de este dispositivo puede tirar por el jugador i?
     this.onWin = null;
+    this.history = new MatchHistory();   // historial de movimientos y duelos de la partida
   }
 
   get busy() { return this.pending > 0; }
@@ -69,6 +71,8 @@ export class Presenter {
     this.ui.robot.hide();
     this.ui.wires.hide();
     this.ui.aim.hide();
+    this.ui.history?.hide();
+    this.ui.clearToasts?.();
     this.setReticle(null);
     this.board?.clearPreview();
     this.focus = null;
@@ -86,13 +90,17 @@ export class Presenter {
       pawn: new Pawn(this.scene, PLAYER_COLORS[p.color].hex, p.piece),
     }));
     this.layoutCell(0, true);
+    this.history.reset(this.players);
     this.ui.clearLog();
     const d = options.dice || 1;
     this.ui.log(`¡Comienza la partida! Llega primero a la casilla <b>${this.total}</b> · ${d} dado${d > 1 ? 's' : ''}.`);
     this.refresh();
   }
 
-  refresh(current = this.current) { this.ui.renderPlayers(this.players, current, this.total); }
+  refresh(current = this.current) {
+    this.ui.renderPlayers(this.players, current, this.total);
+    this.ui.history?.refresh();
+  }
 
   /** Reanuda una partida en curso con el estado que manda el servidor (reconexión). */
   restore(snap) {
@@ -151,6 +159,7 @@ export class Presenter {
     const run = this.queue.then(async () => {
       for (let i = 0; i < events.length; i++) {
         if (token !== this.token) return;
+        try { this.history.record(events[i]); } catch (err) { console.error('Historial', err); }
         try {
           await this.handle(events[i], events[i + 1]);
         } catch (err) {
@@ -245,13 +254,21 @@ export class Presenter {
         this.ui.toast('🪜 ¡Escalera!', `${e.from} → ${e.to}`);
         this.ui.log(`🪜 ${this.name(e.p)} sube de ${e.from} a <b>${e.to}</b>`);
         sfx.ladder();
-        await Promise.all([
-          this.board.highlight('ladder', e.from, true),
-          p.pawn.hopTo(ladder.curve.getPointAt(0).add(new THREE.Vector3(0, 0.04, 0)), 0.18, 0.25),
-        ]);
-        await p.pawn.followCurve(ladder.curve, 0.5 + ladder.length * 0.13, { lift: 0.04 });
-        this.board.highlight('ladder', e.from, false);
-        await p.pawn.hopTo(this.board.cellPosition(e.to), 0.18, 0.2);
+        if (!settings.moveAnim) {
+          // sin animación de movimiento: se ve la escalera y la ficha aparece arriba
+          await this.board.highlight('ladder', e.from, true);
+          await wait(0.35);
+          p.pawn.position.copy(this.board.cellPosition(e.to));
+          this.board.highlight('ladder', e.from, false);
+        } else {
+          await Promise.all([
+            this.board.highlight('ladder', e.from, true),
+            p.pawn.hopTo(ladder.curve.getPointAt(0).add(new THREE.Vector3(0, 0.04, 0)), 0.18, 0.25),
+          ]);
+          await p.pawn.followCurve(ladder.curve, 0.5 + ladder.length * 0.13, { lift: 0.04 });
+          this.board.highlight('ladder', e.from, false);
+          await p.pawn.hopTo(this.board.cellPosition(e.to), 0.18, 0.2);
+        }
         p.pos = e.to;
         this.board.flashTile(e.to, 0x9cff9c);
         this.refresh();
@@ -263,13 +280,20 @@ export class Presenter {
         this.ui.toast('🐍 ¡Serpiente!', `${e.from} → ${e.to}`);
         this.ui.log(`🐍 ${this.name(e.p)} baja de ${e.from} a <b>${e.to}</b>`);
         sfx.snake();
-        await Promise.all([
-          this.board.highlight('snake', e.from, true),
-          p.pawn.hopTo(snake.curve.getPointAt(0).add(new THREE.Vector3(0, 0.12, 0)), 0.2, 0.3),
-        ]);
-        await p.pawn.followCurve(snake.curve, 0.7 + snake.length * 0.14, { lift: 0.12, wobble: 0.25 });
-        this.board.highlight('snake', e.from, false);
-        await p.pawn.hopTo(this.board.cellPosition(e.to), 0.18, 0.2);
+        if (!settings.moveAnim) {
+          await this.board.highlight('snake', e.from, true);
+          await wait(0.35);
+          p.pawn.position.copy(this.board.cellPosition(e.to));
+          this.board.highlight('snake', e.from, false);
+        } else {
+          await Promise.all([
+            this.board.highlight('snake', e.from, true),
+            p.pawn.hopTo(snake.curve.getPointAt(0).add(new THREE.Vector3(0, 0.12, 0)), 0.2, 0.3),
+          ]);
+          await p.pawn.followCurve(snake.curve, 0.7 + snake.length * 0.14, { lift: 0.12, wobble: 0.25 });
+          this.board.highlight('snake', e.from, false);
+          await p.pawn.hopTo(this.board.cellPosition(e.to), 0.18, 0.2);
+        }
         p.pos = e.to;
         this.board.flashTile(e.to, 0xff8080);
         this.refresh();
@@ -433,8 +457,18 @@ export class Presenter {
         await this.bomb(p, e, next);
         break;
       case 'extra':
-        this.ui.log(`✨ ${this.name(e.p)} tira otra vez`);
-        this.ui.toast('¡Turno extra!', e.multi ? 'Todos los dados iguales' : 'Sacaste 6');
+        this.ui.log(`${e.lucky ? '🍀' : '✨'} ${this.name(e.p)} tira otra vez`);
+        if (!e.lucky) this.ui.toast('¡Turno extra!', e.multi ? 'Todos los dados iguales' : 'Sacaste 6');
+        break;
+      case 'lucky':
+        // 🍀 0.01%: al terminar en una casilla le toca un tiro más
+        this.focus = p.pawn.group;
+        this.board.flashTile(e.cell, 0x7dff7d);
+        sfx.stake();
+        this.ui.toast('🍀 ¡Enhorabuena, es tu día de suerte!', `${this.name(e.p)}, tira un dado más`, { big: true, ms: 5000 });
+        this.ui.log(`🍀 <b>${this.name(e.p)}</b>: ¡enhorabuena, es tu día de suerte! Tira un dado más`);
+        this.confetti.burst(p.pawn.position.clone().add(new THREE.Vector3(0, 0.5, 0)));
+        await p.pawn.celebrate(1);
         break;
       case 'left':
         p.cpu = true;
@@ -579,7 +613,16 @@ export class Presenter {
     }
 
     this.layoutCell(e.at, false, p);
-    for (let k = 0; k < e.path.length; k++) {
+    if (!settings.moveAnim && e.path.length) {
+      // sin animación de movimiento: cae directo en la última casilla
+      if (e.bounces.length) this.ui.toast('¡Rebote!', '🐸 La ranita topó con la orilla');
+      sfx.hop();
+      p.pos = e.path[e.path.length - 1];
+      p.pawn.position.copy(this.board.cellPosition(p.pos));
+      this.refresh();
+      await wait(0.2);
+    }
+    for (let k = 0; settings.moveAnim && k < e.path.length; k++) {
       if (e.bounces.includes(k)) {
         sfx.bounce();
         this.ui.toast('¡Rebote!', '🐸 La ranita topó con la orilla');
@@ -1335,8 +1378,18 @@ export class Presenter {
     this.layoutCell(e.from, false, p);
     this.focus = p.pawn.group;
     const steps = e.path.length;
-    if (steps > 1) p.pawn.setCounter(steps);   // casillas que faltan, encima de la ficha
-    for (let k = 0; k < e.path.length; k++) {
+    if (!settings.moveAnim) {
+      // sin animación de movimiento: la ficha aparece directo en su casilla
+      const cell = e.path[e.path.length - 1];
+      if (e.bounced) { sfx.bounce(); this.ui.toast('¡Rebote!'); }
+      sfx.hop();
+      p.pawn.position.copy(cell === 0 ? this.board.cellPosition(0).add(startSlot(p.index)) : this.board.cellPosition(cell));
+      p.pos = cell;
+      this.refresh();
+      await wait(0.15);
+    }
+    if (steps > 1 && settings.moveAnim) p.pawn.setCounter(steps);   // casillas que faltan, encima de la ficha
+    for (let k = 0; settings.moveAnim && k < e.path.length; k++) {
       const cell = e.path[k];
       if (k > 0) p.pawn.counter && p.pawn.setCounter(steps - k);
       if (k > 0 && e.path[k - 1] === total && e.bounced) {

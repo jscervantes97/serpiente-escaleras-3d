@@ -56,6 +56,8 @@ export class Board {
     this.tiles = [];        // meshes de casillas (para raycast)
     this.tileMats = {};     // n -> material superior
     this.ladders = {};      // inicio -> { to, curve, length }
+    this.ladderFrom = {};   // destino -> inicio (para marcar en la casilla de llegada de dónde viene)
+    Object.entries(layout.ladders).forEach(([a, b]) => { this.ladderFrom[+b] = +a; });
     this.snakes = {};       // cabeza -> { to, curve, length }
     this.pipes = {};        // casilla -> { group }
     this.pipeSet = new Set(layout.pipes);
@@ -369,6 +371,11 @@ export class Board {
       g.fillText('1', 64, 52);
       g.font = 'bold 26px Fredoka, sans-serif';
       g.fillText('INICIO', 64, 102);
+    } else if (this.layout.ladders[n] != null || this.ladderFrom[n] != null) {
+      // escalera: cinta verde en el INICIO (a dónde sube) y naranja en el DESTINO (de dónde viene)
+      g.font = `bold ${n >= 100 ? 42 : 52}px Fredoka, sans-serif`;
+      g.fillText(String(n), 64, 50);
+      this.drawLadderRibbon(g, n);
     } else {
       g.font = `bold ${n >= 100 ? 50 : 64}px Fredoka, sans-serif`;
       g.fillText(String(n), 64, 66);
@@ -378,6 +385,53 @@ export class Board {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     return tex;
+  }
+
+  /** Cinta en la parte baja de la casilla: 🪜 SUBE A x (inicio) o 🪜 LLEGA DE x (destino). */
+  drawLadderRibbon(g, n) {
+    const start = this.layout.ladders[n] != null;
+    const text = start ? `▲ SUBE A ${this.layout.ladders[n]}` : `★ LLEGA DE ${this.ladderFrom[n]}`;
+    g.save();
+    g.fillStyle = start ? '#1f9d55' : '#e8730c';
+    g.fillRect(4, 80, 120, 34);
+    g.strokeStyle = 'rgba(255,255,255,0.85)';
+    g.lineWidth = 2;
+    g.strokeRect(5, 81, 118, 32);
+    g.fillStyle = '#ffffff';
+    let fs = 21;
+    do { g.font = `bold ${fs}px Fredoka, sans-serif`; } while (g.measureText(text).width > 112 && --fs > 11);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, 64, 98);
+    g.restore();
+  }
+
+  /** Letrero flotante (sprite) con texto, para marcar el inicio y el destino de una escalera. */
+  makeLabel(title, big, color) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = color;
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 6;
+    g.beginPath();
+    g.roundRect ? g.roundRect(6, 6, 244, 104, 26) : g.rect(6, 6, 244, 104);
+    g.fill();
+    g.stroke();
+    g.beginPath(); g.moveTo(112, 108); g.lineTo(128, 126); g.lineTo(144, 108); g.closePath(); g.fill();   // piquito hacia la casilla
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'bold 30px Fredoka, sans-serif';
+    g.fillText(title, 128, 38);
+    g.font = 'bold 40px Fredoka, sans-serif';
+    g.fillText(big, 128, 80);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    s.scale.set(1.1, 0.55, 1);
+    s.renderOrder = 5;
+    return s;
   }
 
   /**
@@ -510,6 +564,12 @@ export class Board {
       rung.castShadow = true;
       group.add(rung);
     }
+    // letreros de INICIO y DESTINO: aparecen junto con la escalera (al usarla o al pasar el mouse)
+    const startLabel = this.makeLabel('🪜 INICIO', `sube a ${to}`, '#1f9d55');
+    startLabel.position.set(S.x, baseY + 0.95, S.z);
+    const endLabel = this.makeLabel('🏁 DESTINO', `viene de ${from}`, '#e8730c');
+    endLabel.position.set(E.x, baseY + 0.95, E.z);
+    group.add(startLabel, endLabel);
     this.group.add(group);
 
     // puntas de la escalera (siempre visibles): un pedacito abajo y otro arriba
@@ -698,7 +758,7 @@ export class Board {
    */
   peek(n) {
     if (this.peeking === n) return;
-    const groupOf = c => (this.ladders[c] || this.snakes[c])?.group;
+    const groupOf = c => (this.ladders[c] || this.snakes[c] || this.ladders[this.ladderFrom[c]])?.group;
     const prev = groupOf(this.peeking);
     if (prev && !prev.userData.ghost.active) this.setOpacity(prev, IDLE_OPACITY);
     this.peeking = n;
@@ -1237,7 +1297,8 @@ export class Board {
   describeCell(n) {
     const L = this.layout;
     if (n === this.total) return '🏆 ¡la meta!';
-    if (L.ladders[n] != null) return `🪜 sube a ${L.ladders[n]}`;
+    if (L.ladders[n] != null) return `🪜 inicio de escalera: sube a ${L.ladders[n]}`;
+    if (this.ladderFrom[n] != null && L.snakes[n] == null && !this.pipeSet.has(n)) return `🏁 destino de la escalera que viene de ${this.ladderFrom[n]}`;
     if (L.snakes[n] != null) return `🐍 baja a ${L.snakes[n]}`;
     if (this.pipeSet.has(n)) return '🧪 tubo de cristal';
     if (this.robotSet.has(n)) return '🤖 ranita robot';

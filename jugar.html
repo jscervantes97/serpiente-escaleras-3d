@@ -236,13 +236,6 @@ h2 { margin: 0; font-size: 1.35rem; }
 .hint { color: rgba(255,255,255,.6); font-size: .8rem; margin-top: 6px; }
 kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; font-family: inherit; }
 
-#toast {
-  position: fixed; top: 24%; left: 50%; transform: translate(-50%, -50%) scale(.6); width: max-content; max-width: 92vw;
-  font-size: 2.1rem; font-weight: 700; color: #fff; text-align: center; pointer-events: none;
-  text-shadow: 0 4px 16px rgba(0,0,0,.65); opacity: 0; transition: opacity .25s, transform .25s; z-index: 15;
-}
-#toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-#toast small { display: block; font-size: 1.05rem; font-weight: 600; opacity: .92; }
 
 #tooltip {
   position: fixed; pointer-events: none; background: rgba(12,18,40,.88); color: #fff; padding: 5px 10px;
@@ -487,10 +480,8 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   #top-actions { gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 132px; }
   #react-panel { top: calc(var(--gap) + var(--safe-t) + 92px); }
   .icon-btn { width: 40px; height: 40px; font-size: 1rem; }
-  #toast { font-size: 1.5rem; top: 30%; }
   #spoon-sign .sign-board { font-size: 1.6rem; padding: 10px 18px 12px; }
   .banner { top: auto; bottom: calc(118px + var(--safe-b)); }
-  #toast small { font-size: .9rem; }
   #duel, #mystery, #draw, #frog { top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
   .draw-row { padding: 3px 8px; }
   .draw-row .v { font-size: 1.1rem; }
@@ -517,7 +508,6 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   .frog-grid { grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(3, 30px); gap: 3px; }
   .frog-grid .fc { font-size: 1rem; border-radius: 8px; }
   .stake-desc { display: none; }
-  #toast { top: 40%; }
 }
 
 /* ---------- Perfil (sesión) ---------- */
@@ -834,6 +824,117 @@ html { font-size: 18px; }
   .wires-row { height: 80px; }
   .wire .w-top, .wire .w-bot { height: 32px; }
 }
+
+/* ---------- Avisos en el lateral derecho (se apilan; el más nuevo arriba) ---------- */
+#toasts {
+  position: fixed; top: calc(72px + var(--safe-t)); right: calc(var(--gap) + var(--safe-r)); z-index: 15;
+  width: min(320px, 42vw); display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+#toasts .tst {
+  background: rgba(12, 18, 40, .86); color: #fff; border-radius: 14px; padding: 9px 14px 10px;
+  box-shadow: 0 8px 22px rgba(0,0,0,.35), inset 4px 0 0 var(--accent2);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  font-weight: 700; font-size: 1.05rem; line-height: 1.25;
+  opacity: 0; transform: translateX(40px); transition: opacity .3s, transform .3s cubic-bezier(.2, 1.3, .4, 1);
+}
+#toasts .tst.show { opacity: 1; transform: none; }
+#toasts .tst.out { opacity: 0; transform: translateX(40px); }
+#toasts .tst small { display: block; font-size: .82rem; font-weight: 600; opacity: .85; margin-top: 2px; }
+#toasts .tst:not(:first-child) { opacity: .82; }
+#toasts .tst.out:not(:first-child) { opacity: 0; }
+#toasts .tst.big {
+  background: linear-gradient(135deg, rgba(31, 157, 85, .95), rgba(10, 90, 50, .95)); font-size: 1.2rem;
+  box-shadow: 0 0 0 2px #9cff9c, 0 10px 30px rgba(46, 194, 126, .5);
+}
+#toasts .tst.big.show { animation: luckyPulse 1s ease-in-out 3; }
+@keyframes luckyPulse { 50% { transform: scale(1.05); } }
+
+/* ---------- Ruleta de verdad (rueda con puntero) ---------- */
+.wheel-wrap { position: relative; width: 168px; height: 168px; margin: 10px auto 0; }
+.wheel-wrap.hidden { display: none; }
+.wheel-rot { position: absolute; inset: 0; will-change: transform; }
+.wheel { width: 100%; height: 100%; display: block; filter: drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
+.wheel text { font-family: Fredoka, 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif; }
+.wheel-hub {
+  position: absolute; left: 50%; top: 50%; width: 22%; height: 22%; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6d8, #ffb347 55%, #b46a12); box-shadow: 0 2px 8px rgba(0,0,0,.45);
+}
+.wheel-pointer {
+  position: absolute; left: 50%; top: -8px; width: 0; height: 0; margin-left: -11px; z-index: 2;
+  border-left: 11px solid transparent; border-right: 11px solid transparent; border-top: 24px solid #fff;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); transform-origin: 50% 0;
+}
+.wheel-pointer::after {
+  content: ''; position: absolute; left: -7px; top: -21px;
+  border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 15px solid var(--accent);
+}
+.wheel-pointer.flick { animation: flick .12s ease-out; }
+@keyframes flick { 40% { transform: rotate(-16deg); } }
+.wheel-wrap.locked .wheel { filter: drop-shadow(0 0 14px rgba(255, 209, 102, .85)); }
+.wheel-wrap.mini { width: 96px; height: 96px; margin: 4px auto; }
+.wheel-wrap.mini .wheel-pointer { top: -6px; margin-left: -8px; border-left-width: 8px; border-right-width: 8px; border-top-width: 17px; }
+.wheel-wrap.mini .wheel-pointer::after { display: none; }
+
+/* aguja de la ranita (apunta a la dirección del brinco) */
+.frog-grid .fc.center { position: relative; overflow: visible; }
+.frog-grid .fc.center .needle {
+  position: absolute; left: 50%; top: 50%; width: 6px; height: 64%; margin-left: -3px; margin-top: -64%;
+  border-radius: 3px 3px 1px 1px; background: linear-gradient(#ff4d4d, #b31515); transform-origin: 50% 100%;
+  box-shadow: 0 0 6px rgba(0,0,0,.5); opacity: 0; transition: opacity .2s;
+}
+.frog-grid .fc.center .needle::before {
+  content: ''; position: absolute; left: -5px; top: -8px;
+  border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 10px solid #ff4d4d;
+}
+.frog-grid .fc.center.spinning .needle, .frog-grid .fc.center .needle[style] { opacity: 1; }
+.frog-grid .fc.center.spinning .frog-ico { opacity: .35; }
+
+/* ---------- 📜 Historial ---------- */
+#history { z-index: 26; }
+.history-card { width: min(620px, 100%); display: flex; flex-direction: column; }
+.hist-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.hist-tab {
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 12px; border: 2px solid #e2e5f1;
+  background: #f6f7fb; font: inherit; font-size: .88rem; font-weight: 600; color: var(--ink); cursor: pointer;
+}
+.hist-tab.on { border-color: var(--accent); background: #fff4ec; }
+.hist-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hist-summary .hs { background: #f3f4fa; border-radius: 12px; padding: 8px 10px; font-size: .9rem; }
+.hist-summary .hs > span { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 2px; }
+.hist-summary .hs b { font-size: 1.3rem; }
+.hist-summary .hs small { color: var(--muted); }
+.hist-summary .hs.good { background: #e8f8ef; }
+.hist-summary .hs.bad { background: #fdecec; }
+.hist-summary .muted { color: var(--muted); }
+.hist-rivals table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .88rem; }
+.hist-rivals th, .hist-rivals td { padding: 5px 6px; text-align: center; border-bottom: 1px solid #eceef6; }
+.hist-rivals th:first-child, .hist-rivals td:first-child { text-align: left; }
+.hist-rivals .note { font-size: .76rem; }
+.hist-head { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 0 4px; font-weight: 700; }
+.hist-head small { color: var(--muted); font-weight: 600; }
+.hist-list { max-height: 34vh; overflow-y: auto; border-radius: 12px; background: #f6f7fb; padding: 4px; }
+.he { display: flex; gap: 8px; align-items: baseline; padding: 4px 6px; border-radius: 8px; font-size: .88rem; }
+.he:nth-child(odd) { background: #fff; }
+.he .ht { color: var(--muted); font-size: .72rem; font-weight: 700; min-width: 30px; }
+.he .hi { flex: none; }
+.he.good .hx { color: #1f7a45; }
+.he.bad .hx { color: #b42318; }
+.he.duel .hx, .he.roll .hx { font-weight: 600; }
+
+@media (max-width: 760px) {
+  #toasts { top: calc(var(--gap) + var(--safe-t) + 96px); width: min(230px, 56vw); gap: 6px; }
+  #toasts .tst { font-size: .9rem; padding: 7px 10px 8px; }
+  #toasts .tst small { font-size: .74rem; }
+  .wheel-wrap { width: 124px; height: 124px; margin-top: 6px; }
+  .wheel-wrap.mini { width: 80px; height: 80px; }
+  .hist-summary { grid-template-columns: 1fr; }
+  .hist-list { max-height: 30vh; }
+}
+@media (max-height: 500px) {
+  #toasts { top: calc(8px + var(--safe-t)); right: auto; left: calc(50% + min(190px, 30vw) + 8px); width: min(220px, 26vw); }
+  .wheel-wrap { width: 92px; height: 92px; margin-top: 4px; }
+  .wheel-wrap.mini { width: 70px; height: 70px; }
+}
 </style>
   <script type="importmap">
     {
@@ -932,6 +1033,7 @@ html { font-size: 18px; }
         <button data-s="1.8">Rápida</button>
         <button data-s="3.5">Turbo</button>
       </div>
+      <label class="check"><input type="checkbox" id="opt-anim" checked /> 🏃 Animación de movimiento (la ficha avanza casilla por casilla)</label>
 
       <button id="btn-start" class="btn primary big">¡Jugar!</button>
     </div>
@@ -1057,6 +1159,7 @@ html { font-size: 18px; }
 
     <div id="top-actions">
       <button id="btn-react" class="icon-btn" title="Reacciones (R)" aria-expanded="false">💬</button>
+      <button id="btn-history" class="icon-btn" title="Historial de la partida (H)">📜</button>
       <button id="btn-speed" class="icon-btn" title="Velocidad de animación">1x</button>
       <button id="btn-follow" class="icon-btn" title="Seguir ficha (F)">🎯</button>
       <button id="btn-view" class="icon-btn" title="Vista general (V)">🗺️</button>
@@ -1199,6 +1302,8 @@ html { font-size: 18px; }
         <h2 id="gm-title">Menú</h2>
         <button id="gm-resume" class="btn primary big">▶️ Seguir jugando</button>
         <button id="gm-view" class="btn big">🗺️ Ver todo el tablero</button>
+        <button id="gm-history" class="btn big">📜 Historial de la partida</button>
+        <button id="gm-anim" class="btn big" aria-pressed="true">🏃 Animación de movimiento: activada</button>
         <button id="gm-sound" class="btn big">🔊 Sonido: activado</button>
         <button id="gm-exit" class="btn big danger">🚪 Salir de la partida</button>
       </div>
@@ -1214,7 +1319,22 @@ html { font-size: 18px; }
     </div>
   </div>
 
-  <div id="toast"></div>
+  <div id="toasts" aria-live="polite"></div>
+
+  <!-- ===== Historial de la partida ===== -->
+  <div id="history" class="overlay hidden">
+    <div class="card history-card" role="dialog" aria-modal="true" aria-labelledby="hist-title">
+      <div class="card-head">
+        <h2 id="hist-title">📜 Historial</h2>
+        <button class="back hist-close" aria-label="Cerrar historial">✕</button>
+      </div>
+      <div class="hist-tabs"></div>
+      <div class="hist-summary"></div>
+      <div class="hist-rivals"></div>
+      <div class="hist-head"><span>Movimientos</span><small class="hist-count"></small></div>
+      <div class="hist-list"></div>
+    </div>
+  </div>
   <div id="tooltip"></div>
 
   <!-- ===== Ganador ===== -->
@@ -1227,6 +1347,7 @@ html { font-size: 18px; }
       <div id="win-points" class="hidden"></div>
       <div class="row">
         <button id="btn-again" class="btn primary">Jugar de nuevo</button>
+        <button id="btn-win-history" class="btn">📜 Historial</button>
         <button id="btn-tomenu" class="btn">Menú</button>
       </div>
     </div>
@@ -1800,6 +1921,9 @@ const BOMB_WIRES = [2, 5];    // la bomba trae de 2 a 5 cables (hay que cortar l
 const BOMB_MAX_JUMPS = 3;     // te lanza de 1 a 3 casillas a la redonda
 const BOMB_STUN = [2, 4];     // y quedas aturdido de 2 a 4 turnos
 
+// Día de suerte 🍀: al terminar el movimiento en una casilla, 0.01% de que te toque un tiro extra
+const LUCKY_CHANCE = 0.0001;
+
 // Cohete 🚀: cae en cualquier parte del tablero y aturde a todos en una zona cuadrada
 const ROCKET_AREA = [2, 5];   // de 2×2 a 5×5 casillas
 const ROCKET_STUN = [1, 5];
@@ -1887,7 +2011,8 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'frozenSkip', p, unfreeze, kind:'ice'|'stun' }   pierde el turno (congelado en duelo o aturdido)
   { t:'cannon', p, at, mode:'shoot', target, hit:[target], turns }   bala directa a un jugador al azar
   { t:'bomb', p, at, dir, jumps, path, bounces, turns }   bomba escondida: lo lanza y queda aturdido
-  { t:'extra', p, multi }
+  { t:'extra', p, multi, lucky? }              lucky: el tiro extra es por el día de suerte
+  { t:'lucky', p, cell }                       🍀 día de suerte (0.01%): tira un dado más al terminar el turno
   { t:'win', p, stats }
   { t:'mystery', p, cell, key, moves:[{p, from, to}], blocked:[p], target?, pair?, zone?, cell?, roll? }
                                                blocked: aturdidos/congelados a los que no se pudo mover
@@ -2011,6 +2136,7 @@ class Engine {
     p.stats.rolls++;
     this.mysteryHit = false;
     this.forceDuel = false;
+    this.lucky = false;
     ev.push({ t: 'dice', p: pi, values, ctx: 'move' });
     this.canPause = true;
     const moved = this.move(p, sum(values), ev);
@@ -2024,6 +2150,13 @@ class Engine {
     const p = this.players[pi];
     const { values, moved } = this.turnCtx;
     if (this.checkWin(ev)) return ev;
+
+    // 🍀 día de suerte: al quedar en una casilla (sin estar aturdido), 0.01% de tirar un dado más
+    const luck = this.options.luckyChance ?? LUCKY_CHANCE;
+    if (moved && !(p.frozen > 0) && p.pos > 0 && p.pos < this.total && this.rng() < luck) {
+      this.lucky = true;
+      ev.push({ t: 'lucky', p: pi, cell: p.pos });
+    }
 
     const duels = this.options.duels || this.forceDuel;   // el cañón arma el duelo aunque estén apagados
     if (moved && !this.mysteryHit && duels && p.pos > 0 && p.pos < this.total) {
@@ -2696,9 +2829,11 @@ class Engine {
   endTurn(values, ev) {
     const n = this.players.length;
     const p = this.players[this.current];
-    const extra = this.options.sixExtra && !p.frozen &&
-      (values.length === 1 ? values[0] === 6 : values.every(v => v === values[0]));
-    if (extra) ev.push({ t: 'extra', p: this.current, multi: values.length > 1 });
+    const lucky = !!this.lucky && !p.frozen;
+    this.lucky = false;
+    const extra = lucky || (this.options.sixExtra && !p.frozen &&
+      (values.length === 1 ? values[0] === 6 : values.every(v => v === values[0])));
+    if (extra) ev.push({ t: 'extra', p: this.current, multi: values.length > 1, ...(lucky ? { lucky: true } : {}) });
     else this.current = this.nextOf(this.current);
 
     // saltar a los congelados / aturdidos
@@ -2717,7 +2852,8 @@ class Engine {
 // ===== utils.js =====
 // Utilidades de animación
 
-const settings = { speed: 1 };
+// moveAnim: animar el movimiento de las fichas casilla por casilla (se puede apagar en el menú)
+const settings = { speed: 1, moveAnim: true };
 
 const ease = {
   linear: t => t,
@@ -3018,6 +3154,8 @@ class Board {
     this.tiles = [];        // meshes de casillas (para raycast)
     this.tileMats = {};     // n -> material superior
     this.ladders = {};      // inicio -> { to, curve, length }
+    this.ladderFrom = {};   // destino -> inicio (para marcar en la casilla de llegada de dónde viene)
+    Object.entries(layout.ladders).forEach(([a, b]) => { this.ladderFrom[+b] = +a; });
     this.snakes = {};       // cabeza -> { to, curve, length }
     this.pipes = {};        // casilla -> { group }
     this.pipeSet = new Set(layout.pipes);
@@ -3331,6 +3469,11 @@ class Board {
       g.fillText('1', 64, 52);
       g.font = 'bold 26px Fredoka, sans-serif';
       g.fillText('INICIO', 64, 102);
+    } else if (this.layout.ladders[n] != null || this.ladderFrom[n] != null) {
+      // escalera: cinta verde en el INICIO (a dónde sube) y naranja en el DESTINO (de dónde viene)
+      g.font = `bold ${n >= 100 ? 42 : 52}px Fredoka, sans-serif`;
+      g.fillText(String(n), 64, 50);
+      this.drawLadderRibbon(g, n);
     } else {
       g.font = `bold ${n >= 100 ? 50 : 64}px Fredoka, sans-serif`;
       g.fillText(String(n), 64, 66);
@@ -3340,6 +3483,53 @@ class Board {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
     return tex;
+  }
+
+  /** Cinta en la parte baja de la casilla: 🪜 SUBE A x (inicio) o 🪜 LLEGA DE x (destino). */
+  drawLadderRibbon(g, n) {
+    const start = this.layout.ladders[n] != null;
+    const text = start ? `▲ SUBE A ${this.layout.ladders[n]}` : `★ LLEGA DE ${this.ladderFrom[n]}`;
+    g.save();
+    g.fillStyle = start ? '#1f9d55' : '#e8730c';
+    g.fillRect(4, 80, 120, 34);
+    g.strokeStyle = 'rgba(255,255,255,0.85)';
+    g.lineWidth = 2;
+    g.strokeRect(5, 81, 118, 32);
+    g.fillStyle = '#ffffff';
+    let fs = 21;
+    do { g.font = `bold ${fs}px Fredoka, sans-serif`; } while (g.measureText(text).width > 112 && --fs > 11);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, 64, 98);
+    g.restore();
+  }
+
+  /** Letrero flotante (sprite) con texto, para marcar el inicio y el destino de una escalera. */
+  makeLabel(title, big, color) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = color;
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 6;
+    g.beginPath();
+    g.roundRect ? g.roundRect(6, 6, 244, 104, 26) : g.rect(6, 6, 244, 104);
+    g.fill();
+    g.stroke();
+    g.beginPath(); g.moveTo(112, 108); g.lineTo(128, 126); g.lineTo(144, 108); g.closePath(); g.fill();   // piquito hacia la casilla
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'bold 30px Fredoka, sans-serif';
+    g.fillText(title, 128, 38);
+    g.font = 'bold 40px Fredoka, sans-serif';
+    g.fillText(big, 128, 80);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    s.scale.set(1.1, 0.55, 1);
+    s.renderOrder = 5;
+    return s;
   }
 
   /**
@@ -3472,6 +3662,12 @@ class Board {
       rung.castShadow = true;
       group.add(rung);
     }
+    // letreros de INICIO y DESTINO: aparecen junto con la escalera (al usarla o al pasar el mouse)
+    const startLabel = this.makeLabel('🪜 INICIO', `sube a ${to}`, '#1f9d55');
+    startLabel.position.set(S.x, baseY + 0.95, S.z);
+    const endLabel = this.makeLabel('🏁 DESTINO', `viene de ${from}`, '#e8730c');
+    endLabel.position.set(E.x, baseY + 0.95, E.z);
+    group.add(startLabel, endLabel);
     this.group.add(group);
 
     // puntas de la escalera (siempre visibles): un pedacito abajo y otro arriba
@@ -3660,7 +3856,7 @@ class Board {
    */
   peek(n) {
     if (this.peeking === n) return;
-    const groupOf = c => (this.ladders[c] || this.snakes[c])?.group;
+    const groupOf = c => (this.ladders[c] || this.snakes[c] || this.ladders[this.ladderFrom[c]])?.group;
     const prev = groupOf(this.peeking);
     if (prev && !prev.userData.ghost.active) this.setOpacity(prev, IDLE_OPACITY);
     this.peeking = n;
@@ -4199,7 +4395,8 @@ class Board {
   describeCell(n) {
     const L = this.layout;
     if (n === this.total) return '🏆 ¡la meta!';
-    if (L.ladders[n] != null) return `🪜 sube a ${L.ladders[n]}`;
+    if (L.ladders[n] != null) return `🪜 inicio de escalera: sube a ${L.ladders[n]}`;
+    if (this.ladderFrom[n] != null && L.snakes[n] == null && !this.pipeSet.has(n)) return `🏁 destino de la escalera que viene de ${this.ladderFrom[n]}`;
     if (L.snakes[n] != null) return `🐍 baja a ${L.snakes[n]}`;
     if (this.pipeSet.has(n)) return '🧪 tubo de cristal';
     if (this.robotSet.has(n)) return '🤖 ranita robot';
@@ -4923,6 +5120,114 @@ async function spinRoulette(keys, finalKey, show, steps = 15) {
   show(finalKey);
 }
 
+/* ---------- Ruleta de verdad: una rueda que gira, frena con fricción y se asienta en el puntero ---------- */
+const WHEEL_COLORS = ['#ff7a3d', '#3a86ff', '#2ec27e', '#ffb347', '#b05cff', '#e5484d', '#00c2d1', '#f15bb5', '#8ac926', '#ffd23f'];
+const easeFriction = t => 1 - Math.pow(1 - t, 4);   // arranca rápido y frena poco a poco
+const svgEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+class Wheel {
+  constructor(host, { before = null, cls = '' } = {}) {
+    this.el = document.createElement('div');
+    this.el.className = `wheel-wrap hidden ${cls}`;
+    this.el.innerHTML = '<div class="wheel-rot"><svg class="wheel" viewBox="-100 -100 200 200" aria-hidden="true"></svg></div>'
+      + '<div class="wheel-pointer"></div><div class="wheel-hub"></div>';
+    host.insertBefore(this.el, before);
+    this.rot = this.el.querySelector('.wheel-rot');
+    this.svg = this.el.querySelector('svg');
+    this.pointer = this.el.querySelector('.wheel-pointer');
+    this.angle = Math.random() * 360;
+    this.n = 0;
+  }
+
+  show(on = true) { this.el.classList.toggle('hidden', !on); }
+
+  /** labels: textos cortos (un emoji, un número o un nombre). */
+  setItems(labels) {
+    const n = this.n = labels.length;
+    const seg = 360 / n;
+    const pt = (a, r) => { const t = a * Math.PI / 180; return `${(r * Math.sin(t)).toFixed(2)} ${(-r * Math.cos(t)).toFixed(2)}`; };
+    let colors = labels.map((_, i) => WHEEL_COLORS[i % WHEEL_COLORS.length]);
+    if (n > 1 && n % WHEEL_COLORS.length === 1) colors[n - 1] = WHEEL_COLORS[2];   // que no queden dos iguales juntos
+    let html = '<circle r="99" fill="#2a1d3f"/>';
+    labels.forEach((label, i) => {
+      const a0 = i * seg, a1 = (i + 1) * seg, mid = a0 + seg / 2;
+      html += n === 1
+        ? `<circle r="90" fill="${colors[i]}"/>`
+        : `<path d="M0 0 L${pt(a0, 90)} A90 90 0 ${seg > 180 ? 1 : 0} 1 ${pt(a1, 90)} Z" fill="${colors[i]}" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>`;
+      let txt = String(label);
+      if (txt === '6' || txt === '9') txt += '.';   // como en las ruletas: que el 6 de cabeza no parezca 9
+      const short = [...txt].length <= 3;
+      if (short) {
+        // emoji o número: de frente, cerca de la orilla
+        const fs = Math.max(14, Math.min(34, 150 / n + 8));
+        html += `<g transform="rotate(${mid.toFixed(2)})"><text y="-60" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="700" fill="#fff" stroke="rgba(0,0,0,.35)" stroke-width=".8" paint-order="stroke">${svgEsc(txt)}</text></g>`;
+      } else {
+        // nombre: a lo largo del radio
+        const fs = Math.max(9, Math.min(15, 120 / n + 4));
+        const cut = [...txt].length > 11 ? `${[...txt].slice(0, 10).join('')}…` : txt;
+        html += `<g transform="rotate(${(mid - 90).toFixed(2)})"><text x="54" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="700" fill="#fff" stroke="rgba(0,0,0,.4)" stroke-width=".8" paint-order="stroke">${svgEsc(cut)}</text></g>`;
+      }
+    });
+    // clavijas de la orilla (contra ellas pega el puntero)
+    for (let i = 0; i < n; i++) html += `<circle cx="${pt(i * seg, 93).split(' ')[0]}" cy="${pt(i * seg, 93).split(' ')[1]}" r="3" fill="#ffe9a8" stroke="#7a5a1a" stroke-width=".8"/>`;
+    html += '<circle r="99" fill="none" stroke="#ffd166" stroke-width="3"/>';
+    this.svg.innerHTML = html;
+    this.lastIdx = this.idxAt(this.angle);
+    this.set(this.angle);
+  }
+
+  idxAt(a) {
+    const seg = 360 / this.n;
+    const r = ((-a % 360) + 360) % 360;
+    return Math.floor(r / seg) % this.n;
+  }
+
+  set(a, onChange) {
+    this.angle = a;
+    this.rot.style.transform = `rotate(${a}deg)`;
+    const i = this.idxAt(a);
+    if (i !== this.lastIdx) {
+      this.lastIdx = i;
+      onChange?.(i);
+      const now = performance.now();
+      if (!this.lastTick || now - this.lastTick > 45) { this.lastTick = now; sfx.tick(); }
+      this.pointer.classList.remove('flick');
+      void this.pointer.offsetWidth;
+      this.pointer.classList.add('flick');
+    }
+  }
+
+  /** Gira hasta que el puntero quede en el segmento `finalIdx`. */
+  async spin(finalIdx, { duration = 3, onChange } = {}) {
+    this.show(true);
+    this.el.classList.add('spinning');
+    this.el.classList.remove('locked');
+    const seg = 360 / this.n;
+    const center = finalIdx * seg + seg / 2 + (Math.random() - 0.5) * seg * 0.55;
+    const target = ((-center % 360) + 360) % 360;
+    const base = this.angle;
+    const cur = ((base % 360) + 360) % 360;
+    const delta = ((target - cur) % 360 + 360) % 360;
+    const end = base + 360 * (3 + Math.floor(Math.random() * 2)) + delta;
+    const over = Math.min(seg * 0.3, 10);   // se pasa un poquito y regresa (como la clavija)
+    await tween(duration, e => this.set(base + (end + over - base) * e, onChange), easeFriction);
+    await tween(0.35, e => this.set(end + over - over * e, onChange), ease.inOutSine);
+    this.set(end, onChange);
+    onChange?.(finalIdx);
+    this.el.classList.remove('spinning');
+    this.el.classList.add('locked');
+  }
+}
+
+/** Gira una rueda con estas opciones y va mostrando la que pasa por el puntero. */
+async function wheelSpin(wheel, keys, finalKey, label, show, duration) {
+  const f = keys.indexOf(finalKey);
+  if (f < 0 || !wheel) return spinRoulette(keys, finalKey, show);
+  wheel.setItems(keys.map(label));
+  await wheel.spin(f, { duration, onChange: i => show(keys[i]) });
+  show(finalKey);
+}
+
 function fillStake(stake, m) {
   stake.querySelector('.stake-icon').textContent = m.icon;
   stake.querySelector('.stake-title').textContent = m.title;
@@ -4930,7 +5235,12 @@ function fillStake(stake, m) {
 }
 
 function createUI({ onTurnColor }) {
-  let toastTimer = null;
+  // una rueda por panel (duelo, casilla misteriosa/cañón/cohete/cadena y brincos de la ranita)
+  const wheels = {
+    duel: new Wheel($('#duel'), { before: $('#duel .stake') }),
+    mystery: new Wheel($('#mystery'), { before: $('#mystery .stake') }),
+    frog: new Wheel($('#frog .frog-jumps'), { before: $('#frog .frog-n'), cls: 'mini' }),
+  };
 
   const ui = {
     onAct: () => {},   // lo asigna main.js: el usuario quiere tirar
@@ -4977,13 +5287,23 @@ function createUI({ onTurnColor }) {
     },
     clearLog() { $('#log').innerHTML = ''; },
 
-    toast(text, sub = '') {
-      const t = $('#toast');
-      t.innerHTML = `${text}${sub ? `<small>${sub}</small>` : ''}`;
-      t.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => t.classList.remove('show'), 1500);
+    /**
+     * Aviso en el lateral derecho de la pantalla: se apilan (el más nuevo arriba) y duran unos segundos,
+     * así no se pierden cuando salen varios seguidos. opts: { big, ms }
+     */
+    toast(text, sub = '', opts = {}) {
+      const box = $('#toasts');
+      if (!box) return;
+      const t = document.createElement('div');
+      t.className = `tst${opts.big ? ' big' : ''}`;
+      t.innerHTML = `<div class="tst-t">${text}</div>${sub ? `<small>${sub}</small>` : ''}`;
+      box.prepend(t);
+      requestAnimationFrame(() => t.classList.add('show'));
+      const max = window.innerWidth <= 760 || window.innerHeight <= 500 ? 3 : 5;
+      [...box.children].slice(max).forEach(old => old.remove());
+      setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, opts.ms || 4200);
     },
+    clearToasts() { const box = $('#toasts'); if (box) box.innerHTML = ''; },
 
     showWin(p, sub, players, total) {
       $('#win-title').innerHTML = `¡<span style="color:${p.color.css}">${esc(p.name)}</span> gana!`;
@@ -5007,6 +5327,7 @@ function createUI({ onTurnColor }) {
           s.classList.remove('win', 'lose');
         });
         ui.duel.reset();
+        wheels.duel.show(false);
         const stake = $('#duel .stake');
         stake.classList.remove('locked', 'spinning');
         stake.querySelector('.stake-icon').textContent = '🎰';
@@ -5020,7 +5341,7 @@ function createUI({ onTurnColor }) {
         const show = k => fillStake(stake, DUEL_MODES[k]);
         if (spin) {
           stake.classList.add('spinning');
-          await spinRoulette(Object.keys(DUEL_MODES), finalKey, show);
+          await wheelSpin(wheels.duel, Object.keys(DUEL_MODES), finalKey, k => DUEL_MODES[k].icon, show, 3);
           stake.classList.remove('spinning');
         }
         show(finalKey);
@@ -5098,7 +5419,7 @@ function createUI({ onTurnColor }) {
           ? `<span style="color:${p.color.css}">●</span> La ranita robot calcula el mejor brinco para ${esc(p.name)}`
           : `<span style="color:${p.color.css}">●</span> ${esc(p.name)} va a brincar como ranita`;
         const cells = Array.from({ length: 9 }, (_, g) => {
-          if (g === 4) return `<div class="fc center">${robot ? '🤖' : '🐸'}</div>`;
+          if (g === 4) return `<div class="fc center"><span class="frog-ico">${robot ? '🤖' : '🐸'}</span><i class="needle"></i></div>`;
           const d = FROG_DIRS.find(x => x.grid === g);
           return `<div class="fc" data-g="${g}">${d.arrow}</div>`;
         });
@@ -5106,17 +5427,39 @@ function createUI({ onTurnColor }) {
         const n = box.querySelector('.frog-n');
         n.textContent = '?';
         n.className = 'frog-n';
+        wheels.frog.show(false);
         box.querySelector('.frog-result').textContent = '';
         box.classList.remove('hidden');
       },
       async spin(dirIdx, jumps) {
         const box = $('#frog');
         const cell = i => box.querySelector(`.fc[data-g="${FROG_DIRS[i].grid}"]`);
-        // la luz da vueltas por las 8 direcciones y se frena en la elegida
-        await spinRoulette(FROG_DIRS.map((_, i) => i), dirIdx, i => {
-          box.querySelectorAll('.fc.on').forEach(el => el.classList.remove('on'));
-          cell(i).classList.add('on');
-        }, 10);
+        // una aguja gira en el centro, frena con fricción y apunta a la dirección elegida
+        const angleOf = i => { const g = FROG_DIRS[i].grid; return (Math.atan2(g % 3 - 1, -(Math.floor(g / 3) - 1)) * 180 / Math.PI + 360) % 360; };
+        const byAngle = {};
+        FROG_DIRS.forEach((_, i) => { byAngle[Math.round(angleOf(i) / 45) % 8] = i; });
+        const needle = box.querySelector('.needle');
+        const center = box.querySelector('.fc.center');
+        center.classList.add('spinning');
+        let lit = null;
+        const setNeedle = a => {
+          needle.style.transform = `rotate(${a}deg)`;
+          const i = byAngle[Math.round((((a % 360) + 360) % 360) / 45) % 8];
+          if (i !== lit) {
+            if (lit != null) cell(lit).classList.remove('on');
+            cell(i).classList.add('on');
+            lit = i;
+            sfx.tick();
+          }
+        };
+        const start = Math.random() * 360;
+        const goal = angleOf(dirIdx);
+        const end = start + 360 * 3 + (((goal - start) % 360) + 360) % 360;
+        await tween(2.6, e => setNeedle(start + (end + 12 - start) * e), easeFriction);
+        await tween(0.3, e => setNeedle(end + 12 - 12 * e), ease.inOutSine);
+        setNeedle(end);
+        center.classList.remove('spinning');
+        if (lit != null && lit !== dirIdx) cell(lit).classList.remove('on');
         cell(dirIdx).classList.remove('on');
         cell(dirIdx).classList.add('locked');
         sfx.stake();
@@ -5125,7 +5468,7 @@ function createUI({ onTurnColor }) {
         const n = box.querySelector('.frog-n');
         n.classList.add('rolling');
         const nums = Array.from({ length: FROG_MAX_JUMPS }, (_, i) => i + 1);
-        await spinRoulette(nums, jumps, v => { n.textContent = v; }, 8);
+        await wheelSpin(wheels.frog, nums, jumps, String, v => { n.textContent = v; }, 2.2);
         n.classList.remove('rolling');
         n.classList.add('locked');
         sfx.clash();
@@ -5380,6 +5723,69 @@ function createUI({ onTurnColor }) {
       hide() { $('#aim').classList.add('hidden'); this.opts = null; },
     },
 
+    /** 📜 Historial de la partida: movimientos de cada jugador, duelos y quién trajo de hijo a quién. */
+    history: {
+      sel: null,
+      open(players, history) {
+        this.players = players;
+        this.data = history;
+        if (this.sel == null || !players[this.sel]) this.sel = players.find(p => !p.cpu)?.index ?? 0;
+        const box = $('#history');
+        if (!box.dataset.bound) {
+          box.dataset.bound = '1';
+          box.addEventListener('click', e => {
+            const t = e.target.closest('[data-hp]');
+            if (t) { ui.history.sel = +t.dataset.hp; sfx.tick(); ui.history.render(); }
+            if (e.target === box || e.target.closest('.hist-close')) ui.history.hide();
+          });
+        }
+        box.classList.remove('hidden');
+        this.render(true);
+      },
+      isOpen() { return !$('#history').classList.contains('hidden'); },
+      /** Si está abierto, se actualiza con lo nuevo (lo llama el Presenter en cada cambio). */
+      refresh() { if (this.isOpen()) this.render(); },
+      hide() { $('#history').classList.add('hidden'); },
+      render(scroll = false) {
+        const P = this.players, H = this.data;
+        const box = $('#history');
+        if (!P?.length || !H?.ready) {
+          box.querySelector('.hist-tabs').innerHTML = '';
+          box.querySelector('.hist-summary').innerHTML = '<p class="note">Todavía no hay movimientos.</p>';
+          box.querySelector('.hist-rivals').innerHTML = '';
+          box.querySelector('.hist-list').innerHTML = '';
+          return;
+        }
+        const i = this.sel;
+        const nm = j => `<b style="color:${P[j].color.css}">${esc(P[j].name)}</b>`;
+        const who = (r, empty) => (r.count ? `${r.who.map(nm).join(', ')} <small>(${r.count} ${r.count === 1 ? 'vez' : 'veces'})</small>` : `<span class="muted">${empty}</span>`);
+        box.querySelector('.hist-tabs').innerHTML = P.map(p => `
+          <button class="hist-tab ${p.index === i ? 'on' : ''}" data-hp="${p.index}">
+            ${pieceBadge(p.color, p.piece)}<span>${esc(p.name)}</span>
+          </button>`).join('');
+        const s = H.summary(i);
+        box.querySelector('.hist-summary').innerHTML = `
+          <div class="hs"><span>⚔️ Duelos</span><b>${s.totalDuels}</b><small>${s.duelsWon} ganados · ${s.duelsLost} perdidos</small></div>
+          <div class="hs"><span>🤺 Con quién tuvo más duelos</span><div>${s.mostDuels.count ? `${s.mostDuels.who.map(nm).join(', ')} <small>(${s.mostDuels.count})</small>` : '<span class="muted">Ningún duelo todavía</span>'}</div></div>
+          <div class="hs good"><span>👶 A quién trajo de hijo</span><div>${who(s.owns, 'A nadie todavía')}</div></div>
+          <div class="hs bad"><span>😵 Quién lo trajo de hijo</span><div>${who(s.ownedBy, 'Nadie todavía')}</div></div>`;
+        box.querySelector('.hist-rivals').innerHTML = s.rivals.length ? `
+          <table>
+            <thead><tr><th>Rival</th><th title="Duelos entre los dos">⚔️</th><th title="Duelos que le ganó">🏆</th><th title="Duelos que perdió">💀</th><th title="Veces que lo trajo de hijo">👶</th><th title="Veces que el rival lo trajo de hijo">😵</th></tr></thead>
+            <tbody>${s.rivals.map(r => `<tr><td>${nm(r.p)}</td><td>${r.duels}</td><td>${r.won}</td><td>${r.lost}</td><td>${r.owns}</td><td>${r.ownedBy}</td></tr>`).join('')}</tbody>
+          </table>
+          <p class="note">"Traer de hijo" cuenta los duelos ganados y los ataques que sí le pegaron (cañón, batazo, misiles y la bomba).</p>` : '';
+        const list = H.entries[i];
+        const el = box.querySelector('.hist-list');
+        const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+        el.innerHTML = list.length
+          ? list.map(x => `<div class="he ${x.kind}"><span class="ht">T${x.turn}</span><span class="hi">${x.icon}</span><span class="hx">${esc(x.text)}</span></div>`).join('')
+          : '<p class="note">Todavía no ha hecho ningún movimiento.</p>';
+        box.querySelector('.hist-count').textContent = `${list.length} movimiento${list.length === 1 ? '' : 's'}`;
+        if (scroll || atBottom) el.scrollTop = el.scrollHeight;
+      },
+    },
+
     /**
      * Panel con ruleta de eventos. Lo usan la casilla misteriosa y el cañón
      * (opts: { title, who, label, icon } para cambiar los textos).
@@ -5397,13 +5803,14 @@ function createUI({ onTurnColor }) {
         stake.querySelector('.stake-title').textContent = '…';
         stake.querySelector('.stake-desc').textContent = '';
         box.querySelector('.mys-pick').classList.add('hidden');
+        wheels.mystery.show(false);
         box.querySelector('.mys-result').textContent = '';
         box.classList.remove('hidden');
       },
       async spin(finalKey, dict = MYSTERY_EVENTS, steps = 18) {
         const stake = $('#mystery .stake');
         stake.classList.add('spinning');
-        await spinRoulette(Object.keys(dict), finalKey, k => fillStake(stake, dict[k]), steps);
+        await wheelSpin(wheels.mystery, Object.keys(dict), finalKey, k => dict[k].icon, k => fillStake(stake, dict[k]), steps > 12 ? 3 : 2.6);
         stake.classList.remove('spinning');
         stake.classList.add('locked');
         sfx.stake();
@@ -5413,7 +5820,8 @@ function createUI({ onTurnColor }) {
       async pick(labels, finalLabel) {
         const el = $('#mystery .mys-pick');
         el.classList.remove('hidden', 'locked');
-        await spinRoulette(labels, finalLabel, l => { el.textContent = l; }, 12);
+        const short = l => String(l).split(' · ')[0];
+        await wheelSpin(wheels.mystery, labels, finalLabel, short, l => { el.textContent = l; }, 2.6);
         el.classList.add('locked');
         sfx.clash();
         await wait(0.9);
@@ -5517,8 +5925,229 @@ function renderBoardConfig(el, { total, counts, editable, onChange }) {
   el.querySelectorAll('.bc-step input').forEach(inp => inp.addEventListener('change', () => set(inp.dataset.k, Number(inp.value))));
 }
 
+// ===== history.js =====
+// Historial de la partida: cada movimiento de cada jugador y quién se peleó con quién.
+// Se arma en el navegador con los mismos eventos que anima el Presenter (sirve igual en local y en línea).
+
+
+const sum = a => a.reduce((x, y) => x + y, 0);
+const dice = v => (v.length > 1 ? `${v.join(' + ')} = ${sum(v)}` : String(v[0]));
+const cell = n => (n === 0 ? 'la salida' : `la ${n}`);
+
+class MatchHistory {
+  /** players: [{ name }] */
+  reset(players) {
+    this.names = players.map(p => p.name);
+    this.pos = players.map(() => 0);
+    this.turn = 0;
+    this.current = null;
+    this.entries = players.map(() => []);                 // por jugador: [{ turn, icon, text, kind }]
+    this.duels = players.map(() => players.map(() => 0));  // duelos[a][b]: cuántos duelos tuvieron a y b
+    this.wins = players.map(() => players.map(() => 0));   // wins[a][b]: duelos que a le ganó a b
+    // "lo trajo de hijo": duelos ganados + ataques que sí pegaron (cañón, batazo, misiles, bomba compartida)
+    this.owned = players.map(() => players.map(() => 0));  // owned[a][b]: veces que a trajo de hijo a b
+  }
+
+  get ready() { return !!this.entries; }
+
+  add(i, icon, text, kind = 'move') {
+    if (i == null || !this.entries?.[i]) return;
+    this.entries[i].push({ turn: this.turn, icon, text, kind });
+  }
+
+  own(a, b, n = 1) { if (a != null && b != null && a !== b) this.owned[a][b] += n; }
+
+  record(e) {
+    if (!this.entries) return;
+    const N = i => this.names[i] ?? '?';
+    const p = e.p;
+    switch (e.t) {
+      case 'turn':
+        this.turn++;
+        this.current = e.p;
+        break;
+      case 'dice':
+        if (e.ctx === 'move') this.add(p, '🎲', `Tiró ${dice(e.values)} (estaba en ${cell(this.pos[p])})`, 'roll');
+        break;
+      case 'move': {
+        const to = e.path[e.path.length - 1];
+        const back = to < e.from;
+        this.add(p, back ? '⬅️' : '🚶', `${back ? 'Retrocedió' : 'Avanzó'} de ${cell(e.from)} a ${cell(to)}${e.bounced ? ' (rebotó en la meta)' : ''}`);
+        this.pos[p] = to;
+        break;
+      }
+      case 'stuck':
+        this.add(p, '⛔', `Se pasó: necesitaba exactamente ${e.need}`);
+        break;
+      case 'ladder':
+        this.add(p, '🪜', `Escalera: subió de ${e.from} a ${e.to}`, 'good');
+        this.pos[p] = e.to;
+        break;
+      case 'snake':
+        this.add(p, '🐍', `Serpiente: bajó de ${e.from} a ${e.to}`, 'bad');
+        this.pos[p] = e.to;
+        break;
+      case 'pipe':
+        this.add(p, '🧪', `Tubería: de ${e.from} a ${e.to}`, e.to > e.from ? 'good' : 'bad');
+        this.pos[p] = e.to;
+        break;
+      case 'frog': {
+        const to = e.path[e.path.length - 1] ?? e.at;
+        this.add(p, e.robot ? '🤖' : '🐸', `${e.robot ? 'Ranita robot' : 'Ranita'}: ${FROG_DIRS[e.dir]?.arrow ?? ''} ${e.jumps} brinco${e.jumps === 1 ? '' : 's'}, de ${e.at} a ${to}`);
+        this.pos[p] = to;
+        break;
+      }
+      case 'spoon':
+        this.add(p, '🥄', `Cuchara: salió volando de ${e.at} a ${e.to}`);
+        this.pos[p] = e.to;
+        break;
+      case 'duelStart':
+        this.duels[e.a][e.b]++;
+        this.duels[e.b][e.a]++;
+        this.add(e.a, '⚔️', `Duelo contra ${N(e.b)} en la casilla ${e.cell}`, 'duel');
+        this.add(e.b, '⚔️', `Duelo contra ${N(e.a)} en la casilla ${e.cell}`, 'duel');
+        break;
+      case 'duelResult':
+        this.wins[e.winner][e.loser]++;
+        this.own(e.winner, e.loser);
+        this.add(e.winner, '🏆', `Le ganó el duelo a ${N(e.loser)} (${e.wSum} contra ${e.lSum})`, 'good');
+        this.add(e.loser, '💀', `Perdió el duelo contra ${N(e.winner)} (${e.lSum} contra ${e.wSum})`, 'bad');
+        break;
+      case 'toStart':
+        this.add(p, '🏠', `Regresó a la salida desde la ${e.from}`, 'bad');
+        this.pos[p] = 0;
+        break;
+      case 'freeze':
+        this.add(p, '❄️', 'Quedó congelado: pierde su siguiente turno', 'bad');
+        break;
+      case 'frozenSkip':
+        this.add(p, e.kind === 'stun' ? '💫' : '❄️', `Perdió el turno (${e.kind === 'stun' ? 'aturdido' : 'congelado'})`, 'bad');
+        break;
+      case 'noDuel':
+        this.add(p, '🚫', `No hubo duelo en la casilla ${e.cell}: ${N(e.frozen)} no se podía mover`);
+        break;
+      case 'stunnedSkip':
+        this.add(p, '💫', `Cayó en una casilla especial (${e.cell}) pero estaba ${e.frozenKind === 'ice' ? 'congelado' : 'aturdido'}`);
+        break;
+      case 'cannon':
+        if (e.mode === 'launch') {
+          this.add(p, '💨', `El cañón lo disparó de ${e.at} a la casilla de ${N(e.target)} (${e.to})`);
+          this.add(e.target, '💨', `${N(p)} llegó a su casilla disparado por un cañón`);
+          this.pos[p] = e.to;
+        } else if (e.mode === 'shoot') {
+          this.shot(p, e.target, e.hit, e.turns, e.dodged);
+        } else if (e.mode === 'ball') {
+          this.add(p, '💣', e.hit.length ? `Su bala rebotadora le pegó a ${e.hit.map(N).join(', ')}` : 'Su bala rebotadora no le pegó a nadie');
+          e.hit.forEach(i => { this.own(p, i); this.add(i, '💣', `Le pegó la bala rebotadora de ${N(p)} (aturdido ${e.turns})`, 'bad'); });
+        } else if (e.mode === 'aim') {
+          this.add(p, '🎯', 'Cayó en un cañón: ¡a apuntar!');
+        }
+        break;
+      case 'cannonShot':
+        this.shot(p, e.target, e.hit, e.turns, e.dodged);
+        break;
+      case 'hook':
+        if (e.effect === 'bat') {
+          this.own(p, e.target);
+          this.add(p, '🏏', `Se trajo a ${N(e.target)} y le dio un batazo (voló ${e.back} casillas)`, 'good');
+          this.add(e.target, '🏏', `${N(p)} se lo trajo y le dio un batazo: de ${cell(e.from)} a ${cell(e.batTo)}${e.resisted ? ' (lo resistió)' : ` (aturdido ${e.turns})`}`, 'bad');
+          this.pos[e.target] = e.batTo;
+        } else {
+          this.add(p, '⛓️', `Se trajo a ${N(e.target)} con la cadena a la casilla ${e.to}`);
+          this.add(e.target, '⛓️', `${N(p)} se lo trajo con la cadena: de ${cell(e.from)} a la ${e.to}`);
+          this.pos[e.target] = e.to;
+        }
+        break;
+      case 'hookStart':
+        if (e.mode === 'none') this.add(p, '⛓️', 'Lanzó la cadena, pero no había a quién traerse');
+        break;
+      case 'rocket': {
+        const others = e.hits.filter(h => h.p !== p);
+        const me = e.hits.find(h => h.p === p);
+        this.add(p, '🚀', `Lanzó ${e.zones.length} misil${e.zones.length === 1 ? '' : 'es'}: ${others.length ? `alcanzó a ${others.map(h => N(h.p)).join(', ')}` : `no alcanzó a nadie${me ? ' más' : ''}`}${me ? ` (y le tocó a él: aturdido ${me.turns})` : ''}`);
+        others.forEach(h => { this.own(p, h.p); this.add(h.p, '🚀', `Le cayó un misil de ${N(p)} (aturdido ${h.turns})`, 'bad'); });
+        break;
+      }
+      case 'bombFound':
+        this.add(p, '💣', `Encontró una bomba en la casilla ${e.at} (${e.wires} cables)`);
+        break;
+      case 'bombDefused':
+        this.add(p, '✅', 'Desactivó la bomba', 'good');
+        break;
+      case 'bomb': {
+        const to = e.path[e.path.length - 1] ?? e.at;
+        this.add(p, '💥', `Le explotó la bomba: voló de ${e.at} a ${to} (aturdido ${e.turns})`, 'bad');
+        this.pos[p] = to;
+        (e.also || []).forEach(a => {
+          this.own(p, a.p);
+          this.add(a.p, '💥', `Lo alcanzó la bomba de ${N(p)}: voló a la ${a.to} (aturdido ${a.turns})`, 'bad');
+          this.pos[a.p] = a.to;
+        });
+        break;
+      }
+      case 'mystery': {
+        const M = MYSTERY_EVENTS[e.key];
+        this.add(p, '❓', `Casilla misteriosa: ${M?.icon ?? ''} ${M?.title ?? e.key}`);
+        (e.moves || []).forEach(m => {
+          this.add(m.p, '🔀', `${M?.title ?? 'Casilla misteriosa'}: de ${cell(m.from)} a ${cell(m.to)}${m.p !== p ? ` (por ${N(p)})` : ''}`);
+          this.pos[m.p] = m.to;
+        });
+        break;
+      }
+      case 'lucky':
+        this.add(p, '🍀', `¡Día de suerte en la casilla ${e.cell}! Tira un dado más`, 'good');
+        break;
+      case 'extra':
+        if (!e.lucky) this.add(p, '✨', 'Turno extra', 'good');
+        break;
+      case 'win':
+        this.add(p, '🏆', '¡Ganó la partida!', 'good');
+        break;
+    }
+  }
+
+  shot(p, ti, hit, turns, dodged) {
+    const N = i => this.names[i] ?? '?';
+    if (dodged) {
+      this.add(p, '💥', `Le disparó a ${N(ti)}, pero lo esquivó`);
+      this.add(ti, '🤸', `Esquivó la bala de ${N(p)}`, 'good');
+      return;
+    }
+    if (!hit?.includes(ti)) return;
+    this.own(p, ti);
+    this.add(p, '💥', `Le disparó a ${N(ti)} con el cañón (aturdido ${turns})`, 'good');
+    this.add(ti, '💥', `${N(p)} le disparó con el cañón (aturdido ${turns})`, 'bad');
+  }
+
+  /** Resumen de un jugador: con quién tuvo más duelos, a quién trajo de hijo y quién lo trajo de hijo. */
+  summary(i) {
+    const n = this.names.length;
+    const best = row => {
+      let top = 0, who = [];
+      for (let j = 0; j < n; j++) {
+        if (j === i) continue;
+        if (row(j) > top) { top = row(j); who = [j]; } else if (row(j) === top && top > 0) who.push(j);
+      }
+      return { count: top, who };
+    };
+    const duels = this.duels[i];
+    return {
+      totalDuels: sum(duels),
+      duelsWon: sum(this.wins[i]),
+      duelsLost: this.wins.reduce((a, r) => a + r[i], 0),
+      mostDuels: best(j => duels[j]),
+      owns: best(j => this.owned[i][j]),        // a quién trajo de hijo
+      ownedBy: best(j => this.owned[j][i]),     // quién lo trajo de hijo
+      rivals: Array.from({ length: n }, (_, j) => j).filter(j => j !== i).map(j => ({
+        p: j, duels: duels[j], won: this.wins[i][j], lost: this.wins[j][i], owns: this.owned[i][j], ownedBy: this.owned[j][i],
+      })),
+    };
+  }
+}
+
 // ===== presenter.js =====
 // Presenter: anima en 3D los eventos que produce el motor (local o servidor).
+
 
 
 
@@ -5571,6 +6200,7 @@ class Presenter {
     this.token = 0;
     this.canAct = () => false;   // ¿el usuario de este dispositivo puede tirar por el jugador i?
     this.onWin = null;
+    this.history = new MatchHistory();   // historial de movimientos y duelos de la partida
   }
 
   get busy() { return this.pending > 0; }
@@ -5589,6 +6219,8 @@ class Presenter {
     this.ui.robot.hide();
     this.ui.wires.hide();
     this.ui.aim.hide();
+    this.ui.history?.hide();
+    this.ui.clearToasts?.();
     this.setReticle(null);
     this.board?.clearPreview();
     this.focus = null;
@@ -5606,13 +6238,17 @@ class Presenter {
       pawn: new Pawn(this.scene, PLAYER_COLORS[p.color].hex, p.piece),
     }));
     this.layoutCell(0, true);
+    this.history.reset(this.players);
     this.ui.clearLog();
     const d = options.dice || 1;
     this.ui.log(`¡Comienza la partida! Llega primero a la casilla <b>${this.total}</b> · ${d} dado${d > 1 ? 's' : ''}.`);
     this.refresh();
   }
 
-  refresh(current = this.current) { this.ui.renderPlayers(this.players, current, this.total); }
+  refresh(current = this.current) {
+    this.ui.renderPlayers(this.players, current, this.total);
+    this.ui.history?.refresh();
+  }
 
   /** Reanuda una partida en curso con el estado que manda el servidor (reconexión). */
   restore(snap) {
@@ -5671,6 +6307,7 @@ class Presenter {
     const run = this.queue.then(async () => {
       for (let i = 0; i < events.length; i++) {
         if (token !== this.token) return;
+        try { this.history.record(events[i]); } catch (err) { console.error('Historial', err); }
         try {
           await this.handle(events[i], events[i + 1]);
         } catch (err) {
@@ -5765,13 +6402,21 @@ class Presenter {
         this.ui.toast('🪜 ¡Escalera!', `${e.from} → ${e.to}`);
         this.ui.log(`🪜 ${this.name(e.p)} sube de ${e.from} a <b>${e.to}</b>`);
         sfx.ladder();
-        await Promise.all([
-          this.board.highlight('ladder', e.from, true),
-          p.pawn.hopTo(ladder.curve.getPointAt(0).add(new THREE.Vector3(0, 0.04, 0)), 0.18, 0.25),
-        ]);
-        await p.pawn.followCurve(ladder.curve, 0.5 + ladder.length * 0.13, { lift: 0.04 });
-        this.board.highlight('ladder', e.from, false);
-        await p.pawn.hopTo(this.board.cellPosition(e.to), 0.18, 0.2);
+        if (!settings.moveAnim) {
+          // sin animación de movimiento: se ve la escalera y la ficha aparece arriba
+          await this.board.highlight('ladder', e.from, true);
+          await wait(0.35);
+          p.pawn.position.copy(this.board.cellPosition(e.to));
+          this.board.highlight('ladder', e.from, false);
+        } else {
+          await Promise.all([
+            this.board.highlight('ladder', e.from, true),
+            p.pawn.hopTo(ladder.curve.getPointAt(0).add(new THREE.Vector3(0, 0.04, 0)), 0.18, 0.25),
+          ]);
+          await p.pawn.followCurve(ladder.curve, 0.5 + ladder.length * 0.13, { lift: 0.04 });
+          this.board.highlight('ladder', e.from, false);
+          await p.pawn.hopTo(this.board.cellPosition(e.to), 0.18, 0.2);
+        }
         p.pos = e.to;
         this.board.flashTile(e.to, 0x9cff9c);
         this.refresh();
@@ -5783,13 +6428,20 @@ class Presenter {
         this.ui.toast('🐍 ¡Serpiente!', `${e.from} → ${e.to}`);
         this.ui.log(`🐍 ${this.name(e.p)} baja de ${e.from} a <b>${e.to}</b>`);
         sfx.snake();
-        await Promise.all([
-          this.board.highlight('snake', e.from, true),
-          p.pawn.hopTo(snake.curve.getPointAt(0).add(new THREE.Vector3(0, 0.12, 0)), 0.2, 0.3),
-        ]);
-        await p.pawn.followCurve(snake.curve, 0.7 + snake.length * 0.14, { lift: 0.12, wobble: 0.25 });
-        this.board.highlight('snake', e.from, false);
-        await p.pawn.hopTo(this.board.cellPosition(e.to), 0.18, 0.2);
+        if (!settings.moveAnim) {
+          await this.board.highlight('snake', e.from, true);
+          await wait(0.35);
+          p.pawn.position.copy(this.board.cellPosition(e.to));
+          this.board.highlight('snake', e.from, false);
+        } else {
+          await Promise.all([
+            this.board.highlight('snake', e.from, true),
+            p.pawn.hopTo(snake.curve.getPointAt(0).add(new THREE.Vector3(0, 0.12, 0)), 0.2, 0.3),
+          ]);
+          await p.pawn.followCurve(snake.curve, 0.7 + snake.length * 0.14, { lift: 0.12, wobble: 0.25 });
+          this.board.highlight('snake', e.from, false);
+          await p.pawn.hopTo(this.board.cellPosition(e.to), 0.18, 0.2);
+        }
         p.pos = e.to;
         this.board.flashTile(e.to, 0xff8080);
         this.refresh();
@@ -5953,8 +6605,18 @@ class Presenter {
         await this.bomb(p, e, next);
         break;
       case 'extra':
-        this.ui.log(`✨ ${this.name(e.p)} tira otra vez`);
-        this.ui.toast('¡Turno extra!', e.multi ? 'Todos los dados iguales' : 'Sacaste 6');
+        this.ui.log(`${e.lucky ? '🍀' : '✨'} ${this.name(e.p)} tira otra vez`);
+        if (!e.lucky) this.ui.toast('¡Turno extra!', e.multi ? 'Todos los dados iguales' : 'Sacaste 6');
+        break;
+      case 'lucky':
+        // 🍀 0.01%: al terminar en una casilla le toca un tiro más
+        this.focus = p.pawn.group;
+        this.board.flashTile(e.cell, 0x7dff7d);
+        sfx.stake();
+        this.ui.toast('🍀 ¡Enhorabuena, es tu día de suerte!', `${this.name(e.p)}, tira un dado más`, { big: true, ms: 5000 });
+        this.ui.log(`🍀 <b>${this.name(e.p)}</b>: ¡enhorabuena, es tu día de suerte! Tira un dado más`);
+        this.confetti.burst(p.pawn.position.clone().add(new THREE.Vector3(0, 0.5, 0)));
+        await p.pawn.celebrate(1);
         break;
       case 'left':
         p.cpu = true;
@@ -6099,7 +6761,16 @@ class Presenter {
     }
 
     this.layoutCell(e.at, false, p);
-    for (let k = 0; k < e.path.length; k++) {
+    if (!settings.moveAnim && e.path.length) {
+      // sin animación de movimiento: cae directo en la última casilla
+      if (e.bounces.length) this.ui.toast('¡Rebote!', '🐸 La ranita topó con la orilla');
+      sfx.hop();
+      p.pos = e.path[e.path.length - 1];
+      p.pawn.position.copy(this.board.cellPosition(p.pos));
+      this.refresh();
+      await wait(0.2);
+    }
+    for (let k = 0; settings.moveAnim && k < e.path.length; k++) {
       if (e.bounces.includes(k)) {
         sfx.bounce();
         this.ui.toast('¡Rebote!', '🐸 La ranita topó con la orilla');
@@ -6855,8 +7526,18 @@ class Presenter {
     this.layoutCell(e.from, false, p);
     this.focus = p.pawn.group;
     const steps = e.path.length;
-    if (steps > 1) p.pawn.setCounter(steps);   // casillas que faltan, encima de la ficha
-    for (let k = 0; k < e.path.length; k++) {
+    if (!settings.moveAnim) {
+      // sin animación de movimiento: la ficha aparece directo en su casilla
+      const cell = e.path[e.path.length - 1];
+      if (e.bounced) { sfx.bounce(); this.ui.toast('¡Rebote!'); }
+      sfx.hop();
+      p.pawn.position.copy(cell === 0 ? this.board.cellPosition(0).add(startSlot(p.index)) : this.board.cellPosition(cell));
+      p.pos = cell;
+      this.refresh();
+      await wait(0.15);
+    }
+    if (steps > 1 && settings.moveAnim) p.pawn.setCounter(steps);   // casillas que faltan, encima de la ficha
+    for (let k = 0; settings.moveAnim && k < e.path.length; k++) {
       const cell = e.path[k];
       if (k > 0) p.pawn.counter && p.pawn.setCounter(steps - k);
       if (k > 0 && e.path[k - 1] === total && e.bounced) {
@@ -7740,6 +8421,8 @@ function showScreen(name) {
     $('#game-menu').classList.add('hidden');
     toggleReactPanel(false);
     $('#win').classList.add('hidden');
+    ui.history.hide();
+    ui.clearToasts();
     ui.duel.hide();
     ring.visible = false;
   }
@@ -7951,6 +8634,27 @@ function setSpeed(s) {
 $('#speed').addEventListener('click', e => { const s = e.target.dataset.s; if (s) setSpeed(+s); });
 $('#btn-speed').addEventListener('click', () => setSpeed(SPEEDS[(SPEEDS.indexOf(settings.speed) + 1) % SPEEDS.length]));
 
+/* ---------- Animación de movimiento (casilla en el menú y en la configuración) ---------- */
+function setMoveAnim(on, save = true) {
+  settings.moveAnim = on;
+  $('#opt-anim').checked = on;
+  const b = $('#gm-anim');
+  b.textContent = on ? '🏃 Animación de movimiento: activada' : '⚡ Animación de movimiento: desactivada';
+  b.setAttribute('aria-pressed', String(on));
+  if (save) { try { localStorage.setItem('sye3d-anim', on ? '1' : '0'); } catch { /* sin almacenamiento */ } }
+}
+setMoveAnim((() => { try { return localStorage.getItem('sye3d-anim') !== '0'; } catch { return true; } })(), false);
+$('#opt-anim').addEventListener('change', e => setMoveAnim(e.target.checked));
+$('#gm-anim').addEventListener('click', () => setMoveAnim(!settings.moveAnim));
+
+/* ---------- 📜 Historial de la partida ---------- */
+function openHistory() {
+  if (!presenter.players.length) return;
+  ui.history.open(presenter.players, presenter.history);
+}
+$('#btn-history').addEventListener('click', openHistory);
+$('#btn-win-history').addEventListener('click', openHistory);
+
 let lastLocal = null;
 function startLocal() {
   sfx.unlock();
@@ -8055,6 +8759,7 @@ function exitGame() {
 $('#btn-menu').addEventListener('click', openGameMenu);
 $('#gm-resume').addEventListener('click', closeGameMenu);
 $('#gm-view').addEventListener('click', () => { closeGameMenu(); resetView(); });
+$('#gm-history').addEventListener('click', () => { closeGameMenu(); openHistory(); });
 $('#gm-sound').addEventListener('click', () => {
   $('#btn-sound').click();
   $('#gm-sound').textContent = sfx.muted ? '🔇 Sonido: apagado' : '🔊 Sonido: activado';
@@ -8190,13 +8895,15 @@ window.addEventListener('keydown', e => {
   if (screen === 'setup' && e.code === 'Enter') return startLocal();
   if (screen !== 'game') return;
   if (e.code === 'Escape') {
-    // Esc: primero cierra el panel de reacciones; si no hay nada abierto, abre/cierra el menú
-    if (!reactPanel.classList.contains('hidden')) toggleReactPanel(false);
+    // Esc: primero cierra el historial o el panel de reacciones; si no hay nada abierto, abre/cierra el menú
+    if (ui.history.isOpen()) ui.history.hide();
+    else if (!reactPanel.classList.contains('hidden')) toggleReactPanel(false);
     else if (gameMenu.classList.contains('hidden')) openGameMenu();
     else closeGameMenu();
     return;
   }
-  if (!gameMenu.classList.contains('hidden')) return;   // con el menú abierto no se tira
+  if (e.code === 'KeyH') { if (ui.history.isOpen()) ui.history.hide(); else openHistory(); return; }
+  if (!gameMenu.classList.contains('hidden') || ui.history.isOpen()) return;   // con el menú o el historial abierto no se tira
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); requestAct(); }
   if (e.code === 'KeyF') toggleFollow();
   if (e.code === 'KeyV') resetView();
@@ -8217,7 +8924,8 @@ renderer.domElement.addEventListener('pointermove', e => {
   const n = hit.object.userData.n;
   board.peek(n);   // se asoma la escalera o serpiente de esa casilla
   let txt = `Casilla ${n}`;
-  if (board.ladders[n]) txt += ` · 🪜 sube a ${board.ladders[n].to}`;
+  if (board.ladders[n]) txt += ` · 🪜 inicio de escalera: sube a ${board.ladders[n].to}`;
+  if (board.ladderFrom[n] != null) txt += ` · 🏁 destino de la escalera que viene de ${board.ladderFrom[n]}`;
   if (board.snakes[n]) txt += ` · 🐍 baja a ${board.snakes[n].to}`;
   if (board.pipeSet.has(n)) txt += ' · 🧪 tubo de cristal sorpresa';
   if (board.mysterySet.has(n)) txt += ' · ❓ casilla misteriosa';

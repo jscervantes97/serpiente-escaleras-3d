@@ -538,6 +538,9 @@ export const BOMB_WIRES = [2, 5];    // la bomba trae de 2 a 5 cables (hay que c
 export const BOMB_MAX_JUMPS = 3;     // te lanza de 1 a 3 casillas a la redonda
 export const BOMB_STUN = [2, 4];     // y quedas aturdido de 2 a 4 turnos
 
+// Día de suerte 🍀: al terminar el movimiento en una casilla, 0.01% de que te toque un tiro extra
+export const LUCKY_CHANCE = 0.0001;
+
 // Cohete 🚀: cae en cualquier parte del tablero y aturde a todos en una zona cuadrada
 export const ROCKET_AREA = [2, 5];   // de 2×2 a 5×5 casillas
 export const ROCKET_STUN = [1, 5];

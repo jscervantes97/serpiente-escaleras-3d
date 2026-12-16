@@ -5,7 +5,7 @@ import {
   DUEL_MODES, MYSTERY_EVENTS, FROG_DIRS, FROG_MAX_JUMPS,
   CANNON_BOUNCES, CANNON_FREEZE, CANNON_AIM, BOMB_CHANCE, BOMB_MAX_JUMPS, BOMB_STUN,
   BOMB_WIRES, CANNON_CHOOSE, CANNON_DODGE, ROCKET_AREA, ROCKET_STUN, BAT_BACK, BAT_STUN, BAT_RESIST,
-  ROCKET_MODES, ROCKET_COUNTRIES, ROCKET_GUIDED, ROCKET_OOPS,
+  ROCKET_MODES, ROCKET_COUNTRIES, ROCKET_GUIDED, ROCKET_OOPS, LUCKY_CHANCE,
   boardGrid,
 } from './config.js';
 
@@ -63,7 +63,8 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'frozenSkip', p, unfreeze, kind:'ice'|'stun' }   pierde el turno (congelado en duelo o aturdido)
   { t:'cannon', p, at, mode:'shoot', target, hit:[target], turns }   bala directa a un jugador al azar
   { t:'bomb', p, at, dir, jumps, path, bounces, turns }   bomba escondida: lo lanza y queda aturdido
-  { t:'extra', p, multi }
+  { t:'extra', p, multi, lucky? }              lucky: el tiro extra es por el día de suerte
+  { t:'lucky', p, cell }                       🍀 día de suerte (0.01%): tira un dado más al terminar el turno
   { t:'win', p, stats }
   { t:'mystery', p, cell, key, moves:[{p, from, to}], blocked:[p], target?, pair?, zone?, cell?, roll? }
                                                blocked: aturdidos/congelados a los que no se pudo mover
@@ -187,6 +188,7 @@ export class Engine {
     p.stats.rolls++;
     this.mysteryHit = false;
     this.forceDuel = false;
+    this.lucky = false;
     ev.push({ t: 'dice', p: pi, values, ctx: 'move' });
     this.canPause = true;
     const moved = this.move(p, sum(values), ev);
@@ -200,6 +202,13 @@ export class Engine {
     const p = this.players[pi];
     const { values, moved } = this.turnCtx;
     if (this.checkWin(ev)) return ev;
+
+    // 🍀 día de suerte: al quedar en una casilla (sin estar aturdido), 0.01% de tirar un dado más
+    const luck = this.options.luckyChance ?? LUCKY_CHANCE;
+    if (moved && !(p.frozen > 0) && p.pos > 0 && p.pos < this.total && this.rng() < luck) {
+      this.lucky = true;
+      ev.push({ t: 'lucky', p: pi, cell: p.pos });
+    }
 
     const duels = this.options.duels || this.forceDuel;   // el cañón arma el duelo aunque estén apagados
     if (moved && !this.mysteryHit && duels && p.pos > 0 && p.pos < this.total) {
@@ -872,9 +881,11 @@ export class Engine {
   endTurn(values, ev) {
     const n = this.players.length;
     const p = this.players[this.current];
-    const extra = this.options.sixExtra && !p.frozen &&
-      (values.length === 1 ? values[0] === 6 : values.every(v => v === values[0]));
-    if (extra) ev.push({ t: 'extra', p: this.current, multi: values.length > 1 });
+    const lucky = !!this.lucky && !p.frozen;
+    this.lucky = false;
+    const extra = lucky || (this.options.sixExtra && !p.frozen &&
+      (values.length === 1 ? values[0] === 6 : values.every(v => v === values[0])));
+    if (extra) ev.push({ t: 'extra', p: this.current, multi: values.length > 1, ...(lucky ? { lucky: true } : {}) });
     else this.current = this.nextOf(this.current);
 
     // saltar a los congelados / aturdidos

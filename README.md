@@ -87,6 +87,8 @@ Variables de entorno opcionales: `DATA_DIR` (carpeta de perfiles), `AFK_MS` (ina
 | Vista general | 🗺️ o `V` |
 | Velocidad de animación | `1x` / `2x` / `3x` |
 | Silenciar | 🔊 o `M` |
+| Historial de la partida | 📜 o `H` |
+| Animación de movimiento (activar/desactivar) | ☰ Menú, o la casilla en la configuración |
 | Reacciones (emojis, frases o mensaje escrito) | 💬 o `R` |
 
 ## Reglas
@@ -144,6 +146,11 @@ Variables de entorno opcionales: `DATA_DIR` (carpeta de perfiles), `AFK_MS` (ina
   - ⏪ **¡Para atrás!**: una ruleta elige a un jugador y retrocede lo que salga en el dado.
 - **Rebote** (opcional): si te pasas de la meta, retrocedes lo que sobra; si no, necesitas el número exacto.
 - **Turno extra** (opcional): un 6, o con varios dados, que todos salgan iguales.
+- **Día de suerte** 🍀: al terminar tu movimiento en una casilla hay un **0.01%** de que salga *¡Enhorabuena, es tu día de suerte, tira un dado más!* y tiras otra vez (no si quedaste aturdido o congelado). Se ajusta con `LUCKY_CHANCE` en `public/js/config.js`.
+- **Escaleras: inicio y destino**: la casilla donde empieza una escalera tiene una cinta verde *▲ SUBE A n* y la de llegada una naranja *★ LLEGA DE n*; al usar la escalera o pasar el mouse aparecen además los letreros 🪜 INICIO y 🏁 DESTINO.
+- **Historial** 📜: botón 📜 (o `H`), en el menú ☰ y en la pantalla de victoria. Por jugador muestra cada movimiento de la partida (por turno), con quién tuvo más duelos, **a quién trajo de hijo** y **quién lo trajo de hijo** (cuentan los duelos ganados y los ataques que sí pegaron: cañón, batazo, misiles y bomba), y una tabla contra cada rival. Se arma en tu navegador: si te reconectas a media partida, empieza desde que volviste.
+- **Avisos** a un lado de la pantalla (a la derecha): se apilan y duran unos segundos, así no se pierden cuando salen varios seguidos.
+- **Ruletas**: duelo, casilla misteriosa, cañón, cohete, ¡Ven aquí! y los brincos de la ranita giran como rueda de verdad (frenan poco a poco y el puntero pega en las clavijas); la dirección de la ranita la marca una aguja que gira.
 - **Duelos** (opcional): si caes en la casilla de otro jugador, ambos tiran; gana el total más alto (empate = tiran otra vez). Antes se anuncia lo que está en juego:
   - 🏠 **Regreso a casa**: el ganador se queda y el perdedor vuelve a la salida.
   - ↕️ **Avance y retroceso**: el ganador avanza el total de sus dados y el perdedor retrocede el de los suyos.
@@ -167,7 +174,8 @@ public/
   js/presenter.js     anima en 3D los eventos del motor
   js/local.js         partida en este dispositivo
   js/online.js        cliente en línea: lobby, sala y partida sincronizada
-  js/ui.js            ranking, avisos, panel de duelo, pantalla de victoria
+  js/ui.js            ranking, avisos, ruletas, panel de duelo, historial, pantalla de victoria
+  js/history.js       historial de movimientos y duelos de la partida (quién trajo de hijo a quién)
   js/main.js          escena, cámara, pantallas y controles
   js/board.js, dice.js, pawn.js, confetti.js, audio.js, utils.js
 build-standalone.mjs  genera jugar.html (versión local de un solo archivo)

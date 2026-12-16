@@ -107,6 +107,7 @@
         <button data-s="1.8">Rápida</button>
         <button data-s="3.5">Turbo</button>
       </div>
+      <label class="check"><input type="checkbox" id="opt-anim" checked /> 🏃 Animación de movimiento (la ficha avanza casilla por casilla)</label>
 
       <button id="btn-start" class="btn primary big">¡Jugar!</button>
     </div>
@@ -232,6 +233,7 @@
 
     <div id="top-actions">
       <button id="btn-react" class="icon-btn" title="Reacciones (R)" aria-expanded="false">💬</button>
+      <button id="btn-history" class="icon-btn" title="Historial de la partida (H)">📜</button>
       <button id="btn-speed" class="icon-btn" title="Velocidad de animación">1x</button>
       <button id="btn-follow" class="icon-btn" title="Seguir ficha (F)">🎯</button>
       <button id="btn-view" class="icon-btn" title="Vista general (V)">🗺️</button>
@@ -374,6 +376,8 @@
         <h2 id="gm-title">Menú</h2>
         <button id="gm-resume" class="btn primary big">▶️ Seguir jugando</button>
         <button id="gm-view" class="btn big">🗺️ Ver todo el tablero</button>
+        <button id="gm-history" class="btn big">📜 Historial de la partida</button>
+        <button id="gm-anim" class="btn big" aria-pressed="true">🏃 Animación de movimiento: activada</button>
         <button id="gm-sound" class="btn big">🔊 Sonido: activado</button>
         <button id="gm-exit" class="btn big danger">🚪 Salir de la partida</button>
       </div>
@@ -389,7 +393,22 @@
     </div>
   </div>
 
-  <div id="toast"></div>
+  <div id="toasts" aria-live="polite"></div>
+
+  <!-- ===== Historial de la partida ===== -->
+  <div id="history" class="overlay hidden">
+    <div class="card history-card" role="dialog" aria-modal="true" aria-labelledby="hist-title">
+      <div class="card-head">
+        <h2 id="hist-title">📜 Historial</h2>
+        <button class="back hist-close" aria-label="Cerrar historial">✕</button>
+      </div>
+      <div class="hist-tabs"></div>
+      <div class="hist-summary"></div>
+      <div class="hist-rivals"></div>
+      <div class="hist-head"><span>Movimientos</span><small class="hist-count"></small></div>
+      <div class="hist-list"></div>
+    </div>
+  </div>
   <div id="tooltip"></div>
 
   <!-- ===== Ganador ===== -->
@@ -402,6 +421,7 @@
       <div id="win-points" class="hidden"></div>
       <div class="row">
         <button id="btn-again" class="btn primary">Jugar de nuevo</button>
+        <button id="btn-win-history" class="btn">📜 Historial</button>
         <button id="btn-tomenu" class="btn">Menú</button>
       </div>
     </div>

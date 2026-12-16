@@ -1,5 +1,5 @@
 // Interfaz HTML: ranking, turno, bitácora, avisos, duelo y pantalla de victoria.
-import { $, esc, wait, randInt } from './utils.js';
+import { $, esc, wait, randInt, tween, ease } from './utils.js';
 import { DUEL_MODES, MYSTERY_EVENTS, FROG_DIRS, FROG_MAX_JUMPS, pieceBadge } from './config.js';
 import { sfx } from './audio.js';
 
@@ -19,6 +19,114 @@ async function spinRoulette(keys, finalKey, show, steps = 15) {
   show(finalKey);
 }
 
+/* ---------- Ruleta de verdad: una rueda que gira, frena con fricción y se asienta en el puntero ---------- */
+const WHEEL_COLORS = ['#ff7a3d', '#3a86ff', '#2ec27e', '#ffb347', '#b05cff', '#e5484d', '#00c2d1', '#f15bb5', '#8ac926', '#ffd23f'];
+const easeFriction = t => 1 - Math.pow(1 - t, 4);   // arranca rápido y frena poco a poco
+const svgEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+class Wheel {
+  constructor(host, { before = null, cls = '' } = {}) {
+    this.el = document.createElement('div');
+    this.el.className = `wheel-wrap hidden ${cls}`;
+    this.el.innerHTML = '<div class="wheel-rot"><svg class="wheel" viewBox="-100 -100 200 200" aria-hidden="true"></svg></div>'
+      + '<div class="wheel-pointer"></div><div class="wheel-hub"></div>';
+    host.insertBefore(this.el, before);
+    this.rot = this.el.querySelector('.wheel-rot');
+    this.svg = this.el.querySelector('svg');
+    this.pointer = this.el.querySelector('.wheel-pointer');
+    this.angle = Math.random() * 360;
+    this.n = 0;
+  }
+
+  show(on = true) { this.el.classList.toggle('hidden', !on); }
+
+  /** labels: textos cortos (un emoji, un número o un nombre). */
+  setItems(labels) {
+    const n = this.n = labels.length;
+    const seg = 360 / n;
+    const pt = (a, r) => { const t = a * Math.PI / 180; return `${(r * Math.sin(t)).toFixed(2)} ${(-r * Math.cos(t)).toFixed(2)}`; };
+    let colors = labels.map((_, i) => WHEEL_COLORS[i % WHEEL_COLORS.length]);
+    if (n > 1 && n % WHEEL_COLORS.length === 1) colors[n - 1] = WHEEL_COLORS[2];   // que no queden dos iguales juntos
+    let html = '<circle r="99" fill="#2a1d3f"/>';
+    labels.forEach((label, i) => {
+      const a0 = i * seg, a1 = (i + 1) * seg, mid = a0 + seg / 2;
+      html += n === 1
+        ? `<circle r="90" fill="${colors[i]}"/>`
+        : `<path d="M0 0 L${pt(a0, 90)} A90 90 0 ${seg > 180 ? 1 : 0} 1 ${pt(a1, 90)} Z" fill="${colors[i]}" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>`;
+      let txt = String(label);
+      if (txt === '6' || txt === '9') txt += '.';   // como en las ruletas: que el 6 de cabeza no parezca 9
+      const short = [...txt].length <= 3;
+      if (short) {
+        // emoji o número: de frente, cerca de la orilla
+        const fs = Math.max(14, Math.min(34, 150 / n + 8));
+        html += `<g transform="rotate(${mid.toFixed(2)})"><text y="-60" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="700" fill="#fff" stroke="rgba(0,0,0,.35)" stroke-width=".8" paint-order="stroke">${svgEsc(txt)}</text></g>`;
+      } else {
+        // nombre: a lo largo del radio
+        const fs = Math.max(9, Math.min(15, 120 / n + 4));
+        const cut = [...txt].length > 11 ? `${[...txt].slice(0, 10).join('')}…` : txt;
+        html += `<g transform="rotate(${(mid - 90).toFixed(2)})"><text x="54" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-weight="700" fill="#fff" stroke="rgba(0,0,0,.4)" stroke-width=".8" paint-order="stroke">${svgEsc(cut)}</text></g>`;
+      }
+    });
+    // clavijas de la orilla (contra ellas pega el puntero)
+    for (let i = 0; i < n; i++) html += `<circle cx="${pt(i * seg, 93).split(' ')[0]}" cy="${pt(i * seg, 93).split(' ')[1]}" r="3" fill="#ffe9a8" stroke="#7a5a1a" stroke-width=".8"/>`;
+    html += '<circle r="99" fill="none" stroke="#ffd166" stroke-width="3"/>';
+    this.svg.innerHTML = html;
+    this.lastIdx = this.idxAt(this.angle);
+    this.set(this.angle);
+  }
+
+  idxAt(a) {
+    const seg = 360 / this.n;
+    const r = ((-a % 360) + 360) % 360;
+    return Math.floor(r / seg) % this.n;
+  }
+
+  set(a, onChange) {
+    this.angle = a;
+    this.rot.style.transform = `rotate(${a}deg)`;
+    const i = this.idxAt(a);
+    if (i !== this.lastIdx) {
+      this.lastIdx = i;
+      onChange?.(i);
+      const now = performance.now();
+      if (!this.lastTick || now - this.lastTick > 45) { this.lastTick = now; sfx.tick(); }
+      this.pointer.classList.remove('flick');
+      void this.pointer.offsetWidth;
+      this.pointer.classList.add('flick');
+    }
+  }
+
+  /** Gira hasta que el puntero quede en el segmento `finalIdx`. */
+  async spin(finalIdx, { duration = 3, onChange } = {}) {
+    this.show(true);
+    this.el.classList.add('spinning');
+    this.el.classList.remove('locked');
+    const seg = 360 / this.n;
+    const center = finalIdx * seg + seg / 2 + (Math.random() - 0.5) * seg * 0.55;
+    const target = ((-center % 360) + 360) % 360;
+    const base = this.angle;
+    const cur = ((base % 360) + 360) % 360;
+    const delta = ((target - cur) % 360 + 360) % 360;
+    const end = base + 360 * (3 + Math.floor(Math.random() * 2)) + delta;
+    const over = Math.min(seg * 0.3, 10);   // se pasa un poquito y regresa (como la clavija)
+    await tween(duration, e => this.set(base + (end + over - base) * e, onChange), easeFriction);
+    await tween(0.35, e => this.set(end + over - over * e, onChange), ease.inOutSine);
+    this.set(end, onChange);
+    onChange?.(finalIdx);
+    this.el.classList.remove('spinning');
+    this.el.classList.add('locked');
+  }
+}
+
+/** Gira una rueda con estas opciones y va mostrando la que pasa por el puntero. */
+async function wheelSpin(wheel, keys, finalKey, label, show, duration) {
+  const f = keys.indexOf(finalKey);
+  if (f < 0 || !wheel) return spinRoulette(keys, finalKey, show);
+  wheel.setItems(keys.map(label));
+  await wheel.spin(f, { duration, onChange: i => show(keys[i]) });
+  show(finalKey);
+}
+
 function fillStake(stake, m) {
   stake.querySelector('.stake-icon').textContent = m.icon;
   stake.querySelector('.stake-title').textContent = m.title;
@@ -26,7 +134,12 @@ function fillStake(stake, m) {
 }
 
 export function createUI({ onTurnColor }) {
-  let toastTimer = null;
+  // una rueda por panel (duelo, casilla misteriosa/cañón/cohete/cadena y brincos de la ranita)
+  const wheels = {
+    duel: new Wheel($('#duel'), { before: $('#duel .stake') }),
+    mystery: new Wheel($('#mystery'), { before: $('#mystery .stake') }),
+    frog: new Wheel($('#frog .frog-jumps'), { before: $('#frog .frog-n'), cls: 'mini' }),
+  };
 
   const ui = {
     onAct: () => {},   // lo asigna main.js: el usuario quiere tirar
@@ -73,13 +186,23 @@ export function createUI({ onTurnColor }) {
     },
     clearLog() { $('#log').innerHTML = ''; },
 
-    toast(text, sub = '') {
-      const t = $('#toast');
-      t.innerHTML = `${text}${sub ? `<small>${sub}</small>` : ''}`;
-      t.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => t.classList.remove('show'), 1500);
+    /**
+     * Aviso en el lateral derecho de la pantalla: se apilan (el más nuevo arriba) y duran unos segundos,
+     * así no se pierden cuando salen varios seguidos. opts: { big, ms }
+     */
+    toast(text, sub = '', opts = {}) {
+      const box = $('#toasts');
+      if (!box) return;
+      const t = document.createElement('div');
+      t.className = `tst${opts.big ? ' big' : ''}`;
+      t.innerHTML = `<div class="tst-t">${text}</div>${sub ? `<small>${sub}</small>` : ''}`;
+      box.prepend(t);
+      requestAnimationFrame(() => t.classList.add('show'));
+      const max = window.innerWidth <= 760 || window.innerHeight <= 500 ? 3 : 5;
+      [...box.children].slice(max).forEach(old => old.remove());
+      setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, opts.ms || 4200);
     },
+    clearToasts() { const box = $('#toasts'); if (box) box.innerHTML = ''; },
 
     showWin(p, sub, players, total) {
       $('#win-title').innerHTML = `¡<span style="color:${p.color.css}">${esc(p.name)}</span> gana!`;
@@ -103,6 +226,7 @@ export function createUI({ onTurnColor }) {
           s.classList.remove('win', 'lose');
         });
         ui.duel.reset();
+        wheels.duel.show(false);
         const stake = $('#duel .stake');
         stake.classList.remove('locked', 'spinning');
         stake.querySelector('.stake-icon').textContent = '🎰';
@@ -116,7 +240,7 @@ export function createUI({ onTurnColor }) {
         const show = k => fillStake(stake, DUEL_MODES[k]);
         if (spin) {
           stake.classList.add('spinning');
-          await spinRoulette(Object.keys(DUEL_MODES), finalKey, show);
+          await wheelSpin(wheels.duel, Object.keys(DUEL_MODES), finalKey, k => DUEL_MODES[k].icon, show, 3);
           stake.classList.remove('spinning');
         }
         show(finalKey);
@@ -194,7 +318,7 @@ export function createUI({ onTurnColor }) {
           ? `<span style="color:${p.color.css}">●</span> La ranita robot calcula el mejor brinco para ${esc(p.name)}`
           : `<span style="color:${p.color.css}">●</span> ${esc(p.name)} va a brincar como ranita`;
         const cells = Array.from({ length: 9 }, (_, g) => {
-          if (g === 4) return `<div class="fc center">${robot ? '🤖' : '🐸'}</div>`;
+          if (g === 4) return `<div class="fc center"><span class="frog-ico">${robot ? '🤖' : '🐸'}</span><i class="needle"></i></div>`;
           const d = FROG_DIRS.find(x => x.grid === g);
           return `<div class="fc" data-g="${g}">${d.arrow}</div>`;
         });
@@ -202,17 +326,39 @@ export function createUI({ onTurnColor }) {
         const n = box.querySelector('.frog-n');
         n.textContent = '?';
         n.className = 'frog-n';
+        wheels.frog.show(false);
         box.querySelector('.frog-result').textContent = '';
         box.classList.remove('hidden');
       },
       async spin(dirIdx, jumps) {
         const box = $('#frog');
         const cell = i => box.querySelector(`.fc[data-g="${FROG_DIRS[i].grid}"]`);
-        // la luz da vueltas por las 8 direcciones y se frena en la elegida
-        await spinRoulette(FROG_DIRS.map((_, i) => i), dirIdx, i => {
-          box.querySelectorAll('.fc.on').forEach(el => el.classList.remove('on'));
-          cell(i).classList.add('on');
-        }, 10);
+        // una aguja gira en el centro, frena con fricción y apunta a la dirección elegida
+        const angleOf = i => { const g = FROG_DIRS[i].grid; return (Math.atan2(g % 3 - 1, -(Math.floor(g / 3) - 1)) * 180 / Math.PI + 360) % 360; };
+        const byAngle = {};
+        FROG_DIRS.forEach((_, i) => { byAngle[Math.round(angleOf(i) / 45) % 8] = i; });
+        const needle = box.querySelector('.needle');
+        const center = box.querySelector('.fc.center');
+        center.classList.add('spinning');
+        let lit = null;
+        const setNeedle = a => {
+          needle.style.transform = `rotate(${a}deg)`;
+          const i = byAngle[Math.round((((a % 360) + 360) % 360) / 45) % 8];
+          if (i !== lit) {
+            if (lit != null) cell(lit).classList.remove('on');
+            cell(i).classList.add('on');
+            lit = i;
+            sfx.tick();
+          }
+        };
+        const start = Math.random() * 360;
+        const goal = angleOf(dirIdx);
+        const end = start + 360 * 3 + (((goal - start) % 360) + 360) % 360;
+        await tween(2.6, e => setNeedle(start + (end + 12 - start) * e), easeFriction);
+        await tween(0.3, e => setNeedle(end + 12 - 12 * e), ease.inOutSine);
+        setNeedle(end);
+        center.classList.remove('spinning');
+        if (lit != null && lit !== dirIdx) cell(lit).classList.remove('on');
         cell(dirIdx).classList.remove('on');
         cell(dirIdx).classList.add('locked');
         sfx.stake();
@@ -221,7 +367,7 @@ export function createUI({ onTurnColor }) {
         const n = box.querySelector('.frog-n');
         n.classList.add('rolling');
         const nums = Array.from({ length: FROG_MAX_JUMPS }, (_, i) => i + 1);
-        await spinRoulette(nums, jumps, v => { n.textContent = v; }, 8);
+        await wheelSpin(wheels.frog, nums, jumps, String, v => { n.textContent = v; }, 2.2);
         n.classList.remove('rolling');
         n.classList.add('locked');
         sfx.clash();
@@ -476,6 +622,69 @@ export function createUI({ onTurnColor }) {
       hide() { $('#aim').classList.add('hidden'); this.opts = null; },
     },
 
+    /** 📜 Historial de la partida: movimientos de cada jugador, duelos y quién trajo de hijo a quién. */
+    history: {
+      sel: null,
+      open(players, history) {
+        this.players = players;
+        this.data = history;
+        if (this.sel == null || !players[this.sel]) this.sel = players.find(p => !p.cpu)?.index ?? 0;
+        const box = $('#history');
+        if (!box.dataset.bound) {
+          box.dataset.bound = '1';
+          box.addEventListener('click', e => {
+            const t = e.target.closest('[data-hp]');
+            if (t) { ui.history.sel = +t.dataset.hp; sfx.tick(); ui.history.render(); }
+            if (e.target === box || e.target.closest('.hist-close')) ui.history.hide();
+          });
+        }
+        box.classList.remove('hidden');
+        this.render(true);
+      },
+      isOpen() { return !$('#history').classList.contains('hidden'); },
+      /** Si está abierto, se actualiza con lo nuevo (lo llama el Presenter en cada cambio). */
+      refresh() { if (this.isOpen()) this.render(); },
+      hide() { $('#history').classList.add('hidden'); },
+      render(scroll = false) {
+        const P = this.players, H = this.data;
+        const box = $('#history');
+        if (!P?.length || !H?.ready) {
+          box.querySelector('.hist-tabs').innerHTML = '';
+          box.querySelector('.hist-summary').innerHTML = '<p class="note">Todavía no hay movimientos.</p>';
+          box.querySelector('.hist-rivals').innerHTML = '';
+          box.querySelector('.hist-list').innerHTML = '';
+          return;
+        }
+        const i = this.sel;
+        const nm = j => `<b style="color:${P[j].color.css}">${esc(P[j].name)}</b>`;
+        const who = (r, empty) => (r.count ? `${r.who.map(nm).join(', ')} <small>(${r.count} ${r.count === 1 ? 'vez' : 'veces'})</small>` : `<span class="muted">${empty}</span>`);
+        box.querySelector('.hist-tabs').innerHTML = P.map(p => `
+          <button class="hist-tab ${p.index === i ? 'on' : ''}" data-hp="${p.index}">
+            ${pieceBadge(p.color, p.piece)}<span>${esc(p.name)}</span>
+          </button>`).join('');
+        const s = H.summary(i);
+        box.querySelector('.hist-summary').innerHTML = `
+          <div class="hs"><span>⚔️ Duelos</span><b>${s.totalDuels}</b><small>${s.duelsWon} ganados · ${s.duelsLost} perdidos</small></div>
+          <div class="hs"><span>🤺 Con quién tuvo más duelos</span><div>${s.mostDuels.count ? `${s.mostDuels.who.map(nm).join(', ')} <small>(${s.mostDuels.count})</small>` : '<span class="muted">Ningún duelo todavía</span>'}</div></div>
+          <div class="hs good"><span>👶 A quién trajo de hijo</span><div>${who(s.owns, 'A nadie todavía')}</div></div>
+          <div class="hs bad"><span>😵 Quién lo trajo de hijo</span><div>${who(s.ownedBy, 'Nadie todavía')}</div></div>`;
+        box.querySelector('.hist-rivals').innerHTML = s.rivals.length ? `
+          <table>
+            <thead><tr><th>Rival</th><th title="Duelos entre los dos">⚔️</th><th title="Duelos que le ganó">🏆</th><th title="Duelos que perdió">💀</th><th title="Veces que lo trajo de hijo">👶</th><th title="Veces que el rival lo trajo de hijo">😵</th></tr></thead>
+            <tbody>${s.rivals.map(r => `<tr><td>${nm(r.p)}</td><td>${r.duels}</td><td>${r.won}</td><td>${r.lost}</td><td>${r.owns}</td><td>${r.ownedBy}</td></tr>`).join('')}</tbody>
+          </table>
+          <p class="note">"Traer de hijo" cuenta los duelos ganados y los ataques que sí le pegaron (cañón, batazo, misiles y la bomba).</p>` : '';
+        const list = H.entries[i];
+        const el = box.querySelector('.hist-list');
+        const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+        el.innerHTML = list.length
+          ? list.map(x => `<div class="he ${x.kind}"><span class="ht">T${x.turn}</span><span class="hi">${x.icon}</span><span class="hx">${esc(x.text)}</span></div>`).join('')
+          : '<p class="note">Todavía no ha hecho ningún movimiento.</p>';
+        box.querySelector('.hist-count').textContent = `${list.length} movimiento${list.length === 1 ? '' : 's'}`;
+        if (scroll || atBottom) el.scrollTop = el.scrollHeight;
+      },
+    },
+
     /**
      * Panel con ruleta de eventos. Lo usan la casilla misteriosa y el cañón
      * (opts: { title, who, label, icon } para cambiar los textos).
@@ -493,13 +702,14 @@ export function createUI({ onTurnColor }) {
         stake.querySelector('.stake-title').textContent = '…';
         stake.querySelector('.stake-desc').textContent = '';
         box.querySelector('.mys-pick').classList.add('hidden');
+        wheels.mystery.show(false);
         box.querySelector('.mys-result').textContent = '';
         box.classList.remove('hidden');
       },
       async spin(finalKey, dict = MYSTERY_EVENTS, steps = 18) {
         const stake = $('#mystery .stake');
         stake.classList.add('spinning');
-        await spinRoulette(Object.keys(dict), finalKey, k => fillStake(stake, dict[k]), steps);
+        await wheelSpin(wheels.mystery, Object.keys(dict), finalKey, k => dict[k].icon, k => fillStake(stake, dict[k]), steps > 12 ? 3 : 2.6);
         stake.classList.remove('spinning');
         stake.classList.add('locked');
         sfx.stake();
@@ -509,7 +719,8 @@ export function createUI({ onTurnColor }) {
       async pick(labels, finalLabel) {
         const el = $('#mystery .mys-pick');
         el.classList.remove('hidden', 'locked');
-        await spinRoulette(labels, finalLabel, l => { el.textContent = l; }, 12);
+        const short = l => String(l).split(' · ')[0];
+        await wheelSpin(wheels.mystery, labels, finalLabel, short, l => { el.textContent = l; }, 2.6);
         el.classList.add('locked');
         sfx.clash();
         await wait(0.9);

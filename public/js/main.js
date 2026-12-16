@@ -138,6 +138,8 @@ function showScreen(name) {
     $('#game-menu').classList.add('hidden');
     toggleReactPanel(false);
     $('#win').classList.add('hidden');
+    ui.history.hide();
+    ui.clearToasts();
     ui.duel.hide();
     ring.visible = false;
   }
@@ -349,6 +351,27 @@ function setSpeed(s) {
 $('#speed').addEventListener('click', e => { const s = e.target.dataset.s; if (s) setSpeed(+s); });
 $('#btn-speed').addEventListener('click', () => setSpeed(SPEEDS[(SPEEDS.indexOf(settings.speed) + 1) % SPEEDS.length]));
 
+/* ---------- Animación de movimiento (casilla en el menú y en la configuración) ---------- */
+function setMoveAnim(on, save = true) {
+  settings.moveAnim = on;
+  $('#opt-anim').checked = on;
+  const b = $('#gm-anim');
+  b.textContent = on ? '🏃 Animación de movimiento: activada' : '⚡ Animación de movimiento: desactivada';
+  b.setAttribute('aria-pressed', String(on));
+  if (save) { try { localStorage.setItem('sye3d-anim', on ? '1' : '0'); } catch { /* sin almacenamiento */ } }
+}
+setMoveAnim((() => { try { return localStorage.getItem('sye3d-anim') !== '0'; } catch { return true; } })(), false);
+$('#opt-anim').addEventListener('change', e => setMoveAnim(e.target.checked));
+$('#gm-anim').addEventListener('click', () => setMoveAnim(!settings.moveAnim));
+
+/* ---------- 📜 Historial de la partida ---------- */
+function openHistory() {
+  if (!presenter.players.length) return;
+  ui.history.open(presenter.players, presenter.history);
+}
+$('#btn-history').addEventListener('click', openHistory);
+$('#btn-win-history').addEventListener('click', openHistory);
+
 let lastLocal = null;
 function startLocal() {
   sfx.unlock();
@@ -453,6 +476,7 @@ function exitGame() {
 $('#btn-menu').addEventListener('click', openGameMenu);
 $('#gm-resume').addEventListener('click', closeGameMenu);
 $('#gm-view').addEventListener('click', () => { closeGameMenu(); resetView(); });
+$('#gm-history').addEventListener('click', () => { closeGameMenu(); openHistory(); });
 $('#gm-sound').addEventListener('click', () => {
   $('#btn-sound').click();
   $('#gm-sound').textContent = sfx.muted ? '🔇 Sonido: apagado' : '🔊 Sonido: activado';
@@ -588,13 +612,15 @@ window.addEventListener('keydown', e => {
   if (screen === 'setup' && e.code === 'Enter') return startLocal();
   if (screen !== 'game') return;
   if (e.code === 'Escape') {
-    // Esc: primero cierra el panel de reacciones; si no hay nada abierto, abre/cierra el menú
-    if (!reactPanel.classList.contains('hidden')) toggleReactPanel(false);
+    // Esc: primero cierra el historial o el panel de reacciones; si no hay nada abierto, abre/cierra el menú
+    if (ui.history.isOpen()) ui.history.hide();
+    else if (!reactPanel.classList.contains('hidden')) toggleReactPanel(false);
     else if (gameMenu.classList.contains('hidden')) openGameMenu();
     else closeGameMenu();
     return;
   }
-  if (!gameMenu.classList.contains('hidden')) return;   // con el menú abierto no se tira
+  if (e.code === 'KeyH') { if (ui.history.isOpen()) ui.history.hide(); else openHistory(); return; }
+  if (!gameMenu.classList.contains('hidden') || ui.history.isOpen()) return;   // con el menú o el historial abierto no se tira
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); requestAct(); }
   if (e.code === 'KeyF') toggleFollow();
   if (e.code === 'KeyV') resetView();
@@ -615,7 +641,8 @@ renderer.domElement.addEventListener('pointermove', e => {
   const n = hit.object.userData.n;
   board.peek(n);   // se asoma la escalera o serpiente de esa casilla
   let txt = `Casilla ${n}`;
-  if (board.ladders[n]) txt += ` · 🪜 sube a ${board.ladders[n].to}`;
+  if (board.ladders[n]) txt += ` · 🪜 inicio de escalera: sube a ${board.ladders[n].to}`;
+  if (board.ladderFrom[n] != null) txt += ` · 🏁 destino de la escalera que viene de ${board.ladderFrom[n]}`;
   if (board.snakes[n]) txt += ` · 🐍 baja a ${board.snakes[n].to}`;
   if (board.pipeSet.has(n)) txt += ' · 🧪 tubo de cristal sorpresa';
   if (board.mysterySet.has(n)) txt += ' · ❓ casilla misteriosa';
