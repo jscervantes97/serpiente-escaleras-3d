@@ -15,7 +15,8 @@ import {
   sanitizeCounts, cellsNeeded, cellsAvailable, validShape, validPath,
 } from '../public/js/config.js';
 import { Engine } from '../public/js/engine.js';
-import { publicProfile } from './profiles.js';
+import { MatchHistory } from '../public/js/history.js';
+import { publicProfile, ownProfile } from './profiles.js';
 
 const CPU_DELAY = Number(process.env.CPU_DELAY_MS) || 700;      // ms antes de que tire la CPU
 const ACK_TIMEOUT = 20000;                                      // ms máximo esperando animaciones
@@ -67,7 +68,7 @@ export class Lobby {
     if (!client.pid) return;   // primero hay que presentarse
     const room = client.room;
     if ((msg.t === 'createRoom' || msg.t === 'joinRoom') && !client.profile) {
-      return this.send(client, { t: 'error', msg: 'Primero escribe tu nombre para crear tu perfil.' });
+      return this.send(client, { t: 'error', msg: 'Primero entra a tu cuenta (nombre y contraseña).' });
     }
     switch (msg.t) {
       case 'createRoom': {
@@ -134,7 +135,7 @@ export class Lobby {
     const found = this.findSeat(client.pid);
     this.send(client, {
       t: 'welcome', id: client.pub, pid: client.pid, resumed: !!found,
-      profile: client.profile ? publicProfile(client.profile) : null,
+      profile: client.profile ? ownProfile(client.profile) : null,
     });
     if (found) found.room.rejoin(client, found.seat);
     else this.send(client, this.lobbyState());
@@ -148,7 +149,7 @@ export class Lobby {
     for (const c of this.clients.values()) {
       if (c.profile !== profile) continue;
       c.name = profile.name;
-      this.send(c, { t: 'profile', profile: publicProfile(profile) });
+      this.send(c, { t: 'profile', profile: ownProfile(profile) });
       if (c.room && c.room.status !== 'playing') c.room.broadcastState();
     }
     this.broadcastLobby();
@@ -475,6 +476,9 @@ class Room {
     this.layout = generateLayout(st.size, st.counts, st.shape, st.path);
     this.options = { bounce: st.bounce, sixExtra: st.sixExtra, duels: st.duels, duelMode: st.duelMode, dice: st.dice };
     this.engine = new Engine({ layout: this.layout, players: this.players, options: this.options });
+    this.history = new MatchHistory();   // duelos y ataques de la partida (para guardar las estadísticas)
+    this.history.reset(this.players);
+    this.startedAt = Date.now();
     this.status = 'playing';
     this.seq = 0;
     this.paused = false;
@@ -488,6 +492,7 @@ class Room {
   emit(events) {
     this.clearTimers();
     this.seq++;
+    for (const ev of events) { try { this.history?.record(ev); } catch (err) { console.error('historial:', err.message); } }
     this.broadcast({ t: 'events', seq: this.seq, events, actor: this.engine.actor });
     if (this.engine.phase === 'over') {
       this.status = 'finished';
@@ -515,8 +520,39 @@ class Room {
     });
     const saved = this.lobby.profiles.recordGame(results);
     const bySeat = saved.map(r => ({ p: results.find(x => x.profileId === r.profileId).seat, earned: r.earned, profile: r.profile }));
+    this.saveMatch(bySeat);
     this.broadcast({ t: 'results', results: bySeat });
     this.lobby.broadcastLobby();   // el top de jugadores cambió
+  }
+
+  /** Guarda la partida (mapa, lugar de cada quien, duelos contra cada rival…) para las estadísticas del perfil. */
+  saveMatch(earnedBySeat) {
+    const e = this.engine;
+    if (!this.seats.some(s => s.human && s.profileId)) return;   // sin jugadores con perfil no hay a quién guardarle
+    const order = e.players.map((p, i) => i).sort((a, b) => (b === e.winner) - (a === e.winner) || e.players[b].pos - e.players[a].pos);
+    const H = this.history;
+    const match = {
+      id: crypto.randomUUID(),
+      code: this.code,
+      startedAt: this.startedAt,
+      endedAt: Date.now(),
+      turns: H?.turn || 0,
+      map: { size: this.layout.total, shape: this.layout.shape || 'vertical', path: this.layout.path || 'zigzag' },
+      options: this.options,
+      winner: e.winner,
+      players: this.seats.map((s, i) => {
+        const vs = H ? H.vsOf(i) : [];
+        return {
+          seat: i, profileId: s.human ? s.profileId || null : null, name: s.name, cpu: !s.human,
+          finalPos: e.players[i].pos, place: order.indexOf(i) + 1, won: i === e.winner,
+          earned: earnedBySeat.find(r => r.p === i)?.earned || 0,
+          duelsWon: vs.reduce((a, v) => a + v.won, 0), duelsLost: vs.reduce((a, v) => a + v.lost, 0),
+          stats: { ...e.players[i].stats },
+          vs,
+        };
+      }),
+    };
+    this.lobby.profiles.store.addMatch(match).catch(err => console.error('No se pudo guardar la partida:', err.message));
   }
 
   /** ¿La CPU juega por este asiento? */

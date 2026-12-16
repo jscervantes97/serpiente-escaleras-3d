@@ -1,17 +1,31 @@
 // Servidor HTTP + WebSocket para Serpientes y Escaleras 3D.
-// Sin dependencias: sólo Node.js 18+.  Uso: node server/index.js
+// Node.js 18+.  Uso: node server/index.js
+// Datos: con MONGO_URL se guardan en MongoDB (driver "mongodb"); sin ella, en archivos JSON en DATA_DIR.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachWebSocket } from './ws.js';
 import { Lobby } from './lobby.js';
-import { ProfileStore, publicProfile, COOKIE } from './profiles.js';
+import { ProfileStore, ownProfile, parseCookies, COOKIE } from './profiles.js';
+import { openStore } from './store.js';
+import { computeStats } from './stats.js';
+
+// variables de un archivo .env (opcional; en Railway se ponen en Variables)
+try {
+  const envFile = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.env');
+  if (fs.existsSync(envFile)) {
+    for (const line of fs.readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/i);
+      if (m && !line.trim().startsWith('#') && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
+    }
+  }
+} catch { /* sin .env */ }
 
 const PORT = Number(process.env.PORT) || 4000;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
-// Carpeta de datos persistentes (perfiles). En Railway: monta un Volume y pon DATA_DIR=/data
+// Carpeta de datos (si no hay MongoDB). En Railway: monta un Volume y pon DATA_DIR=/data
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, 'data');
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;   // 1 año
 
@@ -28,8 +42,19 @@ const MIME = {
   '.webmanifest': 'application/manifest+json',
 };
 
-const profiles = new ProfileStore(DATA_DIR);
-const lobby = new Lobby(profiles);
+// MongoDB: MONGO_URL (Railway la pone sola al conectar el servicio de MongoDB; en local, la del docker-compose)
+const MONGO_URL = process.env.MONGO_URL || process.env.MONGODB_URI || '';
+let store, profiles, lobby;
+try {
+  store = await openStore({ mongoUrl: MONGO_URL, dataDir: DATA_DIR });
+} catch (err) {
+  console.error(`❌ ${err.message}`);
+  console.error('   Revisa MONGO_URL (¿está prendido el contenedor? docker compose up -d) o quítala para guardar en archivos.');
+  process.exit(1);
+}
+profiles = new ProfileStore(store);
+await profiles.init();
+lobby = new Lobby(profiles);
 
 const json = (res, status, body, headers = {}) => {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
@@ -59,41 +84,76 @@ function readJson(req, limit = 2048) {
   });
 }
 
-function sessionCookie(req, token) {
+function sessionCookie(req, token, maxAge = COOKIE_MAX_AGE) {
   const secure = req.headers['x-forwarded-proto'] === 'https' || req.socket.encrypted;
-  return `${COOKIE}=${encodeURIComponent(token)}; Path=/; Max-Age=${COOKIE_MAX_AGE}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
+  return `${COOKIE}=${encodeURIComponent(token)}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
 }
 
-/** /api/session → GET: perfil de esta cookie · POST {name}: crear perfil y cookie · PATCH {name}: cambiar nombre */
+// límite sencillo de intentos de entrar (por IP) para que no se puedan adivinar contraseñas a lo bruto
+const attempts = new Map();
+function tooManyAttempts(req) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const now = Date.now();
+  const a = attempts.get(ip) || { n: 0, t: now };
+  if (now - a.t > 10 * 60 * 1000) { a.n = 0; a.t = now; }
+  a.n++;
+  attempts.set(ip, a);
+  if (attempts.size > 5000) attempts.clear();
+  return a.n > 20;
+}
+
+/**
+ * /api/session
+ *   GET                                   perfil de esta cookie
+ *   POST {mode:'register'|'login', name, password}   crear cuenta o entrar (pone la cookie)
+ *   PATCH {name} | {password, current}   cambiar nombre o contraseña
+ *   DELETE                                cerrar sesión en este dispositivo
+ */
 async function handleSession(req, res) {
   if (!sameOrigin(req)) return json(res, 403, { error: 'Origen no permitido' });
   const current = profiles.fromCookieHeader(req.headers.cookie);
   if (req.method === 'GET') {
     if (current) profiles.touch(current);
-    return json(res, 200, { profile: current ? publicProfile(current) : null });
+    return json(res, 200, { profile: current ? ownProfile(current) : null });
   }
+  if (req.method === 'DELETE') {
+    profiles.logout(parseCookies(req.headers.cookie)[COOKIE]);
+    return json(res, 200, { profile: null }, { 'Set-Cookie': sessionCookie(req, '', 0) });
+  }
+  let body;
+  try { body = await readJson(req); } catch (e) { return json(res, 400, { error: e.message }); }
   if (req.method === 'POST') {
-    if (current) return json(res, 200, { profile: publicProfile(current) });
-    let body;
-    try { body = await readJson(req); } catch (e) { return json(res, 400, { error: e.message }); }
-    const r = profiles.create(body.name);
-    if (r.error) return json(res, 409, { error: r.error });
-    console.log(`👤 nuevo perfil: ${r.profile.name}`);
-    return json(res, 201, { profile: publicProfile(r.profile) }, { 'Set-Cookie': sessionCookie(req, r.token) });
+    if (tooManyAttempts(req)) return json(res, 429, { error: 'Demasiados intentos. Espera unos minutos.' });
+    const r = body.mode === 'register' ? profiles.register(body.name, body.password) : profiles.login(body.name, body.password);
+    if (r.error) return json(res, body.mode === 'register' ? 409 : 401, { error: r.error });
+    console.log(`👤 ${body.mode === 'register' ? 'nueva cuenta' : 'entró'}: ${r.profile.name}`);
+    return json(res, body.mode === 'register' ? 201 : 200, { profile: ownProfile(r.profile) }, { 'Set-Cookie': sessionCookie(req, r.token) });
   }
   if (req.method === 'PATCH') {
-    // cambiar el nombre del perfil de esta cookie
-    if (!current) return json(res, 401, { error: 'No tienes perfil en este dispositivo.' });
-    let body;
-    try { body = await readJson(req); } catch (e) { return json(res, 400, { error: e.message }); }
+    if (!current) return json(res, 401, { error: 'Primero entra a tu cuenta.' });
+    if (typeof body.password === 'string') {
+      const r = profiles.changePassword(current, body.current, body.password);
+      if (r.error) return json(res, 400, { error: r.error });
+      return json(res, 200, { profile: ownProfile(current) });
+    }
     const before = current.name;
     const r = profiles.rename(current, body.name);
     if (r.error) return json(res, 409, { error: r.error });
     if (before !== current.name) console.log(`👤 ${before} ahora se llama ${current.name}`);
     lobby.profileRenamed(current);
-    return json(res, 200, { profile: publicProfile(current) });
+    return json(res, 200, { profile: ownProfile(current) });
   }
   return json(res, 405, { error: 'Método no permitido' });
+}
+
+/** /api/stats → estadísticas del jugador de esta cookie (partidas en línea guardadas). */
+async function handleStats(req, res) {
+  if (!sameOrigin(req)) return json(res, 403, { error: 'Origen no permitido' });
+  const me = profiles.fromCookieHeader(req.headers.cookie);
+  if (!me) return json(res, 401, { error: 'Primero entra a tu cuenta.' });
+  const matches = await store.matchesOf(me.id);
+  const stats = computeStats(me.id, matches, id => profiles.byId.get(id)?.name);
+  return json(res, 200, { profile: ownProfile(me), stats, storage: store.kind });
 }
 
 const server = http.createServer((req, res) => {
@@ -104,11 +164,15 @@ const server = http.createServer((req, res) => {
   }
   if (pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, online: lobby.clients.size, rooms: lobby.rooms.size }));
+    res.end(JSON.stringify({ ok: true, online: lobby.clients.size, rooms: lobby.rooms.size, storage: store.kind }));
     return;
   }
   if (pathname === '/api/session') {
     handleSession(req, res).catch(() => json(res, 500, { error: 'Error interno' }));
+    return;
+  }
+  if (pathname === '/api/stats') {
+    handleStats(req, res).catch(err => { console.error(err); json(res, 500, { error: 'Error interno' }); });
     return;
   }
   if (pathname === '/api/leaderboard') {
@@ -147,7 +211,10 @@ attachWebSocket(server, '/ws', (ws, req) => {
 
 // guardar perfiles pendientes antes de apagar (Railway manda SIGTERM al redesplegar)
 for (const sig of ['SIGTERM', 'SIGINT']) {
-  process.on(sig, () => { profiles.saveNow(); process.exit(0); });
+  process.on(sig, async () => {
+    try { await store.close(); } catch (err) { console.error(err.message); }
+    process.exit(0);
+  });
 }
 
 server.listen(PORT, '0.0.0.0', () => {

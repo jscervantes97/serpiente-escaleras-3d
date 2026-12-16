@@ -7,9 +7,14 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "build:standalone": "node build-standalone.mjs"
+    "build:standalone": "node build-standalone.mjs",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down"
   },
   "engines": {
     "node": ">=18"
+  },
+  "dependencies": {
+    "mongodb": "^6.12.0"
   }
 }

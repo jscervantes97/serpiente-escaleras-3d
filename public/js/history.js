@@ -15,9 +15,10 @@ export class MatchHistory {
     this.current = null;
     this.entries = players.map(() => []);                 // por jugador: [{ turn, icon, text, kind }]
     this.duels = players.map(() => players.map(() => 0));  // duelos[a][b]: cuántos duelos tuvieron a y b
-    this.wins = players.map(() => players.map(() => 0));   // wins[a][b]: duelos que a le ganó a b
-    // "lo trajo de hijo": duelos ganados + ataques que sí pegaron (cañón, batazo, misiles, bomba compartida)
-    this.owned = players.map(() => players.map(() => 0));  // owned[a][b]: veces que a trajo de hijo a b
+    // "traer de hijo" = ganarle duelos: wins[a][b] es cuántos duelos a le ganó a b
+    this.wins = players.map(() => players.map(() => 0));
+    // ataques que sí pegaron (cañón, batazo, misiles, bomba compartida): hits[a][b]
+    this.hits = players.map(() => players.map(() => 0));
   }
 
   get ready() { return !!this.entries; }
@@ -27,7 +28,7 @@ export class MatchHistory {
     this.entries[i].push({ turn: this.turn, icon, text, kind });
   }
 
-  own(a, b, n = 1) { if (a != null && b != null && a !== b) this.owned[a][b] += n; }
+  own(a, b, n = 1) { if (a != null && b != null && a !== b) this.hits[a][b] += n; }
 
   record(e) {
     if (!this.entries) return;
@@ -81,7 +82,6 @@ export class MatchHistory {
         break;
       case 'duelResult':
         this.wins[e.winner][e.loser]++;
-        this.own(e.winner, e.loser);
         this.add(e.winner, '🏆', `Le ganó el duelo a ${N(e.loser)} (${e.wSum} contra ${e.lSum})`, 'good');
         this.add(e.loser, '💀', `Perdió el duelo contra ${N(e.winner)} (${e.lSum} contra ${e.wSum})`, 'bad');
         break;
@@ -208,11 +208,16 @@ export class MatchHistory {
       duelsWon: sum(this.wins[i]),
       duelsLost: this.wins.reduce((a, r) => a + r[i], 0),
       mostDuels: best(j => duels[j]),
-      owns: best(j => this.owned[i][j]),        // a quién trajo de hijo
-      ownedBy: best(j => this.owned[j][i]),     // quién lo trajo de hijo
-      rivals: Array.from({ length: n }, (_, j) => j).filter(j => j !== i).map(j => ({
-        p: j, duels: duels[j], won: this.wins[i][j], lost: this.wins[j][i], owns: this.owned[i][j], ownedBy: this.owned[j][i],
-      })),
+      owns: best(j => this.wins[i][j]),         // a quién trajo de hijo (le ganó más duelos)
+      ownedBy: best(j => this.wins[j][i]),      // quién lo trajo de hijo
+      rivals: this.vsOf(i).map(v => ({ p: v.seat, ...v })),
     };
+  }
+
+  /** Contra cada rival: duelos, ganados, perdidos y ataques dados/recibidos (lo guarda el servidor). */
+  vsOf(i) {
+    return this.names.map((_, j) => j).filter(j => j !== i).map(j => ({
+      seat: j, duels: this.duels[i][j], won: this.wins[i][j], lost: this.wins[j][i], hits: this.hits[i][j], hitBy: this.hits[j][i],
+    }));
   }
 }

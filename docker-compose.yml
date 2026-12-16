@@ -1,0 +1,17 @@
+# MongoDB para jugar en local con perfiles y estadísticas.
+#   docker compose up -d        → prende MongoDB en localhost:27017
+#   docker compose down         → lo apaga (los datos se quedan en el volumen "mongo-data")
+# Luego arranca el juego con:  MONGO_URL=mongodb://localhost:27017/sye3d npm start
+# (en PowerShell:  $env:MONGO_URL="mongodb://localhost:27017/sye3d"; npm start)
+services:
+  mongo:
+    image: mongo:7
+    container_name: sye3d-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+volumes:
+  mongo-data:

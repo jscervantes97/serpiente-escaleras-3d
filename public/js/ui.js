@@ -134,6 +134,7 @@ function fillStake(stake, m) {
 }
 
 export function createUI({ onTurnColor }) {
+  let toastTimer = null;
   // una rueda por panel (duelo, casilla misteriosa/cañón/cohete/cadena y brincos de la ranita)
   const wheels = {
     duel: new Wheel($('#duel'), { before: $('#duel .stake') }),
@@ -186,23 +187,39 @@ export function createUI({ onTurnColor }) {
     },
     clearLog() { $('#log').innerHTML = ''; },
 
-    /**
-     * Aviso en el lateral derecho de la pantalla: se apilan (el más nuevo arriba) y duran unos segundos,
-     * así no se pierden cuando salen varios seguidos. opts: { big, ms }
-     */
+    /** Aviso del juego en el centro de la pantalla (como siempre). opts: { big, ms } */
     toast(text, sub = '', opts = {}) {
-      const box = $('#toasts');
+      const t = $('#toast');
+      t.innerHTML = `${text}${sub ? `<small>${sub}</small>` : ''}`;
+      t.classList.toggle('big', !!opts.big);
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), opts.ms || 1500);
+    },
+
+    /**
+     * Mensaje del chat de los jugadores (reacciones, frases, mensajes escritos) en el lateral derecho:
+     * se apilan, el más nuevo arriba, y duran unos segundos para que no se pierdan.
+     */
+    chat(whoHtml, text, { emoji = false, ms = 6000 } = {}) {
+      const box = $('#chat-feed');
       if (!box) return;
       const t = document.createElement('div');
-      t.className = `tst${opts.big ? ' big' : ''}`;
-      t.innerHTML = `<div class="tst-t">${text}</div>${sub ? `<small>${sub}</small>` : ''}`;
+      t.className = `tst${emoji ? ' emoji' : ''}`;
+      t.innerHTML = `${whoHtml ? `<small class="who">${whoHtml}</small>` : ''}<div class="tst-t">${esc(text)}</div>`;
       box.prepend(t);
       requestAnimationFrame(() => t.classList.add('show'));
-      const max = window.innerWidth <= 760 || window.innerHeight <= 500 ? 3 : 5;
+      const max = window.innerWidth <= 760 || window.innerHeight <= 500 ? 3 : 6;
       [...box.children].slice(max).forEach(old => old.remove());
-      setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, opts.ms || 4200);
+      setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, ms);
     },
-    clearToasts() { const box = $('#toasts'); if (box) box.innerHTML = ''; },
+
+    clearToasts() {
+      clearTimeout(toastTimer);
+      $('#toast')?.classList.remove('show');
+      const box = $('#chat-feed');
+      if (box) box.innerHTML = '';
+    },
 
     showWin(p, sub, players, total) {
       $('#win-title').innerHTML = `¡<span style="color:${p.color.css}">${esc(p.name)}</span> gana!`;
@@ -670,10 +687,10 @@ export function createUI({ onTurnColor }) {
           <div class="hs bad"><span>😵 Quién lo trajo de hijo</span><div>${who(s.ownedBy, 'Nadie todavía')}</div></div>`;
         box.querySelector('.hist-rivals').innerHTML = s.rivals.length ? `
           <table>
-            <thead><tr><th>Rival</th><th title="Duelos entre los dos">⚔️</th><th title="Duelos que le ganó">🏆</th><th title="Duelos que perdió">💀</th><th title="Veces que lo trajo de hijo">👶</th><th title="Veces que el rival lo trajo de hijo">😵</th></tr></thead>
-            <tbody>${s.rivals.map(r => `<tr><td>${nm(r.p)}</td><td>${r.duels}</td><td>${r.won}</td><td>${r.lost}</td><td>${r.owns}</td><td>${r.ownedBy}</td></tr>`).join('')}</tbody>
+            <thead><tr><th>Rival</th><th title="Duelos entre los dos">⚔️</th><th title="Duelos que le ganó (lo trajo de hijo)">👶</th><th title="Duelos que perdió (lo trajeron de hijo)">😵</th><th title="Ataques que le pegó (cañón, batazo, misiles, bomba)">💥</th><th title="Ataques que recibió de ese rival">🤕</th></tr></thead>
+            <tbody>${s.rivals.map(r => `<tr><td>${nm(r.p)}</td><td>${r.duels}</td><td>${r.won}</td><td>${r.lost}</td><td>${r.hits}</td><td>${r.hitBy}</td></tr>`).join('')}</tbody>
           </table>
-          <p class="note">"Traer de hijo" cuenta los duelos ganados y los ataques que sí le pegaron (cañón, batazo, misiles y la bomba).</p>` : '';
+          <p class="note">"Traer de hijo" = ganarle duelos. 💥 son los ataques que sí pegaron (cañón, batazo, misiles y bomba).</p>` : '';
         const list = H.entries[i];
         const el = box.querySelector('.hist-list');
         const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;

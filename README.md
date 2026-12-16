@@ -11,10 +11,13 @@ o **en línea con amigos** (WebSockets). Responsivo: funciona en computadora, ta
 | **Local + en línea** | `npm start` y abre <http://localhost:3000> |
 | **En internet** | Súbelo a Railway (ver abajo) y comparte la URL. |
 
-Requisitos: **Node.js 18 o superior**. El servidor **no tiene dependencias** (no hace falta `npm install`).
+Requisitos: **Node.js 18 o superior**. La primera vez corre `npm install` (sólo instala el driver de MongoDB).
 Three.js y la fuente se cargan desde CDN, así que el navegador necesita internet.
 
 ```bash
+npm install      # una vez
+npm run db:up    # prende MongoDB en Docker (docker compose up -d); npm run db:down lo apaga
+cp .env.example .env   # trae MONGO_URL=mongodb://localhost:27017/sye3d
 npm start        # servidor en el puerto 3000 (o el de la variable PORT)
 npm run dev      # igual, pero se reinicia al guardar cambios del servidor
 npm run build:standalone   # regenera jugar.html después de modificar el código
@@ -30,14 +33,16 @@ npm run build:standalone   # regenera jugar.html después de modificar el códig
 - El **servidor decide todo** (dados, tablero, tuberías, ruleta de duelos); los navegadores sólo animan. Así nadie puede hacer trampa.
 - Si alguien se desconecta, su lugar se conserva y la CPU juega por él hasta que vuelva (aunque haya cerrado la pestaña: su sesión lo regresa a la partida). Si un jugador no tira en 45 s, pasa a modo automático hasta que toque la pantalla.
 - Si el anfitrión sale, otro jugador pasa a ser anfitrión.
-- Con 💬 mandas reacciones a la sala: emojis, frases rápidas o un mensaje de hasta 40 letras. Aparecen como globo encima de tu ficha (máximo una cada 1.2 s).
+- Con 💬 mandas reacciones a la sala: emojis, frases rápidas o un mensaje de hasta 40 letras. Aparecen en el lateral derecho de la pantalla, con el nombre y color de quien lo mandó (máximo una cada 1.2 s). Los avisos del juego salen al centro.
 
-## Perfiles (sin registro)
+## Cuentas de jugador
 
-- La primera vez que juegas en línea escribes tu nombre y se crea tu **perfil**, guardado en una cookie de sesión
-  (`HttpOnly`, dura 1 año) en ese dispositivo. No hay contraseña: ese dispositivo queda como tuyo.
+- Para jugar en línea entras con **nombre y contraseña** (pestañas *Entrar* / *Crear cuenta* en el lobby; la contraseña lleva mínimo 4 caracteres).
+  La contraseña se guarda con hash (scrypt con sal), nunca tal cual. Al entrar, la sesión queda en una cookie (`HttpOnly`, dura 1 año); puedes tener la sesión abierta en varios dispositivos y cerrarla con 🚪 **Salir**.
 - Los nombres son únicos (no distingue mayúsculas ni espacios).
-- Puedes **cambiar tu nombre** con el botón ✏️ de tu tarjeta de perfil en el lobby; conservas tus puntos, juegos y ganadas.
+- En tu tarjeta de perfil puedes **cambiar tu nombre** (✏️) y tu **contraseña** (🔑); conservas puntos, partidas y estadísticas.
+- Las cuentas de antes (sin contraseña) siguen dentro en el dispositivo donde se crearon y ahí les aparece un aviso para ponerle una. Con sólo el nombre no se pueden abrir.
+- 📊 **Mis estadísticas**: partidas jugadas, ganadas y perdidas, % de victorias, **a quién has traído más de hijo** (al que más duelos le has ganado), **quién te ha traído más de hijo**, tu **mapa favorito** (el que más juegas) y **dónde más has ganado**, una tabla contra cada rival y por mapa, y tus últimas 25 partidas con su detalle (lugar, casilla, duelos, puntos…). Sólo cuentan las partidas en línea. También en `GET /api/stats` (con la sesión).
 - Cada perfil guarda **juegos jugados**, **ganados** y **puntos**. Empiezas con **🪙 100 puntos**.
 - Al terminar una partida en línea, cada jugador suma a sus puntos **el número de la casilla donde quedó**
   (el ganador suma la meta). Al final de la partida se ve cuánto ganó cada quien.
@@ -45,7 +50,14 @@ npm run build:standalone   # regenera jugar.html después de modificar el códig
 - Las partidas locales no dan puntos (no pasan por el servidor).
 - Si abres tu sesión en otra pestaña, esa toma el control y la anterior se desconecta.
 
-Los perfiles se guardan en `DATA_DIR/profiles.json` (por defecto la carpeta `data/`, ignorada por git).
+### Dónde se guardan
+
+- Con la variable **`MONGO_URL`** se guardan en **MongoDB** (colecciones `profiles` y `matches`; base `sye3d` si la URL no trae una).
+  En local: `docker compose up -d` con el `docker-compose.yml` del proyecto y `MONGO_URL=mongodb://localhost:27017/sye3d` (en `.env` o en la terminal).
+- Sin `MONGO_URL`, en archivos: `DATA_DIR/profiles.json` y `DATA_DIR/matches.json` (por defecto la carpeta `data/`, ignorada por git).
+- La primera vez que el servidor se conecta a una base de MongoDB vacía, copia ahí los perfiles y partidas que hubiera en esos archivos.
+- Si hay `MONGO_URL` pero MongoDB no responde, el servidor no arranca y lo dice (así no se reparten los datos entre dos lugares).
+- `GET /health` dice dónde se está guardando (`"storage": "mongodb"` o `"archivo"`).
 
 ## Subir a Railway
 
@@ -62,17 +74,18 @@ Los perfiles se guardan en `DATA_DIR/profiles.json` (por defecto la carpeta `dat
    Railway detecta Node.js por el `package.json` y ejecuta `npm start`.
 3. En el servicio → **Settings** → **Networking** → **Generate Domain** para obtener tu URL pública
    (`https://algo.up.railway.app`). Railway pone la variable `PORT` automáticamente.
-4. **Para que los perfiles no se borren en cada despliegue**, agrega un disco persistente:
-   en el servicio → clic derecho / **⌘K** → **Create Volume** (o **Settings → Volumes → Add Volume**),
-   móntalo en `/data` y en **Variables** agrega `DATA_DIR=/data`. Sin el Volume, el juego funciona igual,
-   pero los perfiles y puntos se reinician en cada deploy.
+4. **Base de datos (MongoDB)**: en el proyecto → **+ New** → **Database** → **Add MongoDB**. Luego en el servicio del juego →
+   **Variables** → **New Variable** → `MONGO_URL` con el valor `${{MongoDB.MONGO_URL}}` (la referencia a la URL del servicio de MongoDB;
+   si le pusiste otro nombre al servicio, usa ese). Al redesplegar, en los logs debe salir *🍃 Conectado a MongoDB*.
+   - Sin MongoDB también funciona: guarda en archivos. En ese caso agrega un **Volume** montado en `/data` y la variable `DATA_DIR=/data`,
+     o los perfiles se borrarán en cada deploy. Si ya tenías ese Volume, al conectar MongoDB se copian sus datos la primera vez.
 5. Listo: comparte la URL con tus amigos. Cada `git push` vuelve a desplegar.
 
 > Alternativa con la CLI: `npm i -g @railway/cli`, luego `railway login`, `railway init` y `railway up` desde esta carpeta.
 
-Revisión de salud: `GET /health` → `{ ok, online, rooms }`.
+Revisión de salud: `GET /health` → `{ ok, online, rooms, storage }`.
 
-Variables de entorno opcionales: `DATA_DIR` (carpeta de perfiles), `AFK_MS` (inactividad antes del modo automático, 45000),
+Variables de entorno: `MONGO_URL` (MongoDB; también se acepta `MONGODB_URI`), `MONGO_DB` (nombre de la base, opcional), `DATA_DIR` (carpeta de datos sin MongoDB), `AFK_MS` (inactividad antes del modo automático, 45000),
 `EMPTY_TTL_MS` (cuánto se conserva una partida sin nadie conectado, 600000), `CPU_DELAY_MS` (pausa antes de que tire la CPU, 700).
 
 ## Controles
@@ -149,7 +162,7 @@ Variables de entorno opcionales: `DATA_DIR` (carpeta de perfiles), `AFK_MS` (ina
 - **Día de suerte** 🍀: al terminar tu movimiento en una casilla hay un **0.01%** de que salga *¡Enhorabuena, es tu día de suerte, tira un dado más!* y tiras otra vez (no si quedaste aturdido o congelado). Se ajusta con `LUCKY_CHANCE` en `public/js/config.js`.
 - **Escaleras: inicio y destino**: la casilla donde empieza una escalera tiene una cinta verde *▲ SUBE A n* y la de llegada una naranja *★ LLEGA DE n*; al usar la escalera o pasar el mouse aparecen además los letreros 🪜 INICIO y 🏁 DESTINO.
 - **Historial** 📜: botón 📜 (o `H`), en el menú ☰ y en la pantalla de victoria. Por jugador muestra cada movimiento de la partida (por turno), con quién tuvo más duelos, **a quién trajo de hijo** y **quién lo trajo de hijo** (cuentan los duelos ganados y los ataques que sí pegaron: cañón, batazo, misiles y bomba), y una tabla contra cada rival. Se arma en tu navegador: si te reconectas a media partida, empieza desde que volviste.
-- **Avisos** a un lado de la pantalla (a la derecha): se apilan y duran unos segundos, así no se pierden cuando salen varios seguidos.
+- **Avisos del juego** al centro de la pantalla; los **mensajes del chat** de los jugadores, a la derecha (se apilan y duran unos segundos).
 - **Ruletas**: duelo, casilla misteriosa, cañón, cohete, ¡Ven aquí! y los brincos de la ranita giran como rueda de verdad (frenan poco a poco y el puntero pega en las clavijas); la dirección de la ranita la marca una aguja que gira.
 - **Duelos** (opcional): si caes en la casilla de otro jugador, ambos tiran; gana el total más alto (empate = tiran otra vez). Antes se anuncia lo que está en juego:
   - 🏠 **Regreso a casa**: el ganador se queda y el perdedor vuelve a la salida.
@@ -165,7 +178,9 @@ server/
   index.js            HTTP (archivos de public/) + WebSocket en /ws
   ws.js               servidor WebSocket mínimo, sin dependencias
   lobby.js            conteo en línea, lobby, salas y partidas (el servidor corre el motor)
-  profiles.js         perfiles sin registro (cookie de sesión), puntos y top de jugadores
+  profiles.js         cuentas (nombre + contraseña con hash, sesiones por cookie), puntos y top de jugadores
+  store.js            persistencia: MongoDB (MONGO_URL) o archivos JSON (DATA_DIR)
+  stats.js            estadísticas del jugador a partir de sus partidas guardadas
 public/
   index.html          pantallas: inicio, partida local, lobby, sala, juego, duelo, victoria
   css/styles.css      estilos responsivos

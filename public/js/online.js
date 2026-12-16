@@ -170,7 +170,7 @@ export class OnlineClient {
         // el nombre cambió (desde ésta u otra pestaña)
         this.profile = msg.profile;
         this.name = msg.profile.name;
-        if (!this.renaming) this.renderProfile();
+        if (!this.panel) this.renderProfile();
         break;
       case 'replaced':
         // esta sesión se abrió en otra pestaña o dispositivo: ésta se desconecta
@@ -182,8 +182,8 @@ export class OnlineClient {
         this.lastResults = msg.results;
         const mine = msg.results.find(r => r.p === this.mySeat);
         if (mine) {
-          this.profile = mine.profile;
-          this.renderProfile();
+          this.profile = { ...this.profile, ...mine.profile };
+          if (!this.panel) this.renderProfile();
         }
         if (!$('#win').classList.contains('hidden')) this.showResults();
         break;
@@ -308,48 +308,86 @@ export class OnlineClient {
     $('#btn-tomenu').textContent = 'Salir al lobby';
   }
 
-  /* ---------------- perfil (sesión por cookie) ---------------- */
+  /* ---------------- cuenta (nombre + contraseña; la sesión vive en una cookie) ---------------- */
+
+  api(method, body) {
+    return fetch('/api/session', {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      credentials: 'same-origin',
+      body: body ? JSON.stringify(body) : undefined,
+    }).then(async res => ({ ok: res.ok, data: await res.json().catch(() => ({})) }));
+  }
+
+  /** Pestaña del formulario: 'login' (entrar) o 'register' (crear cuenta). */
+  setAuthMode(mode) {
+    this.authMode = mode;
+    document.querySelectorAll('#auth-tabs [data-auth]').forEach(b => b.classList.toggle('active', b.dataset.auth === mode));
+    $('#btn-profile').textContent = mode === 'register' ? '✨ Crear cuenta' : '🔓 Entrar';
+    $('#lobby-pass').setAttribute('autocomplete', mode === 'register' ? 'new-password' : 'current-password');
+    $('#auth-note').textContent = mode === 'register'
+      ? 'Elige un nombre y una contraseña (mínimo 4 caracteres). Empiezas con 🪙 100 puntos y en cada partida en línea sumas el número de la casilla donde quedes.'
+      : 'Entra con tu nombre y contraseña para jugar en línea y guardar tus estadísticas.';
+  }
 
   /**
-   * Ejecuta `action` cuando el jugador tenga perfil. Si no tiene, lo crea con el nombre escrito
-   * (el servidor guarda la cookie) y reconecta para que el WebSocket use la nueva sesión.
+   * Ejecuta `action` cuando el jugador haya entrado a su cuenta. Si no ha entrado, usa el nombre y la
+   * contraseña del formulario (el servidor pone la cookie) y reconecta para que el WebSocket use la sesión.
    */
   async withProfile(action) {
-    if (this.profile) return action();
+    if (this.profile) return action?.();
     const name = $('#lobby-name').value.trim();
+    const password = $('#lobby-pass').value;
     if (name.length < 2) {
-      this.flash('Escribe tu nombre (al menos 2 letras) para crear tu perfil.');
+      this.flash('Escribe tu nombre (al menos 2 letras).');
       $('#lobby-name').focus();
       return;
     }
+    if (password.length < 4) {
+      this.flash('Escribe tu contraseña (mínimo 4 caracteres).');
+      $('#lobby-pass').focus();
+      return;
+    }
+    const mode = this.authMode || 'login';
     const btn = $('#btn-profile');
     btn.disabled = true;
     try {
-      const res = await fetch('/api/session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ name }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.profile) {
-        this.flash(data.error || 'No se pudo crear tu perfil. Intenta de nuevo.');
+      const { ok, data } = await this.api('POST', { mode, name, password });
+      if (!ok || !data.profile) {
+        this.flash(data.error || 'No se pudo entrar. Intenta de nuevo.');
         return;
       }
+      $('#lobby-pass').value = '';
       this.name = data.profile.name;
       try { localStorage.setItem('sye3d-name', this.name); } catch { /* sin almacenamiento */ }
       this.profile = data.profile;
       this.renderProfile();
-      this.h.ui.toast(`👋 ¡Hola, ${esc(this.name)}!`, 'Empiezas con 🪙 100 puntos');
+      this.h.ui.toast(`👋 ¡Hola, ${esc(this.name)}!`, mode === 'register' ? 'Empiezas con 🪙 100 puntos' : '');
       // reconectar para que el servidor lea la cookie nueva; al llegar 'welcome' se ejecuta la acción
       if (action) this.pendingAction = action;
-      if (this.ws) this.ws.close();
-      else this.connect();
+      this.reconnect();
     } catch {
       this.flash('Sin conexión con el servidor.');
     } finally {
       btn.disabled = false;
     }
+  }
+
+  reconnect() {
+    if (this.ws) this.ws.close();
+    else this.connect();
+  }
+
+  /** Cierra la sesión en este dispositivo. */
+  async logout() {
+    if (this.room) this.leaveRoom?.();
+    try { await this.api('DELETE'); } catch { /* sin conexión: igual se olvida aquí */ }
+    this.profile = null;
+    this.panel = null;
+    this.renderProfile();
+    this.setAuthMode('login');
+    this.h.ui.toast('🚪 Cerraste tu sesión');
+    this.reconnect();
   }
 
   renderProfile() {
@@ -359,46 +397,61 @@ export class OnlineClient {
     if (p) $('#profile-chip').innerHTML = `👤 <b>${esc(p.name)}</b> · ${stats}`;
     $('#profile-card').classList.toggle('hidden', !p);
     $('#profile-form').classList.toggle('hidden', !!p);
-    if (p && this.renaming) {
-      $('#profile-card').innerHTML = `
+    if (!p) return;
+    const card = $('#profile-card');
+    if (this.panel === 'rename') {
+      card.innerHTML = `
         <div class="pc-name">✏️ Cambiar nombre</div>
         <div class="pc-rename">
-          <input id="rename-input" class="text-input" maxlength="14" value="${esc(p.name)}" aria-label="Nuevo nombre" autocomplete="nickname" />
+          <input id="rename-input" class="text-input" maxlength="14" value="${esc(p.name)}" aria-label="Nuevo nombre" autocomplete="username" />
           <button id="rename-save" class="btn small primary">Guardar</button>
-          <button id="rename-cancel" class="btn small">Cancelar</button>
+          <button class="btn small pc-cancel">Cancelar</button>
         </div>
-        <p class="pc-note">Conservas tus puntos, juegos y ganadas.</p>`;
+        <p class="pc-note">Conservas tus puntos, partidas y estadísticas.</p>`;
       const inp = $('#rename-input');
       inp.focus();
       inp.select();
-    } else if (p) {
-      $('#profile-card').innerHTML = `
-        <div class="pc-name">👤 ${esc(p.name)}
-          <button id="rename-open" class="pc-edit" title="Cambiar nombre" aria-label="Cambiar nombre">✏️</button>
-        </div>
-        <div class="pc-stats">
-          <span><b>${p.points}</b><small>puntos</small></span>
-          <span><b>${p.gamesPlayed}</b><small>jugados</small></span>
-          <span><b>${p.wins}</b><small>ganados</small></span>
-        </div>`;
+      return;
     }
+    if (this.panel === 'password') {
+      card.innerHTML = `
+        <div class="pc-name">🔑 ${p.hasPassword ? 'Cambiar contraseña' : 'Ponle contraseña a tu cuenta'}</div>
+        <div class="pc-rename">
+          ${p.hasPassword ? '<input id="pass-current" class="text-input" type="password" maxlength="64" placeholder="Contraseña actual" autocomplete="current-password" />' : ''}
+          <input id="pass-new" class="text-input" type="password" maxlength="64" placeholder="Contraseña nueva (mín. 4)" autocomplete="new-password" />
+          <button id="pass-save" class="btn small primary">Guardar</button>
+          <button class="btn small pc-cancel">Cancelar</button>
+        </div>`;
+      $(p.hasPassword ? '#pass-current' : '#pass-new').focus();
+      return;
+    }
+    card.innerHTML = `
+      <div class="pc-name">👤 ${esc(p.name)}
+        <button id="rename-open" class="pc-edit" title="Cambiar nombre" aria-label="Cambiar nombre">✏️</button>
+      </div>
+      <div class="pc-stats">
+        <span><b>${p.points}</b><small>puntos</small></span>
+        <span><b>${p.gamesPlayed}</b><small>jugados</small></span>
+        <span><b>${p.wins}</b><small>ganados</small></span>
+        <span><b>${p.losses ?? Math.max(0, p.gamesPlayed - p.wins)}</b><small>perdidos</small></span>
+      </div>
+      ${p.hasPassword ? '' : '<p class="pc-warn">⚠️ Tu cuenta aún no tiene contraseña: ponle una para poder entrar desde otros dispositivos.</p>'}
+      <div class="pc-actions">
+        <button id="stats-open" class="btn small primary">📊 Mis estadísticas</button>
+        <button id="pass-open" class="btn small">🔑 ${p.hasPassword ? 'Contraseña' : 'Poner contraseña'}</button>
+        <button id="logout" class="btn small">🚪 Salir</button>
+      </div>`;
   }
 
   /** Guarda el nombre nuevo del perfil (el servidor revisa que no esté ocupado). */
   async rename() {
     const name = $('#rename-input').value.trim();
-    if (name === this.profile.name) { this.renaming = false; this.renderProfile(); return; }
+    if (name === this.profile.name) { this.panel = null; this.renderProfile(); return; }
     const btn = $('#rename-save');
     btn.disabled = true;
     try {
-      const res = await fetch('/api/session', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ name }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.profile) {
+      const { ok, data } = await this.api('PATCH', { name });
+      if (!ok || !data.profile) {
         this.flash(data.error || 'No se pudo cambiar el nombre.');
         btn.disabled = false;
         return;
@@ -406,13 +459,106 @@ export class OnlineClient {
       this.profile = data.profile;
       this.name = data.profile.name;
       try { localStorage.setItem('sye3d-name', this.name); } catch { /* sin almacenamiento */ }
-      this.renaming = false;
+      this.panel = null;
       this.renderProfile();
       this.h.ui.toast(`✏️ ¡Ahora te llamas ${esc(this.name)}!`);
     } catch {
       this.flash('Sin conexión con el servidor.');
       btn.disabled = false;
     }
+  }
+
+  async savePassword() {
+    const current = $('#pass-current')?.value ?? '';
+    const password = $('#pass-new').value;
+    const btn = $('#pass-save');
+    btn.disabled = true;
+    try {
+      const { ok, data } = await this.api('PATCH', { current, password });
+      if (!ok || !data.profile) {
+        this.flash(data.error || 'No se pudo cambiar la contraseña.');
+        btn.disabled = false;
+        return;
+      }
+      this.profile = data.profile;
+      this.panel = null;
+      this.renderProfile();
+      this.h.ui.toast('🔑 ¡Contraseña guardada!');
+    } catch {
+      this.flash('Sin conexión con el servidor.');
+      btn.disabled = false;
+    }
+  }
+
+  /* ---------------- 📊 estadísticas del jugador ---------------- */
+  async openStats() {
+    const box = $('#stats');
+    const body = box.querySelector('.stats-body');
+    body.innerHTML = '<p class="note">Cargando tus estadísticas…</p>';
+    box.classList.remove('hidden');
+    try {
+      const res = await fetch('/api/stats', { credentials: 'same-origin' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { body.innerHTML = `<p class="note">${esc(data.error || 'No se pudieron cargar.')}</p>`; return; }
+      body.innerHTML = this.statsHtml(data.stats, data.profile);
+    } catch {
+      body.innerHTML = '<p class="note">Sin conexión con el servidor.</p>';
+    }
+  }
+
+  statsHtml(s, p) {
+    const who = (r, empty) => (r.count
+      ? `${r.who.map(n => `<b>${esc(n)}</b>`).join(', ')} <small>(${r.count} duelo${r.count === 1 ? '' : 's'})</small>`
+      : `<span class="muted">${empty}</span>`);
+    const map = (m, f) => (m ? `<b>${esc(m.label)}</b> <small>(${f(m)})</small>` : '<span class="muted">Todavía ninguno</span>');
+    const date = t => new Date(t).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const medal = pl => ['🥇', '🥈', '🥉'][pl - 1] || `${pl}°`;
+    const head = `
+      <div class="st-big">
+        <span><b>${s.played}</b><small>jugados</small></span>
+        <span class="good"><b>${s.won}</b><small>ganados</small></span>
+        <span class="bad"><b>${s.lost}</b><small>perdidos</small></span>
+        <span><b>${s.winRate}%</b><small>victorias</small></span>
+        <span><b>🪙 ${p.points}</b><small>puntos</small></span>
+      </div>
+      <div class="hist-summary">
+        <div class="hs good"><span>👶 A quién has traído más de hijo</span><div>${who(s.owns, 'A nadie todavía')}</div></div>
+        <div class="hs bad"><span>😵 Quién te ha traído más de hijo</span><div>${who(s.ownedBy, 'Nadie todavía')}</div></div>
+        <div class="hs"><span>🗺️ Tu mapa favorito</span><div>${map(s.favoriteMap, m => `${m.played} partida${m.played === 1 ? '' : 's'}`)}</div></div>
+        <div class="hs"><span>🏆 Donde más has ganado</span><div>${map(s.bestMap, m => `${m.won} de ${m.played}`)}</div></div>
+      </div>
+      <p class="note">⚔️ Duelos: ${s.duelsWon} ganados · ${s.duelsLost} perdidos. "Traer de hijo" = ganarle duelos.</p>`;
+    if (!s.played) return `${head}<p class="note">Todavía no tienes partidas guardadas. Juega una partida en línea y aquí verás tus estadísticas.</p>`;
+    const rivals = s.rivals.length ? `
+      <div class="hist-head"><span>Contra cada rival</span></div>
+      <div class="hist-rivals"><table>
+        <thead><tr><th>Rival</th><th title="Partidas juntos">🎮</th><th title="Duelos entre los dos">⚔️</th><th title="Duelos que le ganaste (lo trajiste de hijo)">👶</th><th title="Duelos que te ganó (te trajo de hijo)">😵</th></tr></thead>
+        <tbody>${s.rivals.map(r => `<tr><td>${esc(r.name)}</td><td>${r.games}</td><td>${r.duels}</td><td>${r.won}</td><td>${r.lost}</td></tr>`).join('')}</tbody>
+      </table></div>` : '';
+    const maps = `
+      <div class="hist-head"><span>Mapas</span></div>
+      <div class="hist-rivals"><table>
+        <thead><tr><th>Mapa</th><th>🎮 Jugadas</th><th>🏆 Ganadas</th></tr></thead>
+        <tbody>${s.maps.map(m => `<tr><td>${esc(m.label)}</td><td>${m.played}</td><td>${m.won}</td></tr>`).join('')}</tbody>
+      </table></div>`;
+    const games = `
+      <div class="hist-head"><span>Tus partidas</span><small>últimas ${s.recent.length}</small></div>
+      <div class="st-games">${s.recent.map(g => `
+        <div class="sg ${g.won ? 'won' : ''}">
+          <div class="sg-top">
+            <span class="sg-place">${medal(g.place)} <small>de ${g.players}</small></span>
+            <span class="sg-map">${esc(g.map)}</span>
+            <span class="sg-pts">+${g.earned} 🪙</span>
+          </div>
+          <div class="sg-sub">
+            ${esc(date(g.endedAt))} · ${g.won ? '🏆 ¡Ganaste!' : `Quedaste en la ${g.finalPos ? `casilla ${g.finalPos}` : 'salida'}${g.winner ? ` · ganó ${esc(g.winner)}` : ''}`}
+            · ⚔️ ${g.duelsWon}–${g.duelsLost}
+            ${g.victim ? ` · 👶 trajiste de hijo a <b>${esc(g.victim.name)}</b> (${g.victim.n})` : ''}
+            ${g.bully ? ` · 😵 te trajo de hijo <b>${esc(g.bully.name)}</b> (${g.bully.n})` : ''}
+            · 🪜 ${g.stats.ladders || 0} · 🐍 ${g.stats.snakes || 0} · 🎲 ${g.stats.rolls || 0} tiros
+          </div>
+        </div>`).join('')}</div>`;
+    return head + rivals + maps + games;
   }
 
   renderTop(top) {
@@ -570,19 +716,31 @@ export class OnlineClient {
 
   bindDom() {
     $('#lobby-name').value = this.name;
-    $('#lobby-name').addEventListener('keydown', e => { if (e.key === 'Enter') this.withProfile(null); });
-    $('#btn-profile').addEventListener('click', () => { sfx.unlock(); this.withProfile(null); });
-    // cambiar nombre desde la tarjeta del perfil
+    this.setAuthMode('login');
+    $('#auth-tabs').addEventListener('click', e => {
+      const b = e.target.closest('[data-auth]');
+      if (b) { sfx.tick?.(); this.setAuthMode(b.dataset.auth); }
+    });
+    $('#profile-form').addEventListener('submit', e => { e.preventDefault(); sfx.unlock(); this.withProfile(null); });
+    // tarjeta del perfil: estadísticas, cambiar nombre o contraseña, salir
     $('#profile-card').addEventListener('click', e => {
-      if (e.target.closest('#rename-open')) { this.renaming = true; this.renderProfile(); }
-      else if (e.target.closest('#rename-cancel')) { this.renaming = false; this.renderProfile(); }
+      if (e.target.closest('#rename-open')) { this.panel = 'rename'; this.renderProfile(); }
+      else if (e.target.closest('#pass-open')) { this.panel = 'password'; this.renderProfile(); }
+      else if (e.target.closest('.pc-cancel')) { this.panel = null; this.renderProfile(); }
       else if (e.target.closest('#rename-save')) this.rename();
+      else if (e.target.closest('#pass-save')) this.savePassword();
+      else if (e.target.closest('#stats-open')) this.openStats();
+      else if (e.target.closest('#logout')) this.logout();
     });
     $('#profile-card').addEventListener('keydown', e => {
-      if (e.target.id !== 'rename-input') return;
-      if (e.key === 'Enter') this.rename();
-      if (e.key === 'Escape') { this.renaming = false; this.renderProfile(); }
+      if (e.key === 'Escape') { this.panel = null; this.renderProfile(); return; }
+      if (e.key !== 'Enter') return;
+      if (e.target.id === 'rename-input') this.rename();
+      if (e.target.id === 'pass-new' || e.target.id === 'pass-current') this.savePassword();
     });
+    const stats = $('#stats');
+    stats.addEventListener('click', e => { if (e.target === stats || e.target.closest('.stats-close')) stats.classList.add('hidden'); });
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && !stats.classList.contains('hidden')) stats.classList.add('hidden'); });
     this.h.presenter.onWin = () => this.showResults();
     $('#btn-create').addEventListener('click', () => {
       sfx.unlock();

@@ -237,6 +237,15 @@ h2 { margin: 0; font-size: 1.35rem; }
 kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; font-family: inherit; }
 
 
+#toast {
+  position: fixed; top: 24%; left: 50%; transform: translate(-50%, -50%) scale(.6); width: max-content; max-width: 92vw;
+  font-size: 2.1rem; font-weight: 700; color: #fff; text-align: center; pointer-events: none;
+  text-shadow: 0 4px 16px rgba(0,0,0,.65); opacity: 0; transition: opacity .25s, transform .25s; z-index: 15;
+}
+#toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#toast small { display: block; font-size: 1.05rem; font-weight: 600; opacity: .92; }
+#toast.big { color: #c9ffc9; text-shadow: 0 0 18px rgba(46, 194, 126, .9), 0 4px 16px rgba(0,0,0,.7); }
+
 #tooltip {
   position: fixed; pointer-events: none; background: rgba(12,18,40,.88); color: #fff; padding: 5px 10px;
   border-radius: 8px; font-size: .85rem; opacity: 0; transition: opacity .12s; z-index: 10; white-space: nowrap;
@@ -480,6 +489,8 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   #top-actions { gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 132px; }
   #react-panel { top: calc(var(--gap) + var(--safe-t) + 92px); }
   .icon-btn { width: 40px; height: 40px; font-size: 1rem; }
+  #toast { font-size: 1.5rem; top: 30%; }
+  #toast small { font-size: .9rem; }
   #spoon-sign .sign-board { font-size: 1.6rem; padding: 10px 18px 12px; }
   .banner { top: auto; bottom: calc(118px + var(--safe-b)); }
   #duel, #mystery, #draw, #frog { top: auto; bottom: calc(150px + var(--safe-b)); padding: 10px 12px 12px; }
@@ -508,6 +519,7 @@ kbd { background: rgba(255,255,255,.15); border-radius: 5px; padding: 1px 6px; f
   .frog-grid { grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(3, 30px); gap: 3px; }
   .frog-grid .fc { font-size: 1rem; border-radius: 8px; }
   .stake-desc { display: none; }
+  #toast { top: 40%; }
 }
 
 /* ---------- Perfil (sesión) ---------- */
@@ -825,29 +837,27 @@ html { font-size: 18px; }
   .wire .w-top, .wire .w-bot { height: 32px; }
 }
 
-/* ---------- Avisos en el lateral derecho (se apilan; el más nuevo arriba) ---------- */
-#toasts {
+/* ---------- Chat de los jugadores en el lateral derecho (se apila; el más nuevo arriba) ---------- */
+#chat-feed {
   position: fixed; top: calc(72px + var(--safe-t)); right: calc(var(--gap) + var(--safe-r)); z-index: 15;
   width: min(320px, 42vw); display: flex; flex-direction: column; gap: 8px; pointer-events: none;
 }
-#toasts .tst {
+#chat-feed .tst {
   background: rgba(12, 18, 40, .86); color: #fff; border-radius: 14px; padding: 9px 14px 10px;
   box-shadow: 0 8px 22px rgba(0,0,0,.35), inset 4px 0 0 var(--accent2);
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   font-weight: 700; font-size: 1.05rem; line-height: 1.25;
   opacity: 0; transform: translateX(40px); transition: opacity .3s, transform .3s cubic-bezier(.2, 1.3, .4, 1);
 }
-#toasts .tst.show { opacity: 1; transform: none; }
-#toasts .tst.out { opacity: 0; transform: translateX(40px); }
-#toasts .tst small { display: block; font-size: .82rem; font-weight: 600; opacity: .85; margin-top: 2px; }
-#toasts .tst:not(:first-child) { opacity: .82; }
-#toasts .tst.out:not(:first-child) { opacity: 0; }
-#toasts .tst.big {
-  background: linear-gradient(135deg, rgba(31, 157, 85, .95), rgba(10, 90, 50, .95)); font-size: 1.2rem;
-  box-shadow: 0 0 0 2px #9cff9c, 0 10px 30px rgba(46, 194, 126, .5);
-}
-#toasts .tst.big.show { animation: luckyPulse 1s ease-in-out 3; }
-@keyframes luckyPulse { 50% { transform: scale(1.05); } }
+#chat-feed .tst.show { opacity: 1; transform: none; }
+#chat-feed .tst.out { opacity: 0; transform: translateX(40px); }
+#chat-feed .tst small { display: block; font-size: .82rem; font-weight: 600; opacity: .85; margin-top: 2px; }
+#chat-feed .tst:not(:first-child) { opacity: .82; }
+#chat-feed .tst.out:not(:first-child) { opacity: 0; }
+#chat-feed .tst .who { margin: 0 0 2px; font-size: .74rem; font-weight: 700; opacity: 1; }
+#chat-feed .tst.emoji .tst-t { font-size: 2rem; line-height: 1.1; }
+#toast.big.show { animation: luckyPulse 1s ease-in-out 3; }
+@keyframes luckyPulse { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.08); } }
 
 /* ---------- Ruleta de verdad (rueda con puntero) ---------- */
 .wheel-wrap { position: relative; width: 168px; height: 168px; margin: 10px auto 0; }
@@ -922,18 +932,53 @@ html { font-size: 18px; }
 .he.duel .hx, .he.roll .hx { font-weight: 600; }
 
 @media (max-width: 760px) {
-  #toasts { top: calc(var(--gap) + var(--safe-t) + 96px); width: min(230px, 56vw); gap: 6px; }
-  #toasts .tst { font-size: .9rem; padding: 7px 10px 8px; }
-  #toasts .tst small { font-size: .74rem; }
+  #chat-feed { top: calc(var(--gap) + var(--safe-t) + 96px); width: min(230px, 56vw); gap: 6px; }
+  #chat-feed .tst { font-size: .9rem; padding: 7px 10px 8px; }
+  #chat-feed .tst small { font-size: .74rem; }
   .wheel-wrap { width: 124px; height: 124px; margin-top: 6px; }
   .wheel-wrap.mini { width: 80px; height: 80px; }
   .hist-summary { grid-template-columns: 1fr; }
   .hist-list { max-height: 30vh; }
 }
 @media (max-height: 500px) {
-  #toasts { top: calc(8px + var(--safe-t)); right: auto; left: calc(50% + min(190px, 30vw) + 8px); width: min(220px, 26vw); }
+  #chat-feed { top: calc(8px + var(--safe-t)); right: auto; left: calc(50% + min(190px, 30vw) + 8px); width: min(220px, 26vw); }
   .wheel-wrap { width: 92px; height: 92px; margin-top: 4px; }
   .wheel-wrap.mini { width: 70px; height: 70px; }
+}
+
+/* ---------- Cuenta: entrar / crear cuenta ---------- */
+#profile-form { margin-top: 10px; }
+#profile-form .text-input { width: 100%; }
+#profile-form #btn-profile { width: 100%; margin-top: 12px; }
+#auth-tabs button { flex: 1; }
+.pc-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.pc-actions .btn.small { min-height: 38px; }
+.profile-card .pc-actions .btn:not(.primary) { background: rgba(255,255,255,.2); color: #fff; }
+.pc-warn { margin: 8px 0 0; font-size: .8rem; background: rgba(255, 200, 60, .25); border-radius: 10px; padding: 6px 8px; }
+
+/* ---------- 📊 Mis estadísticas ---------- */
+#stats { z-index: 26; }
+.stats-card { width: min(680px, 100%); }
+.st-big { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 8px 0 10px; }
+.st-big span { background: #f3f4fa; border-radius: 12px; padding: 8px 4px; text-align: center; }
+.st-big b { display: block; font-size: 1.35rem; }
+.st-big small { color: var(--muted); font-size: .72rem; }
+.st-big .good { background: #e8f8ef; }
+.st-big .bad { background: #fdecec; }
+.st-games { display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow-y: auto; }
+.sg { border: 2px solid #eceef6; border-radius: 12px; padding: 8px 10px; }
+.sg.won { border-color: #2ec27e; background: #f1fbf5; }
+.sg-top { display: flex; align-items: baseline; gap: 10px; }
+.sg-place { font-weight: 700; font-size: 1.1rem; min-width: 64px; }
+.sg-place small { font-weight: 600; color: var(--muted); font-size: .75rem; }
+.sg-map { flex: 1; font-weight: 600; }
+.sg-pts { font-weight: 700; color: #b46a12; }
+.sg-sub { font-size: .8rem; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+.sg-sub b { color: var(--ink); }
+
+@media (max-width: 760px) {
+  .st-big { grid-template-columns: repeat(3, 1fr); }
+  .st-big span:nth-child(n+4) { grid-column: span 1; }
 }
 </style>
   <script type="importmap">
@@ -1049,14 +1094,18 @@ html { font-size: 18px; }
       <p class="lobby-online online-line">● conectando…</p>
 
       <div id="profile-card" class="profile-card hidden"></div>
-      <div id="profile-form">
-        <label class="section-label" for="lobby-name">Tu nombre</label>
-        <div class="join-row">
-          <input id="lobby-name" class="text-input" maxlength="14" placeholder="¿Cómo te llamas?" autocomplete="nickname" />
-          <button id="btn-profile" class="btn primary">Crear perfil</button>
+      <form id="profile-form" autocomplete="on">
+        <div id="auth-tabs" class="segmented">
+          <button type="button" data-auth="login" class="active">Entrar</button>
+          <button type="button" data-auth="register">Crear cuenta</button>
         </div>
-        <p class="note">Sin registro: tu perfil se guarda en este dispositivo. Empiezas con 🪙 100 puntos y en cada partida en línea sumas el número de la casilla donde quedes.</p>
-      </div>
+        <label class="section-label" for="lobby-name">Nombre de jugador</label>
+        <input id="lobby-name" class="text-input" maxlength="14" placeholder="¿Cómo te llamas?" autocomplete="username" />
+        <label class="section-label" for="lobby-pass">Contraseña</label>
+        <input id="lobby-pass" class="text-input" type="password" maxlength="64" placeholder="Mínimo 4 caracteres" autocomplete="current-password" />
+        <button id="btn-profile" class="btn primary big" type="submit">Entrar</button>
+        <p class="note" id="auth-note">Entra con tu nombre y contraseña para jugar en línea y guardar tus estadísticas.</p>
+      </form>
 
       <button id="btn-create" class="btn primary big">➕ Crear sala</button>
 
@@ -1319,7 +1368,19 @@ html { font-size: 18px; }
     </div>
   </div>
 
-  <div id="toasts" aria-live="polite"></div>
+  <div id="toast"></div>
+  <div id="chat-feed" aria-live="polite" aria-label="Mensajes de los jugadores"></div>
+
+  <!-- ===== 📊 Estadísticas del jugador ===== -->
+  <div id="stats" class="overlay hidden">
+    <div class="card stats-card" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+      <div class="card-head">
+        <h2 id="stats-title">📊 Mis estadísticas</h2>
+        <button class="back stats-close" aria-label="Cerrar estadísticas">✕</button>
+      </div>
+      <div class="stats-body"></div>
+    </div>
+  </div>
 
   <!-- ===== Historial de la partida ===== -->
   <div id="history" class="overlay hidden">
@@ -5235,6 +5296,7 @@ function fillStake(stake, m) {
 }
 
 function createUI({ onTurnColor }) {
+  let toastTimer = null;
   // una rueda por panel (duelo, casilla misteriosa/cañón/cohete/cadena y brincos de la ranita)
   const wheels = {
     duel: new Wheel($('#duel'), { before: $('#duel .stake') }),
@@ -5287,23 +5349,39 @@ function createUI({ onTurnColor }) {
     },
     clearLog() { $('#log').innerHTML = ''; },
 
-    /**
-     * Aviso en el lateral derecho de la pantalla: se apilan (el más nuevo arriba) y duran unos segundos,
-     * así no se pierden cuando salen varios seguidos. opts: { big, ms }
-     */
+    /** Aviso del juego en el centro de la pantalla (como siempre). opts: { big, ms } */
     toast(text, sub = '', opts = {}) {
-      const box = $('#toasts');
+      const t = $('#toast');
+      t.innerHTML = `${text}${sub ? `<small>${sub}</small>` : ''}`;
+      t.classList.toggle('big', !!opts.big);
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), opts.ms || 1500);
+    },
+
+    /**
+     * Mensaje del chat de los jugadores (reacciones, frases, mensajes escritos) en el lateral derecho:
+     * se apilan, el más nuevo arriba, y duran unos segundos para que no se pierdan.
+     */
+    chat(whoHtml, text, { emoji = false, ms = 6000 } = {}) {
+      const box = $('#chat-feed');
       if (!box) return;
       const t = document.createElement('div');
-      t.className = `tst${opts.big ? ' big' : ''}`;
-      t.innerHTML = `<div class="tst-t">${text}</div>${sub ? `<small>${sub}</small>` : ''}`;
+      t.className = `tst${emoji ? ' emoji' : ''}`;
+      t.innerHTML = `${whoHtml ? `<small class="who">${whoHtml}</small>` : ''}<div class="tst-t">${esc(text)}</div>`;
       box.prepend(t);
       requestAnimationFrame(() => t.classList.add('show'));
-      const max = window.innerWidth <= 760 || window.innerHeight <= 500 ? 3 : 5;
+      const max = window.innerWidth <= 760 || window.innerHeight <= 500 ? 3 : 6;
       [...box.children].slice(max).forEach(old => old.remove());
-      setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, opts.ms || 4200);
+      setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, ms);
     },
-    clearToasts() { const box = $('#toasts'); if (box) box.innerHTML = ''; },
+
+    clearToasts() {
+      clearTimeout(toastTimer);
+      $('#toast')?.classList.remove('show');
+      const box = $('#chat-feed');
+      if (box) box.innerHTML = '';
+    },
 
     showWin(p, sub, players, total) {
       $('#win-title').innerHTML = `¡<span style="color:${p.color.css}">${esc(p.name)}</span> gana!`;
@@ -5771,10 +5849,10 @@ function createUI({ onTurnColor }) {
           <div class="hs bad"><span>😵 Quién lo trajo de hijo</span><div>${who(s.ownedBy, 'Nadie todavía')}</div></div>`;
         box.querySelector('.hist-rivals').innerHTML = s.rivals.length ? `
           <table>
-            <thead><tr><th>Rival</th><th title="Duelos entre los dos">⚔️</th><th title="Duelos que le ganó">🏆</th><th title="Duelos que perdió">💀</th><th title="Veces que lo trajo de hijo">👶</th><th title="Veces que el rival lo trajo de hijo">😵</th></tr></thead>
-            <tbody>${s.rivals.map(r => `<tr><td>${nm(r.p)}</td><td>${r.duels}</td><td>${r.won}</td><td>${r.lost}</td><td>${r.owns}</td><td>${r.ownedBy}</td></tr>`).join('')}</tbody>
+            <thead><tr><th>Rival</th><th title="Duelos entre los dos">⚔️</th><th title="Duelos que le ganó (lo trajo de hijo)">👶</th><th title="Duelos que perdió (lo trajeron de hijo)">😵</th><th title="Ataques que le pegó (cañón, batazo, misiles, bomba)">💥</th><th title="Ataques que recibió de ese rival">🤕</th></tr></thead>
+            <tbody>${s.rivals.map(r => `<tr><td>${nm(r.p)}</td><td>${r.duels}</td><td>${r.won}</td><td>${r.lost}</td><td>${r.hits}</td><td>${r.hitBy}</td></tr>`).join('')}</tbody>
           </table>
-          <p class="note">"Traer de hijo" cuenta los duelos ganados y los ataques que sí le pegaron (cañón, batazo, misiles y la bomba).</p>` : '';
+          <p class="note">"Traer de hijo" = ganarle duelos. 💥 son los ataques que sí pegaron (cañón, batazo, misiles y bomba).</p>` : '';
         const list = H.entries[i];
         const el = box.querySelector('.hist-list');
         const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
@@ -5943,9 +6021,10 @@ class MatchHistory {
     this.current = null;
     this.entries = players.map(() => []);                 // por jugador: [{ turn, icon, text, kind }]
     this.duels = players.map(() => players.map(() => 0));  // duelos[a][b]: cuántos duelos tuvieron a y b
-    this.wins = players.map(() => players.map(() => 0));   // wins[a][b]: duelos que a le ganó a b
-    // "lo trajo de hijo": duelos ganados + ataques que sí pegaron (cañón, batazo, misiles, bomba compartida)
-    this.owned = players.map(() => players.map(() => 0));  // owned[a][b]: veces que a trajo de hijo a b
+    // "traer de hijo" = ganarle duelos: wins[a][b] es cuántos duelos a le ganó a b
+    this.wins = players.map(() => players.map(() => 0));
+    // ataques que sí pegaron (cañón, batazo, misiles, bomba compartida): hits[a][b]
+    this.hits = players.map(() => players.map(() => 0));
   }
 
   get ready() { return !!this.entries; }
@@ -5955,7 +6034,7 @@ class MatchHistory {
     this.entries[i].push({ turn: this.turn, icon, text, kind });
   }
 
-  own(a, b, n = 1) { if (a != null && b != null && a !== b) this.owned[a][b] += n; }
+  own(a, b, n = 1) { if (a != null && b != null && a !== b) this.hits[a][b] += n; }
 
   record(e) {
     if (!this.entries) return;
@@ -6009,7 +6088,6 @@ class MatchHistory {
         break;
       case 'duelResult':
         this.wins[e.winner][e.loser]++;
-        this.own(e.winner, e.loser);
         this.add(e.winner, '🏆', `Le ganó el duelo a ${N(e.loser)} (${e.wSum} contra ${e.lSum})`, 'good');
         this.add(e.loser, '💀', `Perdió el duelo contra ${N(e.winner)} (${e.lSum} contra ${e.wSum})`, 'bad');
         break;
@@ -6136,12 +6214,17 @@ class MatchHistory {
       duelsWon: sum(this.wins[i]),
       duelsLost: this.wins.reduce((a, r) => a + r[i], 0),
       mostDuels: best(j => duels[j]),
-      owns: best(j => this.owned[i][j]),        // a quién trajo de hijo
-      ownedBy: best(j => this.owned[j][i]),     // quién lo trajo de hijo
-      rivals: Array.from({ length: n }, (_, j) => j).filter(j => j !== i).map(j => ({
-        p: j, duels: duels[j], won: this.wins[i][j], lost: this.wins[j][i], owns: this.owned[i][j], ownedBy: this.owned[j][i],
-      })),
+      owns: best(j => this.wins[i][j]),         // a quién trajo de hijo (le ganó más duelos)
+      ownedBy: best(j => this.wins[j][i]),      // quién lo trajo de hijo
+      rivals: this.vsOf(i).map(v => ({ p: v.seat, ...v })),
     };
+  }
+
+  /** Contra cada rival: duelos, ganados, perdidos y ataques dados/recibidos (lo guarda el servidor). */
+  vsOf(i) {
+    return this.names.map((_, j) => j).filter(j => j !== i).map(j => ({
+      seat: j, duels: this.duels[i][j], won: this.wins[i][j], lost: this.wins[j][i], hits: this.hits[i][j], hitBy: this.hits[j][i],
+    }));
   }
 }
 
@@ -7817,7 +7900,7 @@ class OnlineClient {
         // el nombre cambió (desde ésta u otra pestaña)
         this.profile = msg.profile;
         this.name = msg.profile.name;
-        if (!this.renaming) this.renderProfile();
+        if (!this.panel) this.renderProfile();
         break;
       case 'replaced':
         // esta sesión se abrió en otra pestaña o dispositivo: ésta se desconecta
@@ -7829,8 +7912,8 @@ class OnlineClient {
         this.lastResults = msg.results;
         const mine = msg.results.find(r => r.p === this.mySeat);
         if (mine) {
-          this.profile = mine.profile;
-          this.renderProfile();
+          this.profile = { ...this.profile, ...mine.profile };
+          if (!this.panel) this.renderProfile();
         }
         if (!$('#win').classList.contains('hidden')) this.showResults();
         break;
@@ -7955,48 +8038,86 @@ class OnlineClient {
     $('#btn-tomenu').textContent = 'Salir al lobby';
   }
 
-  /* ---------------- perfil (sesión por cookie) ---------------- */
+  /* ---------------- cuenta (nombre + contraseña; la sesión vive en una cookie) ---------------- */
+
+  api(method, body) {
+    return fetch('/api/session', {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      credentials: 'same-origin',
+      body: body ? JSON.stringify(body) : undefined,
+    }).then(async res => ({ ok: res.ok, data: await res.json().catch(() => ({})) }));
+  }
+
+  /** Pestaña del formulario: 'login' (entrar) o 'register' (crear cuenta). */
+  setAuthMode(mode) {
+    this.authMode = mode;
+    document.querySelectorAll('#auth-tabs [data-auth]').forEach(b => b.classList.toggle('active', b.dataset.auth === mode));
+    $('#btn-profile').textContent = mode === 'register' ? '✨ Crear cuenta' : '🔓 Entrar';
+    $('#lobby-pass').setAttribute('autocomplete', mode === 'register' ? 'new-password' : 'current-password');
+    $('#auth-note').textContent = mode === 'register'
+      ? 'Elige un nombre y una contraseña (mínimo 4 caracteres). Empiezas con 🪙 100 puntos y en cada partida en línea sumas el número de la casilla donde quedes.'
+      : 'Entra con tu nombre y contraseña para jugar en línea y guardar tus estadísticas.';
+  }
 
   /**
-   * Ejecuta `action` cuando el jugador tenga perfil. Si no tiene, lo crea con el nombre escrito
-   * (el servidor guarda la cookie) y reconecta para que el WebSocket use la nueva sesión.
+   * Ejecuta `action` cuando el jugador haya entrado a su cuenta. Si no ha entrado, usa el nombre y la
+   * contraseña del formulario (el servidor pone la cookie) y reconecta para que el WebSocket use la sesión.
    */
   async withProfile(action) {
-    if (this.profile) return action();
+    if (this.profile) return action?.();
     const name = $('#lobby-name').value.trim();
+    const password = $('#lobby-pass').value;
     if (name.length < 2) {
-      this.flash('Escribe tu nombre (al menos 2 letras) para crear tu perfil.');
+      this.flash('Escribe tu nombre (al menos 2 letras).');
       $('#lobby-name').focus();
       return;
     }
+    if (password.length < 4) {
+      this.flash('Escribe tu contraseña (mínimo 4 caracteres).');
+      $('#lobby-pass').focus();
+      return;
+    }
+    const mode = this.authMode || 'login';
     const btn = $('#btn-profile');
     btn.disabled = true;
     try {
-      const res = await fetch('/api/session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ name }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.profile) {
-        this.flash(data.error || 'No se pudo crear tu perfil. Intenta de nuevo.');
+      const { ok, data } = await this.api('POST', { mode, name, password });
+      if (!ok || !data.profile) {
+        this.flash(data.error || 'No se pudo entrar. Intenta de nuevo.');
         return;
       }
+      $('#lobby-pass').value = '';
       this.name = data.profile.name;
       try { localStorage.setItem('sye3d-name', this.name); } catch { /* sin almacenamiento */ }
       this.profile = data.profile;
       this.renderProfile();
-      this.h.ui.toast(`👋 ¡Hola, ${esc(this.name)}!`, 'Empiezas con 🪙 100 puntos');
+      this.h.ui.toast(`👋 ¡Hola, ${esc(this.name)}!`, mode === 'register' ? 'Empiezas con 🪙 100 puntos' : '');
       // reconectar para que el servidor lea la cookie nueva; al llegar 'welcome' se ejecuta la acción
       if (action) this.pendingAction = action;
-      if (this.ws) this.ws.close();
-      else this.connect();
+      this.reconnect();
     } catch {
       this.flash('Sin conexión con el servidor.');
     } finally {
       btn.disabled = false;
     }
+  }
+
+  reconnect() {
+    if (this.ws) this.ws.close();
+    else this.connect();
+  }
+
+  /** Cierra la sesión en este dispositivo. */
+  async logout() {
+    if (this.room) this.leaveRoom?.();
+    try { await this.api('DELETE'); } catch { /* sin conexión: igual se olvida aquí */ }
+    this.profile = null;
+    this.panel = null;
+    this.renderProfile();
+    this.setAuthMode('login');
+    this.h.ui.toast('🚪 Cerraste tu sesión');
+    this.reconnect();
   }
 
   renderProfile() {
@@ -8006,46 +8127,61 @@ class OnlineClient {
     if (p) $('#profile-chip').innerHTML = `👤 <b>${esc(p.name)}</b> · ${stats}`;
     $('#profile-card').classList.toggle('hidden', !p);
     $('#profile-form').classList.toggle('hidden', !!p);
-    if (p && this.renaming) {
-      $('#profile-card').innerHTML = `
+    if (!p) return;
+    const card = $('#profile-card');
+    if (this.panel === 'rename') {
+      card.innerHTML = `
         <div class="pc-name">✏️ Cambiar nombre</div>
         <div class="pc-rename">
-          <input id="rename-input" class="text-input" maxlength="14" value="${esc(p.name)}" aria-label="Nuevo nombre" autocomplete="nickname" />
+          <input id="rename-input" class="text-input" maxlength="14" value="${esc(p.name)}" aria-label="Nuevo nombre" autocomplete="username" />
           <button id="rename-save" class="btn small primary">Guardar</button>
-          <button id="rename-cancel" class="btn small">Cancelar</button>
+          <button class="btn small pc-cancel">Cancelar</button>
         </div>
-        <p class="pc-note">Conservas tus puntos, juegos y ganadas.</p>`;
+        <p class="pc-note">Conservas tus puntos, partidas y estadísticas.</p>`;
       const inp = $('#rename-input');
       inp.focus();
       inp.select();
-    } else if (p) {
-      $('#profile-card').innerHTML = `
-        <div class="pc-name">👤 ${esc(p.name)}
-          <button id="rename-open" class="pc-edit" title="Cambiar nombre" aria-label="Cambiar nombre">✏️</button>
-        </div>
-        <div class="pc-stats">
-          <span><b>${p.points}</b><small>puntos</small></span>
-          <span><b>${p.gamesPlayed}</b><small>jugados</small></span>
-          <span><b>${p.wins}</b><small>ganados</small></span>
-        </div>`;
+      return;
     }
+    if (this.panel === 'password') {
+      card.innerHTML = `
+        <div class="pc-name">🔑 ${p.hasPassword ? 'Cambiar contraseña' : 'Ponle contraseña a tu cuenta'}</div>
+        <div class="pc-rename">
+          ${p.hasPassword ? '<input id="pass-current" class="text-input" type="password" maxlength="64" placeholder="Contraseña actual" autocomplete="current-password" />' : ''}
+          <input id="pass-new" class="text-input" type="password" maxlength="64" placeholder="Contraseña nueva (mín. 4)" autocomplete="new-password" />
+          <button id="pass-save" class="btn small primary">Guardar</button>
+          <button class="btn small pc-cancel">Cancelar</button>
+        </div>`;
+      $(p.hasPassword ? '#pass-current' : '#pass-new').focus();
+      return;
+    }
+    card.innerHTML = `
+      <div class="pc-name">👤 ${esc(p.name)}
+        <button id="rename-open" class="pc-edit" title="Cambiar nombre" aria-label="Cambiar nombre">✏️</button>
+      </div>
+      <div class="pc-stats">
+        <span><b>${p.points}</b><small>puntos</small></span>
+        <span><b>${p.gamesPlayed}</b><small>jugados</small></span>
+        <span><b>${p.wins}</b><small>ganados</small></span>
+        <span><b>${p.losses ?? Math.max(0, p.gamesPlayed - p.wins)}</b><small>perdidos</small></span>
+      </div>
+      ${p.hasPassword ? '' : '<p class="pc-warn">⚠️ Tu cuenta aún no tiene contraseña: ponle una para poder entrar desde otros dispositivos.</p>'}
+      <div class="pc-actions">
+        <button id="stats-open" class="btn small primary">📊 Mis estadísticas</button>
+        <button id="pass-open" class="btn small">🔑 ${p.hasPassword ? 'Contraseña' : 'Poner contraseña'}</button>
+        <button id="logout" class="btn small">🚪 Salir</button>
+      </div>`;
   }
 
   /** Guarda el nombre nuevo del perfil (el servidor revisa que no esté ocupado). */
   async rename() {
     const name = $('#rename-input').value.trim();
-    if (name === this.profile.name) { this.renaming = false; this.renderProfile(); return; }
+    if (name === this.profile.name) { this.panel = null; this.renderProfile(); return; }
     const btn = $('#rename-save');
     btn.disabled = true;
     try {
-      const res = await fetch('/api/session', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ name }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.profile) {
+      const { ok, data } = await this.api('PATCH', { name });
+      if (!ok || !data.profile) {
         this.flash(data.error || 'No se pudo cambiar el nombre.');
         btn.disabled = false;
         return;
@@ -8053,13 +8189,106 @@ class OnlineClient {
       this.profile = data.profile;
       this.name = data.profile.name;
       try { localStorage.setItem('sye3d-name', this.name); } catch { /* sin almacenamiento */ }
-      this.renaming = false;
+      this.panel = null;
       this.renderProfile();
       this.h.ui.toast(`✏️ ¡Ahora te llamas ${esc(this.name)}!`);
     } catch {
       this.flash('Sin conexión con el servidor.');
       btn.disabled = false;
     }
+  }
+
+  async savePassword() {
+    const current = $('#pass-current')?.value ?? '';
+    const password = $('#pass-new').value;
+    const btn = $('#pass-save');
+    btn.disabled = true;
+    try {
+      const { ok, data } = await this.api('PATCH', { current, password });
+      if (!ok || !data.profile) {
+        this.flash(data.error || 'No se pudo cambiar la contraseña.');
+        btn.disabled = false;
+        return;
+      }
+      this.profile = data.profile;
+      this.panel = null;
+      this.renderProfile();
+      this.h.ui.toast('🔑 ¡Contraseña guardada!');
+    } catch {
+      this.flash('Sin conexión con el servidor.');
+      btn.disabled = false;
+    }
+  }
+
+  /* ---------------- 📊 estadísticas del jugador ---------------- */
+  async openStats() {
+    const box = $('#stats');
+    const body = box.querySelector('.stats-body');
+    body.innerHTML = '<p class="note">Cargando tus estadísticas…</p>';
+    box.classList.remove('hidden');
+    try {
+      const res = await fetch('/api/stats', { credentials: 'same-origin' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { body.innerHTML = `<p class="note">${esc(data.error || 'No se pudieron cargar.')}</p>`; return; }
+      body.innerHTML = this.statsHtml(data.stats, data.profile);
+    } catch {
+      body.innerHTML = '<p class="note">Sin conexión con el servidor.</p>';
+    }
+  }
+
+  statsHtml(s, p) {
+    const who = (r, empty) => (r.count
+      ? `${r.who.map(n => `<b>${esc(n)}</b>`).join(', ')} <small>(${r.count} duelo${r.count === 1 ? '' : 's'})</small>`
+      : `<span class="muted">${empty}</span>`);
+    const map = (m, f) => (m ? `<b>${esc(m.label)}</b> <small>(${f(m)})</small>` : '<span class="muted">Todavía ninguno</span>');
+    const date = t => new Date(t).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const medal = pl => ['🥇', '🥈', '🥉'][pl - 1] || `${pl}°`;
+    const head = `
+      <div class="st-big">
+        <span><b>${s.played}</b><small>jugados</small></span>
+        <span class="good"><b>${s.won}</b><small>ganados</small></span>
+        <span class="bad"><b>${s.lost}</b><small>perdidos</small></span>
+        <span><b>${s.winRate}%</b><small>victorias</small></span>
+        <span><b>🪙 ${p.points}</b><small>puntos</small></span>
+      </div>
+      <div class="hist-summary">
+        <div class="hs good"><span>👶 A quién has traído más de hijo</span><div>${who(s.owns, 'A nadie todavía')}</div></div>
+        <div class="hs bad"><span>😵 Quién te ha traído más de hijo</span><div>${who(s.ownedBy, 'Nadie todavía')}</div></div>
+        <div class="hs"><span>🗺️ Tu mapa favorito</span><div>${map(s.favoriteMap, m => `${m.played} partida${m.played === 1 ? '' : 's'}`)}</div></div>
+        <div class="hs"><span>🏆 Donde más has ganado</span><div>${map(s.bestMap, m => `${m.won} de ${m.played}`)}</div></div>
+      </div>
+      <p class="note">⚔️ Duelos: ${s.duelsWon} ganados · ${s.duelsLost} perdidos. "Traer de hijo" = ganarle duelos.</p>`;
+    if (!s.played) return `${head}<p class="note">Todavía no tienes partidas guardadas. Juega una partida en línea y aquí verás tus estadísticas.</p>`;
+    const rivals = s.rivals.length ? `
+      <div class="hist-head"><span>Contra cada rival</span></div>
+      <div class="hist-rivals"><table>
+        <thead><tr><th>Rival</th><th title="Partidas juntos">🎮</th><th title="Duelos entre los dos">⚔️</th><th title="Duelos que le ganaste (lo trajiste de hijo)">👶</th><th title="Duelos que te ganó (te trajo de hijo)">😵</th></tr></thead>
+        <tbody>${s.rivals.map(r => `<tr><td>${esc(r.name)}</td><td>${r.games}</td><td>${r.duels}</td><td>${r.won}</td><td>${r.lost}</td></tr>`).join('')}</tbody>
+      </table></div>` : '';
+    const maps = `
+      <div class="hist-head"><span>Mapas</span></div>
+      <div class="hist-rivals"><table>
+        <thead><tr><th>Mapa</th><th>🎮 Jugadas</th><th>🏆 Ganadas</th></tr></thead>
+        <tbody>${s.maps.map(m => `<tr><td>${esc(m.label)}</td><td>${m.played}</td><td>${m.won}</td></tr>`).join('')}</tbody>
+      </table></div>`;
+    const games = `
+      <div class="hist-head"><span>Tus partidas</span><small>últimas ${s.recent.length}</small></div>
+      <div class="st-games">${s.recent.map(g => `
+        <div class="sg ${g.won ? 'won' : ''}">
+          <div class="sg-top">
+            <span class="sg-place">${medal(g.place)} <small>de ${g.players}</small></span>
+            <span class="sg-map">${esc(g.map)}</span>
+            <span class="sg-pts">+${g.earned} 🪙</span>
+          </div>
+          <div class="sg-sub">
+            ${esc(date(g.endedAt))} · ${g.won ? '🏆 ¡Ganaste!' : `Quedaste en la ${g.finalPos ? `casilla ${g.finalPos}` : 'salida'}${g.winner ? ` · ganó ${esc(g.winner)}` : ''}`}
+            · ⚔️ ${g.duelsWon}–${g.duelsLost}
+            ${g.victim ? ` · 👶 trajiste de hijo a <b>${esc(g.victim.name)}</b> (${g.victim.n})` : ''}
+            ${g.bully ? ` · 😵 te trajo de hijo <b>${esc(g.bully.name)}</b> (${g.bully.n})` : ''}
+            · 🪜 ${g.stats.ladders || 0} · 🐍 ${g.stats.snakes || 0} · 🎲 ${g.stats.rolls || 0} tiros
+          </div>
+        </div>`).join('')}</div>`;
+    return head + rivals + maps + games;
   }
 
   renderTop(top) {
@@ -8217,19 +8446,31 @@ class OnlineClient {
 
   bindDom() {
     $('#lobby-name').value = this.name;
-    $('#lobby-name').addEventListener('keydown', e => { if (e.key === 'Enter') this.withProfile(null); });
-    $('#btn-profile').addEventListener('click', () => { sfx.unlock(); this.withProfile(null); });
-    // cambiar nombre desde la tarjeta del perfil
+    this.setAuthMode('login');
+    $('#auth-tabs').addEventListener('click', e => {
+      const b = e.target.closest('[data-auth]');
+      if (b) { sfx.tick?.(); this.setAuthMode(b.dataset.auth); }
+    });
+    $('#profile-form').addEventListener('submit', e => { e.preventDefault(); sfx.unlock(); this.withProfile(null); });
+    // tarjeta del perfil: estadísticas, cambiar nombre o contraseña, salir
     $('#profile-card').addEventListener('click', e => {
-      if (e.target.closest('#rename-open')) { this.renaming = true; this.renderProfile(); }
-      else if (e.target.closest('#rename-cancel')) { this.renaming = false; this.renderProfile(); }
+      if (e.target.closest('#rename-open')) { this.panel = 'rename'; this.renderProfile(); }
+      else if (e.target.closest('#pass-open')) { this.panel = 'password'; this.renderProfile(); }
+      else if (e.target.closest('.pc-cancel')) { this.panel = null; this.renderProfile(); }
       else if (e.target.closest('#rename-save')) this.rename();
+      else if (e.target.closest('#pass-save')) this.savePassword();
+      else if (e.target.closest('#stats-open')) this.openStats();
+      else if (e.target.closest('#logout')) this.logout();
     });
     $('#profile-card').addEventListener('keydown', e => {
-      if (e.target.id !== 'rename-input') return;
-      if (e.key === 'Enter') this.rename();
-      if (e.key === 'Escape') { this.renaming = false; this.renderProfile(); }
+      if (e.key === 'Escape') { this.panel = null; this.renderProfile(); return; }
+      if (e.key !== 'Enter') return;
+      if (e.target.id === 'rename-input') this.rename();
+      if (e.target.id === 'pass-new' || e.target.id === 'pass-current') this.savePassword();
     });
+    const stats = $('#stats');
+    stats.addEventListener('click', e => { if (e.target === stats || e.target.closest('.stats-close')) stats.classList.add('hidden'); });
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && !stats.classList.contains('hidden')) stats.classList.add('hidden'); });
     this.h.presenter.onWin = () => this.showResults();
     $('#btn-create').addEventListener('click', () => {
       sfx.unlock();
@@ -8829,29 +9070,10 @@ const isEmojiOnly = t => /^(\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|
 
 /** Muestra una reacción como globo encima de la ficha de quien la manda (p = índice o null). */
 function showReaction(p, text) {
+  // los mensajes de los jugadores salen en el lateral derecho (los avisos del juego van al centro)
   const pl = p != null ? presenter.players[p] : null;
-  const el = document.createElement('div');
-  const big = isEmojiOnly(text);
-  el.className = `reaction${big ? ' big' : ''}`;
-  el.innerHTML = `${pl ? `<span class="who" style="color:${big ? '#fff' : pl.color.css}">${esc(pl.name)}</span>` : ''}<span class="txt">${esc(text)}</span>`;
-
-  // posición: sobre la ficha (proyectada a la pantalla) o, si no se ve, abajo al centro
-  let x = window.innerWidth / 2, y = window.innerHeight * 0.62;
-  if (pl) {
-    const v = pl.pawn.position.clone().add(new THREE.Vector3(0, pl.pawn.worldHeight + 0.3, 0)).project(camera);
-    if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) {
-      x = (v.x + 1) / 2 * window.innerWidth;
-      y = (1 - v.y) / 2 * window.innerHeight;
-    }
-  }
-  // que no se salga de la pantalla ni se encime con otros globos recientes
-  x = Math.min(Math.max(x, 90), window.innerWidth - 90);
-  y = Math.min(Math.max(y, 120), window.innerHeight - 40);
-  const recent = $('#reactions').children.length;
-  el.style.left = `${x + (recent % 3) * 14 - 14}px`;
-  el.style.top = `${y - (recent % 4) * 18}px`;
-  $('#reactions').appendChild(el);
-  setTimeout(() => el.remove(), 3300);
+  const who = pl ? `<span style="color:${pl.color.css}">●</span> ${esc(pl.name)}` : '';
+  ui.chat(who, text, { emoji: isEmojiOnly(text) });
   sfx.pop();
   ui.log(`💬 ${pl ? `<span style="color:${pl.color.css}">●</span> <b>${esc(pl.name)}</b>: ` : ''}${esc(text)}`);
 }

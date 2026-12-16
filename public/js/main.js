@@ -546,29 +546,10 @@ const isEmojiOnly = t => /^(\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200d|
 
 /** Muestra una reacción como globo encima de la ficha de quien la manda (p = índice o null). */
 function showReaction(p, text) {
+  // los mensajes de los jugadores salen en el lateral derecho (los avisos del juego van al centro)
   const pl = p != null ? presenter.players[p] : null;
-  const el = document.createElement('div');
-  const big = isEmojiOnly(text);
-  el.className = `reaction${big ? ' big' : ''}`;
-  el.innerHTML = `${pl ? `<span class="who" style="color:${big ? '#fff' : pl.color.css}">${esc(pl.name)}</span>` : ''}<span class="txt">${esc(text)}</span>`;
-
-  // posición: sobre la ficha (proyectada a la pantalla) o, si no se ve, abajo al centro
-  let x = window.innerWidth / 2, y = window.innerHeight * 0.62;
-  if (pl) {
-    const v = pl.pawn.position.clone().add(new THREE.Vector3(0, pl.pawn.worldHeight + 0.3, 0)).project(camera);
-    if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) {
-      x = (v.x + 1) / 2 * window.innerWidth;
-      y = (1 - v.y) / 2 * window.innerHeight;
-    }
-  }
-  // que no se salga de la pantalla ni se encime con otros globos recientes
-  x = Math.min(Math.max(x, 90), window.innerWidth - 90);
-  y = Math.min(Math.max(y, 120), window.innerHeight - 40);
-  const recent = $('#reactions').children.length;
-  el.style.left = `${x + (recent % 3) * 14 - 14}px`;
-  el.style.top = `${y - (recent % 4) * 18}px`;
-  $('#reactions').appendChild(el);
-  setTimeout(() => el.remove(), 3300);
+  const who = pl ? `<span style="color:${pl.color.css}">●</span> ${esc(pl.name)}` : '';
+  ui.chat(who, text, { emoji: isEmojiOnly(text) });
   sfx.pop();
   ui.log(`💬 ${pl ? `<span style="color:${pl.color.css}">●</span> <b>${esc(pl.name)}</b>: ` : ''}${esc(text)}`);
 }

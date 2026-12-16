@@ -123,14 +123,18 @@
       <p class="lobby-online online-line">● conectando…</p>
 
       <div id="profile-card" class="profile-card hidden"></div>
-      <div id="profile-form">
-        <label class="section-label" for="lobby-name">Tu nombre</label>
-        <div class="join-row">
-          <input id="lobby-name" class="text-input" maxlength="14" placeholder="¿Cómo te llamas?" autocomplete="nickname" />
-          <button id="btn-profile" class="btn primary">Crear perfil</button>
+      <form id="profile-form" autocomplete="on">
+        <div id="auth-tabs" class="segmented">
+          <button type="button" data-auth="login" class="active">Entrar</button>
+          <button type="button" data-auth="register">Crear cuenta</button>
         </div>
-        <p class="note">Sin registro: tu perfil se guarda en este dispositivo. Empiezas con 🪙 100 puntos y en cada partida en línea sumas el número de la casilla donde quedes.</p>
-      </div>
+        <label class="section-label" for="lobby-name">Nombre de jugador</label>
+        <input id="lobby-name" class="text-input" maxlength="14" placeholder="¿Cómo te llamas?" autocomplete="username" />
+        <label class="section-label" for="lobby-pass">Contraseña</label>
+        <input id="lobby-pass" class="text-input" type="password" maxlength="64" placeholder="Mínimo 4 caracteres" autocomplete="current-password" />
+        <button id="btn-profile" class="btn primary big" type="submit">Entrar</button>
+        <p class="note" id="auth-note">Entra con tu nombre y contraseña para jugar en línea y guardar tus estadísticas.</p>
+      </form>
 
       <button id="btn-create" class="btn primary big">➕ Crear sala</button>
 
@@ -393,7 +397,19 @@
     </div>
   </div>
 
-  <div id="toasts" aria-live="polite"></div>
+  <div id="toast"></div>
+  <div id="chat-feed" aria-live="polite" aria-label="Mensajes de los jugadores"></div>
+
+  <!-- ===== 📊 Estadísticas del jugador ===== -->
+  <div id="stats" class="overlay hidden">
+    <div class="card stats-card" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+      <div class="card-head">
+        <h2 id="stats-title">📊 Mis estadísticas</h2>
+        <button class="back stats-close" aria-label="Cerrar estadísticas">✕</button>
+      </div>
+      <div class="stats-body"></div>
+    </div>
+  </div>
 
   <!-- ===== Historial de la partida ===== -->
   <div id="history" class="overlay hidden">
