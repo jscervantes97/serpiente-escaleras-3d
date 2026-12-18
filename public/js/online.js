@@ -1,6 +1,6 @@
 // Cliente en línea: conexión WebSocket, lobby, salas y partida sincronizada.
 import { $, esc } from './utils.js';
-import { PLAYER_COLORS, DUEL_MODES, maxDiceFor, PIECES, pieceBadge, REACTION_MAX, MY_PHRASES_MAX } from './config.js';
+import { PLAYER_COLORS, DUEL_MODES, maxDiceFor, PIECES, pieceBadge, REACTION_MAX, MY_PHRASES_MAX, botName } from './config.js';
 import { sfx } from './audio.js';
 import { renderBoardConfig, renderShapePicker, renderPathPicker } from './boardconfig.js';
 
@@ -699,7 +699,7 @@ export class OnlineClient {
       rows.push(`
       <div class="member cpu">
         ${pieceBadge(r.cpuColors?.[i] ?? 0, 'pawn')}
-        <span class="n">Bot ${i + 1}</span><span class="tag">🤖</span>
+        <span class="n">${esc(botName(i))}</span><span class="tag">🤖</span>
       </div>`);
     }
     $('#room-members').innerHTML = rows.join('');

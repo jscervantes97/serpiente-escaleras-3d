@@ -219,6 +219,14 @@ export const PLAYER_COLORS = [
 
 export const MAX_PLAYERS = 8;
 
+/**
+ * Nombres de los bots (en línea y en este dispositivo). El primero siempre es "bot 1 tu padre";
+ * hay 7 para que alcancen con 8 jugadores (1 humano + 7 bots).
+ */
+export const BOT_NAMES = ['bot 1 tu padre', 'botMaster', 'madBot', 'botKiller', 'noobBot', 'botZilla', 'chatBot'];
+/** Nombre del bot número k (0 = el primero). */
+export const botName = k => BOT_NAMES[k] ?? `Bot ${k + 1}`;
+
 // Tipos de ficha que puede elegir cada jugador (las figuras 3D están en pawn.js)
 export const PIECES = {
   pawn:   { name: 'Ficha',   glyph: '♟' },

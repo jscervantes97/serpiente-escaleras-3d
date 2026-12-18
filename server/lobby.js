@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import {
   generateLayout, maxDiceFor, BOARD_SIZES, DUEL_MODES, MAX_PLAYERS,
   PIECE_KEYS, validPiece, validColor, freeColor,
-  sanitizeCounts, cellsNeeded, cellsAvailable, validShape, validPath,
+  sanitizeCounts, cellsNeeded, cellsAvailable, validShape, validPath, botName,
 } from '../public/js/config.js';
 import { Engine } from '../public/js/engine.js';
 import { MatchHistory } from '../public/js/history.js';
@@ -465,7 +465,7 @@ class Room {
     }
     this.seats = [
       ...this.members.map(m => ({ pid: m.pid, pub: m.pub, profileId: m.profile?.id ?? null, name: m.name, human: true, away: false, left: false })),
-      ...Array.from({ length: st.cpus }, (_, i) => ({ pid: null, pub: null, name: `Bot ${i + 1}`, human: false, away: false, left: false })),
+      ...Array.from({ length: st.cpus }, (_, i) => ({ pid: null, pub: null, name: botName(i), human: false, away: false, left: false })),
     ];
     const cpuColors = this.cpuColors();
     this.players = this.seats.map((s, i) => {

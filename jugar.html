@@ -1690,6 +1690,14 @@ const PLAYER_COLORS = [
 
 const MAX_PLAYERS = 8;
 
+/**
+ * Nombres de los bots (en línea y en este dispositivo). El primero siempre es "bot 1 tu padre";
+ * hay 7 para que alcancen con 8 jugadores (1 humano + 7 bots).
+ */
+const BOT_NAMES = ['bot 1 tu padre', 'botMaster', 'madBot', 'botKiller', 'noobBot', 'botZilla', 'chatBot'];
+/** Nombre del bot número k (0 = el primero). */
+const botName = k => BOT_NAMES[k] ?? `Bot ${k + 1}`;
+
 // Tipos de ficha que puede elegir cada jugador (las figuras 3D están en pawn.js)
 const PIECES = {
   pawn:   { name: 'Ficha',   glyph: '♟' },
@@ -9241,7 +9249,7 @@ class OnlineClient {
       rows.push(`
       <div class="member cpu">
         ${pieceBadge(r.cpuColors?.[i] ?? 0, 'pawn')}
-        <span class="n">Bot ${i + 1}</span><span class="tag">🤖</span>
+        <span class="n">${esc(botName(i))}</span><span class="tag">🤖</span>
       </div>`);
     }
     $('#room-members').innerHTML = rows.join('');
@@ -9623,15 +9631,16 @@ const playerDraft = Array.from({ length: MAX_PLAYERS }, (_, i) => ({
 }));
 
 /**
- * Nombres por defecto: los jugadores CPU se llaman "Bot 1", "Bot 2"…; los humanos "Jugador n".
+ * Nombres por defecto: los jugadores CPU usan los nombres de bot (el primero siempre "bot 1 tu padre");
+ * los humanos "Jugador n".
  * Sólo se cambian los nombres que no escribió el usuario.
  */
 function defaultNames() {
-  const isDefault = n => !n.trim() || /^(Jugador|Bot) \d+$/.test(n.trim());
+  const isDefault = n => !n.trim() || /^(Jugador|Bot) \d+$/.test(n.trim()) || BOT_NAMES.includes(n.trim());
   let bots = 0;
   playerDraft.slice(0, playerCount).forEach((p, i) => {
     if (!isDefault(p.name)) return;            // nombre propio: no se toca ni cuenta
-    p.name = p.cpu ? `Bot ${++bots}` : `Jugador ${i + 1}`;
+    p.name = p.cpu ? botName(bots++) : `Jugador ${i + 1}`;
   });
 }
 
@@ -9791,7 +9800,7 @@ let lastLocal = null;
 function startLocal() {
   sfx.unlock();
   const configs = playerDraft.slice(0, playerCount).map((p, i) => ({
-    name: p.name.trim() || (p.cpu ? 'Bot' : `Jugador ${i + 1}`), cpu: p.cpu, color: p.color, piece: p.piece,
+    name: p.name.trim() || (p.cpu ? botName(0) : `Jugador ${i + 1}`), cpu: p.cpu, color: p.color, piece: p.piece,
   }));
   const options = {
     bounce: $('#opt-bounce').checked,

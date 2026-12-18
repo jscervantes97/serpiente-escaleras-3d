@@ -14,7 +14,7 @@ import { settings, tween, ease, $, esc } from './utils.js';
 import {
   PLAYER_COLORS, BOARD_SIZES, DUEL_MODES, generateLayout, maxDiceFor, validShape, validPath,
   REACTION_EMOJIS, REACTION_PHRASES, REACTION_MAX,
-  MAX_PLAYERS, PIECES, pieceBadge, validPiece, validColor, freeColor,
+  MAX_PLAYERS, PIECES, pieceBadge, validPiece, validColor, freeColor, BOT_NAMES, botName,
 } from './config.js';
 
 /* =========================================================
@@ -218,15 +218,16 @@ const playerDraft = Array.from({ length: MAX_PLAYERS }, (_, i) => ({
 }));
 
 /**
- * Nombres por defecto: los jugadores CPU se llaman "Bot 1", "Bot 2"…; los humanos "Jugador n".
+ * Nombres por defecto: los jugadores CPU usan los nombres de bot (el primero siempre "bot 1 tu padre");
+ * los humanos "Jugador n".
  * Sólo se cambian los nombres que no escribió el usuario.
  */
 function defaultNames() {
-  const isDefault = n => !n.trim() || /^(Jugador|Bot) \d+$/.test(n.trim());
+  const isDefault = n => !n.trim() || /^(Jugador|Bot) \d+$/.test(n.trim()) || BOT_NAMES.includes(n.trim());
   let bots = 0;
   playerDraft.slice(0, playerCount).forEach((p, i) => {
     if (!isDefault(p.name)) return;            // nombre propio: no se toca ni cuenta
-    p.name = p.cpu ? `Bot ${++bots}` : `Jugador ${i + 1}`;
+    p.name = p.cpu ? botName(bots++) : `Jugador ${i + 1}`;
   });
 }
 
@@ -386,7 +387,7 @@ let lastLocal = null;
 function startLocal() {
   sfx.unlock();
   const configs = playerDraft.slice(0, playerCount).map((p, i) => ({
-    name: p.name.trim() || (p.cpu ? 'Bot' : `Jugador ${i + 1}`), cpu: p.cpu, color: p.color, piece: p.piece,
+    name: p.name.trim() || (p.cpu ? botName(0) : `Jugador ${i + 1}`), cpu: p.cpu, color: p.color, piece: p.piece,
   }));
   const options = {
     bounce: $('#opt-bounce').checked,
