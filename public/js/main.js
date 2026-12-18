@@ -661,6 +661,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (board.cannonSet.has(n)) txt += ' · 💣 cañón';
   if (board.rocketSet.has(n)) txt += ' · 🚀 cohete';
   if (board.hookSet.has(n)) txt += ' · ⛓️ ¡ven aquí!';
+  if (board.bowlSet.has(n)) txt += ' · 🎳 casa bolera';
   if (n === board.total - 1) txt += ' · zona final';
   const here = presenter.players.filter(p => p.pos === n).map(p => p.name);
   if (here.length) txt += ` · ${here.join(', ')}`;

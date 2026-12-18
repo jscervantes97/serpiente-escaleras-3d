@@ -294,6 +294,7 @@ export const BOARD_ITEMS = [
   { key: 'cannons', icon: '💣', name: 'Cañones',       per100: 5,  max100: 10, cells: 1, extra: 0 },
   { key: 'rockets', icon: '🚀', name: 'Cohetes',       per100: 5,  max100: 10, cells: 1, extra: 0 },
   { key: 'hooks',   icon: '⛓️', name: '¡Ven aquí!',    per100: 3,  max100: 8,  cells: 1, extra: 0 },
+  { key: 'bowls',   icon: '🎳', name: 'Boleras',       per100: 3,  max100: 8,  cells: 1, extra: 0 },
 ];
 
 /** Cantidad predeterminada de un tipo para un tablero de `total` casillas. */
@@ -310,7 +311,7 @@ export const cellsNeeded = counts =>
   BOARD_ITEMS.reduce((s, i) => s + i.cells * ((counts[i.key] ?? 0) + i.extra), 0) + 3;
 
 /** Máximo de casillas especiales que caben (deja aire para que el generador las acomode). */
-export const cellsAvailable = total => Math.floor(total * 0.88);
+export const cellsAvailable = total => Math.floor(total * 0.9);
 
 /** Limpia unas cantidades personalizadas: enteros entre 1 y el tope de cada tipo. */
 export function sanitizeCounts(total, counts) {
@@ -441,8 +442,11 @@ export function generateLayout(total, counts = null, shape = 'vertical', path = 
   spread(rockets, N.rockets, 5, total - 6);
   const hooks = [];
   spread(hooks, N.hooks, 5, total - 6);
+  // ---- casa bolera 🎳 ----
+  const bowls = [];
+  spread(bowls, N.bowls, 5, total - 6);
 
-  return { total, shape, path, seed, cols, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons, rockets, hooks };
+  return { total, shape, path, seed, cols, rows, ladders, snakes, pipes, mystery, frogs, spoons, robots, cannons, rockets, hooks, bowls };
 }
 
 // Consecuencias posibles de un duelo
@@ -471,11 +475,34 @@ export const MYSTERY_EVENTS = {
   swapMe: { icon: '🎯', title: 'El destino elige', desc: 'Una ruleta elige a un jugador y tú intercambias tu lugar con él.' },
   allTo: { icon: '🌋', title: '¡Todos a…!', desc: 'Todos los jugadores van a la salida, a la mitad o casi a la meta.' },
   rocket: { icon: '🚀', title: 'Cohete', desc: 'Sales disparado hasta quedar justo detrás del líder. Si tú vas primero, avanzas 10.' },
-  frog: { icon: '🐸', title: '¡Ranita!', desc: 'Brincas como ranita: una ruleta elige la dirección y cuántas casillas (1 a 6).' },
+  frog: { icon: '🐸', title: '¡Ranita!', desc: 'Brinco de ranita. Si es para todos: todos vienen a esta casilla y brincan desde aquí.' },
   forward: { icon: '⏩', title: '¡Adelante!', desc: 'Una ruleta elige a un jugador y avanza lo que salga en el dado.' },
   back: { icon: '⏪', title: '¡Para atrás!', desc: 'Una ruleta elige a un jugador y retrocede lo que salga en el dado.' },
-  comeHere: { icon: '⛓️', title: '¡Ven aquí!', desc: 'Lanzas una cadena y te traes a un jugador: o se queda a pelear, o le das un batazo.' },
+  comeHere: { icon: '⛓️', title: '¡Ven aquí!', desc: 'La cadena de ¡Ven aquí! Si es para todos: te los traes a todos y los bateas a todos.' },
+  cannon: { icon: '💣', title: 'Cañón', desc: 'El cañón. Si es para todos: le disparas a todos (50% de quedar aturdido 1 turno).' },
+  spoon: { icon: '🥄', title: 'Cuchara', desc: 'La cuchara-catapulta. Si es para todos: lanza a todos a lugares al azar.' },
+  robot: { icon: '🤖', title: 'Ranita robot', desc: 'La ranita robot. Si es para todos: cada uno brinca solo a su mejor lugar.' },
+  bomb: { icon: '🧨', title: 'Bomba', desc: 'La bomba con cables. Si es para todos: a cada quien le sale una (si explota, 50% de quedar aturdido 1 turno).' },
+  pipe: { icon: '🧪', title: 'Tubería', desc: 'La tubería. Si es para todos: todos salen por tuberías al azar.' },
+  bowl: { icon: '🎳', title: 'Bolera', desc: 'La casa bolera. Si es para todos: acomodas a todos en fila y les tiras la bola (sólo 5% la esquiva).' },
+  missiles: { icon: '🎆', title: 'Misiles', desc: 'Como en la casilla de cohete: ruleta de lanzamiento y misiles por el tablero.' },
 };
+
+/**
+ * Efectos de casilla que puede sacar la caja ❓: una segunda ruleta dice para quién es
+ * (un jugador lo hace como si hubiera caído en esa casilla) o "👥 Todos".
+ */
+export const MYSTERY_FX = ['frog', 'comeHere', 'cannon', 'spoon', 'robot', 'bomb', 'pipe', 'bowl'];
+/** Efectos para todos que aturden: 50% de quedar aturdido y sólo 1 turno (para que el que lo invocó no se quede jugando solo). */
+export const ALL_STUN_CHANCE = 0.5;
+export const ALL_STUN_TURNS = 1;
+
+// Casa bolera 🎳: una bola de boliche recorre una línea recta del tablero
+export const BOWL_DODGE = 0.5;        // en la casilla: 50% de esquivarla (se hace a un lado)
+export const BOWL_DODGE_ALL = 0.05;   // para todos (desde ❓): sólo 5%
+export const BOWL_JUMPS = [2, 4];     // al que le pega sale volando de 2 a 4 casillas
+export const BOWL_STUN = [2, 4];      // y queda aturdido de 2 a 4 turnos (como la explosión)
+export const BOWL_STUN_ALL = [0, 1];  // para todos: de 0 a 1 turno
 
 // ¡Ven aquí! ⛓️: la cadena agarra a un jugador (tú eliges o al azar) y lo trae a tu casilla
 export const HOOK_EFFECTS = {
@@ -495,6 +522,7 @@ export const BAT_RESIST = 0.1;
 export const STUN_BLOCKED = {
   ladder: '🪜 escalera', spoon: '🥄 cuchara', robot: '🤖 ranita robot', cannon: '💣 cañón',
   rocket: '🚀 cohete', hook: '⛓️ ¡ven aquí!', mystery: '❓ casilla misteriosa',
+  bowl: '🎳 bolera', bomb: '🧨 bomba',
 };
 
 export const HOOK_MODES = {

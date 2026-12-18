@@ -604,7 +604,7 @@ class Room {
     let c;
     if (choice && typeof choice === 'object') {
       c = {};
-      for (const k of ['dir', 'jumps', 'wire', 'target']) if (k in choice) c[k] = Number(choice[k]);
+      for (const k of ['dir', 'jumps', 'wire', 'target', 'rand']) if (k in choice) c[k] = Number(choice[k]);
     }
     if (this.engine.actor === i) this.doAct(i, c);
   }

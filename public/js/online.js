@@ -214,7 +214,7 @@ export class OnlineClient {
         const board = this.h.buildBoard(msg.layout);
         this.players = msg.players;
         this.actor = msg.resume ? msg.resume.actor : null;
-        this.robotWait = ['robot', 'wires', 'aim', 'hook'].includes(msg.resume?.phase);
+        this.robotWait = ['robot', 'wires', 'aim', 'hook', 'bowl'].includes(msg.resume?.phase);
         this.sentAct = false;
         this.inGame = true;
         this.h.presenter.begin(board, msg.players, msg.options,
@@ -243,7 +243,7 @@ export class OnlineClient {
         this.sentAct = false;
         // ¿quedó esperando la elección de la ranita robot?
         const last = [...msg.events].reverse().find(e => e.t === 'await' || e.t === 'turn');
-        if (last) this.robotWait = last.t === 'await' && ['robot', 'wires', 'aim', 'hook'].includes(last.ctx);
+        if (last) this.robotWait = last.t === 'await' && ['robot', 'wires', 'aim', 'hook', 'bowl'].includes(last.ctx);
         const seq = msg.seq;
         if (msg.events.some(e => e.t === 'win')) this.inGame = false;
         this.h.presenter.play(msg.events).then(() => this.send({ t: 'ack', seq }));

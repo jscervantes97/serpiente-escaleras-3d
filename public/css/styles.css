@@ -989,3 +989,8 @@ button.profile-chip.hidden { display: none; }
 .react-sub { flex-basis: 100%; font-size: .7rem; text-transform: uppercase; letter-spacing: 1px; opacity: .65; margin-top: 2px; }
 .react-sub:first-child { margin-top: 0; }
 #react-panel { max-height: calc(100dvh - 90px); overflow-y: auto; }
+
+/* ---------- 🎳 Casa bolera (mismo panel que la ranita robot) ---------- */
+.robot-rand { width: 100%; margin-top: 6px; }
+#robot.bowl .robot-title { color: #ffd9a8; text-shadow: 0 0 14px rgba(232, 140, 60, .8); }
+#robot.bowl .robot-body { justify-content: center; }

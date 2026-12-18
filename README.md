@@ -106,7 +106,7 @@ Variables de entorno: `MONGO_URL` (MongoDB; también se acepta `MONGODB_URI`), `
 
 ## Reglas
 
-- Tablero de **150, 250 o 350 casillas**. Serpientes, escaleras y tuberías se generan **al azar en cada partida**: por cada 100 casillas hay 10 serpientes y 10 escaleras, y 5 de cada uno de los demás (tuberías, misteriosas, ranitas, ranitas robot, cucharas, cañones y cohetes); todo en proporción al tamaño (3 ¡Ven aquí! por cada 100). A serpientes, escaleras y tuberías se suma 1 de la zona final (en 150: 16 serpientes, 16 escaleras y 9 tuberías). Tuberías, ranitas y casillas misteriosas se reparten parejo por bloques de 50 casillas.
+- Tablero de **150, 250 o 350 casillas**. Serpientes, escaleras y tuberías se generan **al azar en cada partida**: por cada 100 casillas hay 10 serpientes y 10 escaleras, y 5 de cada uno de los demás (tuberías, misteriosas, ranitas, ranitas robot, cucharas, cañones y cohetes); todo en proporción al tamaño (3 ¡Ven aquí! y 3 boleras por cada 100). A serpientes, escaleras y tuberías se suma 1 de la zona final (en 150: 16 serpientes, 16 escaleras y 9 tuberías). Tuberías, ranitas y casillas misteriosas se reparten parejo por bloques de 50 casillas.
 - 2 a 8 jugadores, cada uno humano o CPU. Cada quien elige **color** (12 colores, sin repetir) y **ficha**: la clásica o una pieza de ajedrez (torre, caballo, alfil, reina o rey). En línea, tu elección se guarda en tu perfil.
 - **Sorteo inicial**: antes de empezar, todos tiran un dado y el más alto empieza; los demás siguen en orden de su tiro. Si hay empate, sólo los empatados vuelven a tirar.
 - **Dados**: 1 en el tablero de 150; hasta 2 en el de 250 y hasta 3 en el de 350. Se suman.
@@ -126,7 +126,7 @@ Variables de entorno: `MONGO_URL` (MongoDB; también se acepta `MONGODB_URI`), `
 - **Aturdido = quieto** 💫: con un jugador aturdido (o congelado) no hay duelo en esa casilla, y los castigos que lo moverían (casilla misteriosa: intercambios, revolución, todos a…, avanzar o retroceder) no lo mueven; sale un mensaje avisando que no se puede mover. Y si lo mandan a otra casilla (la bomba, el batazo…), ahí **sólo le afectan la serpiente, la ranita normal y la tubería**: escalera, ❓, cohete, ¡Ven aquí!, ranita robot, cuchara, cañón y bomba escondida no hacen nada (sale un aviso). Esas cosas las hace alguien que no esté aturdido.
 - **Flechitas de dirección**: cada casilla tiene en su orilla una flechita que apunta hacia la siguiente; en las vueltas (donde cambia la dirección) la flecha es amarilla y más grande.
 - **Contador de casillas**: mientras tu ficha avanza, un globito encima de ella muestra cuántas casillas le faltan.
-- **Contenido del tablero**: en *Predeterminado* se muestra lo que trae cada tamaño (siempre en proporción: por cada 100 casillas, 10 serpientes, 10 escaleras, 3 ¡Ven aquí! y 5 de todo lo demás; en el de 150 son 15 serpientes, 15 escaleras y 8 de casi todo lo demás). En *Personalizado* aparecen esos mismos valores para cambiarlos: mínimo 1 de cada uno, con un tope por tipo y por el espacio del tablero. La zona final siempre agrega 1 serpiente, 1 escalera y 1 tubería más, así que con el mínimo habrá 2 de esas. En línea sólo el anfitrión lo cambia.
+- **Contenido del tablero**: en *Predeterminado* se muestra lo que trae cada tamaño (siempre en proporción: por cada 100 casillas, 10 serpientes, 10 escaleras, 3 ¡Ven aquí!, 3 boleras y 5 de todo lo demás; en el de 150 son 15 serpientes, 15 escaleras y 8 de casi todo lo demás). En *Personalizado* aparecen esos mismos valores para cambiarlos: mínimo 1 de cada uno, con un tope por tipo y por el espacio del tablero. La zona final siempre agrega 1 serpiente, 1 escalera y 1 tubería más, así que con el mínimo habrá 2 de esas. En línea sólo el anfitrión lo cambia.
 - **¡Pal lobby!** 🏠: cuando a alguien lo regresan a la salida aparece al azar *Pal lobby pa*, *Pal lobby* o *Pal Lobby Crack*; y si una casilla misteriosa manda a todos al inicio: *¡Órale todos, a chingar a su madre pa' allá!*
 - **Tuberías** 🧪: tubos de cristal con dulce líquido y burbujas; al caer en uno entras y sales por otro al azar — puedes avanzar o retroceder.
 - **Zona final**: `meta | vacía | X | X | X`, donde las tres X son una tubería, una cabeza de serpiente y el **final de una escalera** (la escalera sube hasta ahí desde más abajo), en orden al azar.
@@ -148,6 +148,7 @@ Variables de entorno: `MONGO_URL` (MongoDB; también se acepta `MONGODB_URI`), `
   - ⛓️ **¡Ven aquí!**: se queda en tu casilla y, si ninguno está aturdido, **hay duelo** (aunque los duelos estén apagados). Se lo puede traer aunque esté aturdido.
   - 🏏 **¡Batazo!**: llega a tu casilla y le das un batazo que lo manda volando **de 10 a 20 casillas para atrás** de tu casilla (si estás en la 100, cae en la 90 o antes; si él ya iba más atrás, cuenta desde la suya, así el batazo nunca le ayuda). Sin duelo; si no alcanza, cae en la salida. Queda **aturdido de 1 a 3 turnos**, salvo un 10% de las veces: *"voló n casillas, pero lo resistió como todo un campeón"* 💪. Donde cae se activa la casilla (si quedó aturdido, sólo serpiente, ranita o tubería).
 - **Cuchara** 🥄 (5 por cada 100): aparece el letrero *¿Cuchara?* y la cuchara te lanza como catapulta a una casilla al azar de todo el tablero (nunca a la meta). Donde caigas se activan escaleras, serpientes y tuberías.
+- **Casa bolera** 🎳 (3 por cada 100): eliges hacia dónde tirar la bola (o 🎲 al azar; la CPU tira hacia donde haya más jugadores) y la bola recorre toda la línea recta hasta la orilla. Cada jugador que esté en esa línea tiene **50% de esquivarla** (se hace a un lado una casilla); si le pega, **¡CHUSA!** 🎳: sale volando de **2 a 4 casillas** en la dirección de la bola y queda **aturdido de 2 a 4 turnos**. Donde cae se activa la casilla.
 - **Casillas misteriosas** ❓ (5 por cada 100): una ruleta elige un evento. Lo que pase ahí no activa escaleras, serpientes, tuberías ni duelos.
   - 🔀 **Revolución**: todos cambian de lugar al azar.
   - 🔄 **Cambio de lugares**: dos jugadores al azar intercambian posiciones.
@@ -157,6 +158,18 @@ Variables de entorno: `MONGO_URL` (MongoDB; también se acepta `MONGODB_URI`), `
   - 🐸 **Ranita**: brincas como en una casilla de ranita.
   - ⏩ **¡Adelante!**: una ruleta elige a un jugador (puedes ser tú) y avanza lo que salga en el dado.
   - ⏪ **¡Para atrás!**: una ruleta elige a un jugador y retrocede lo que salga en el dado.
+  - 🎆 **Misiles**: igual que en la casilla de cohete.
+  - **Efectos de las casillas**: 🐸 ranita, ⛓️ ¡ven aquí!, 💣 cañón, 🥄 cuchara, 🤖 ranita robot, 🧨 bomba, 🧪 tubería y 🎳 bolera. Una segunda ruleta dice **para quién es**: un jugador (lo hace él, como si hubiera caído en esa casilla) o **👥 Todos**:
+    - 🐸 Todos van a la casilla ❓ y desde ahí brinca cada uno.
+    - ⛓️ El que cayó se trae a todos y **a todos les da un batazo**.
+    - 💣 Le dispara a todos.
+    - 🥄 Lanza a todos a casillas al azar.
+    - 🤖 Cada uno brinca solo a su mejor lugar.
+    - 🧨 A cada quien le sale una bomba (los cables se cortan al azar).
+    - 🧪 Todos salen por tuberías al azar.
+    - 🎳 El que cayó **acomoda a todos en fila** en la dirección que elija (o al azar) y les tira la bola: sólo **5% la esquiva** y el aturdimiento es de **0 a 1 turno**.
+    - En los efectos para todos que aturden (cañón, batazo, bomba…) sólo hay **50% de quedar aturdido y es 1 turno**, para que el que lo invocó no se quede jugando solo.
+    - Un aturdido sólo se mueve con la ranita y la tubería; desde la salida no se puede brincar, tirar la bola, ni explotar una bomba (sale un aviso).
 - **Rebote** (opcional): si te pasas de la meta, retrocedes lo que sobra; si no, necesitas el número exacto.
 - **Turno extra** (opcional): un 6, o con varios dados, que todos salgan iguales.
 - **Día de suerte** 🍀: al terminar tu movimiento en una casilla hay un **0.01%** de que salga *¡Enhorabuena, es tu día de suerte, tira un dado más!* y tiras otra vez (no si quedaste aturdido o congelado). Se ajusta con `LUCKY_CHANCE` en `public/js/config.js`.

@@ -159,10 +159,55 @@ export class MatchHistory {
       }
       case 'mystery': {
         const M = MYSTERY_EVENTS[e.key];
-        this.add(p, '❓', `Casilla misteriosa: ${M?.icon ?? ''} ${M?.title ?? e.key}`);
+        const forWho = e.who == null ? '' : e.who === 'all' ? ' para todos 👥' : e.who === p ? '' : ` (lo hizo ${N(e.who)})`;
+        this.add(p, '❓', `Casilla misteriosa: ${M?.icon ?? ''} ${M?.title ?? e.key}${forWho}`);
+        if (e.who != null && e.who !== 'all' && e.who !== p) this.add(e.who, '❓', `La casilla misteriosa de ${N(p)} le tocó: ${M?.icon ?? ''} ${M?.title ?? e.key}`);
         (e.moves || []).forEach(m => {
           this.add(m.p, '🔀', `${M?.title ?? 'Casilla misteriosa'}: de ${cell(m.from)} a ${cell(m.to)}${m.p !== p ? ` (por ${N(p)})` : ''}`);
           this.pos[m.p] = m.to;
+        });
+        break;
+      }
+      case 'gather':
+        (e.moves || []).forEach(m => {
+          this.add(m.p, '🐸', `Ranita para todos: fue de ${cell(m.from)} a la ${m.to} (de ${N(p)}) para brincar desde ahí`);
+          this.pos[m.p] = m.to;
+        });
+        break;
+      case 'cannonAll': {
+        const hit = e.shots.filter(s => s.turns);
+        this.add(p, '💣', `Cañonazo para todos: ${hit.length ? `aturdió a ${hit.map(s => N(s.target)).join(', ')}` : 'nadie quedó aturdido'}`, 'good');
+        e.shots.forEach(s => {
+          if (s.turns) this.own(p, s.target);
+          this.add(s.target, '💣', `Cañonazo de ${N(p)} para todos: ${s.turns ? `aturdido ${s.turns} turno` : 'se salvó'}`, s.turns ? 'bad' : 'good');
+        });
+        break;
+      }
+      case 'hookAll':
+        this.add(p, '🏏', `¡Ven aquí todos!: bateó a ${e.hits.map(h => N(h.target)).join(', ') || 'nadie'}`, 'good');
+        e.hits.forEach(h => {
+          this.own(p, h.target);
+          this.add(h.target, '🏏', `${N(p)} se trajo a todos y le dio un batazo: de ${cell(h.from)} a ${cell(h.batTo)}${h.turns ? ` (aturdido ${h.turns})` : ''}`, 'bad');
+          this.pos[h.target] = h.batTo;
+        });
+        break;
+      case 'fxSkip':
+        this.add(p, '🏁', `Estaba en la salida: no pudo hacer ${MYSTERY_EVENTS[e.key]?.title ?? e.key}`);
+        break;
+      case 'bowlStart':
+        this.add(p, '🎳', e.mode === 'all' ? 'Bolera para todos: los acomodó en fila' : `Cayó en la casa bolera (casilla ${e.at})`);
+        break;
+      case 'bowl': {
+        (e.lineup || []).forEach(m => { this.add(m.p, '🎳', `${N(p)} lo puso en la fila de la bola: de ${cell(m.from)} a la ${m.to}`); this.pos[m.p] = m.to; });
+        const hits = e.results.filter(r => !r.dodged);
+        this.add(p, '🎳', `Tiró la bola ${FROG_DIRS[e.dir]?.arrow ?? ''}: ${hits.length ? `¡CHUSA! a ${hits.map(r => N(r.p)).join(', ')}` : 'no le pegó a nadie'}`, hits.length ? 'good' : 'move');
+        e.results.forEach(r => {
+          this.pos[r.p] = r.to;
+          if (r.dodged) this.add(r.p, '🤸', `Esquivó la bola de ${N(p)}`, 'good');
+          else {
+            this.own(p, r.p);
+            this.add(r.p, '🎳', `¡CHUSA! La bola de ${N(p)} lo mandó de la ${r.at} a la ${r.to}${r.turns ? ` (aturdido ${r.turns})` : ''}`, 'bad');
+          }
         });
         break;
       }

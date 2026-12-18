@@ -6,7 +6,7 @@ import { sfx } from './audio.js';
 import { wait, esc, tween, ease, settings } from './utils.js';
 import { MatchHistory } from './history.js';
 import { DUEL_MODES, PLAYER_COLORS, MYSTERY_EVENTS, MYSTERY_ZONES, FROG_DIRS, CANNON_MODES, HOOK_MODES, HOOK_EFFECTS, ROCKET_MODES, ROCKET_COUNTRIES, STUN_BLOCKED, CELL as CELL_SIZE, TILE_TOP as TILE_LIFT } from './config.js';
-import { frogPath } from './engine.js';
+import { frogPath, bowlLine } from './engine.js';
 
 // eventos que siguen a un movimiento en la misma casilla (la ficha no se reacomoda antes de ellos)
 /** Mueve `obj` en un arco (parábola) de `from` a `to` con altura `h`. */
@@ -17,7 +17,7 @@ function tweenArc(duration, obj, from, to, h) {
   });
 }
 
-const CHAINED = ['ladder', 'snake', 'pipe', 'frog', 'spoon', 'mystery', 'cannon', 'robotStart', 'bomb', 'bombFound', 'rocket', 'hookStart'];
+const CHAINED = ['ladder', 'snake', 'pipe', 'frog', 'spoon', 'mystery', 'cannon', 'robotStart', 'bomb', 'bombFound', 'rocket', 'hookStart', 'bowlStart'];
 
 // Mensajes cuando alguien regresa a la salida (se elige uno "al azar", igual para todos los jugadores)
 const PAL_LOBBY = ['Pal lobby pa', 'Pal lobby', 'Pal Lobby Crack'];
@@ -34,6 +34,23 @@ function makeBall() {
   return ball;
 }
 let BALL_MAT = null;
+
+/** Bola de boliche 🎳 (azul brillante con sus tres hoyos). */
+function makeBowlingBall() {
+  const ball = new THREE.Mesh(
+    new THREE.SphereGeometry(0.2, 24, 16),
+    new THREE.MeshStandardMaterial({ color: 0x2742a8, metalness: 0.3, roughness: 0.15 })
+  );
+  const holeMat = new THREE.MeshBasicMaterial({ color: 0x0b0e1a });
+  [[0, 0.1, 0.17], [-0.06, 0.16, 0.1], [0.06, 0.16, 0.1]].forEach(([x, y, z]) => {
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), holeMat);
+    h.position.set(x, y, z);
+    ball.add(h);
+  });
+  ball.castShadow = true;
+  return ball;
+}
+const disposeTree = obj => obj.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
 
 const sumOf = a => a.reduce((x, y) => x + y, 0);
 const diceText = v => (v.length > 1 ? `${v.join(' + ')} = ${sumOf(v)}` : String(v[0]));
@@ -132,6 +149,8 @@ export class Presenter {
       this.robotAwait(this.players[snap.robot.p], snap.robot);
     } else if (snap.phase === 'wires' && snap.pending) {
       this.wiresAwait(this.players[snap.pending.p], snap.pending);
+    } else if (snap.phase === 'bowl' && snap.pending) {
+      this.bowlAwait(this.players[snap.pending.p], snap.pending);
     } else if ((snap.phase === 'aim' || snap.phase === 'hook') && snap.pending) {
       this.aimAwait(this.players[snap.pending.p], snap.pending);
     } else {
@@ -332,6 +351,7 @@ export class Presenter {
         if (e.ctx === 'robot') this.robotAwait(p, e);
         else if (e.ctx === 'wires') this.wiresAwait(p, e);
         else if (e.ctx === 'aim' || e.ctx === 'hook') this.aimAwait(p, e);
+        else if (e.ctx === 'bowl') this.bowlAwait(p, e);
         else this.ui.duel.prompt(e.side, this.canAct(e.p), p.cpu);
         break;
       case 'bombFound':
@@ -460,6 +480,39 @@ export class Presenter {
         this.ui.log(`${e.lucky ? '🍀' : '✨'} ${this.name(e.p)} tira otra vez`);
         if (!e.lucky) this.ui.toast('¡Turno extra!', e.multi ? 'Todos los dados iguales' : 'Sacaste 6');
         break;
+      case 'gather':
+        // ranita para todos: todos vienen a la casilla ❓ y desde ahí brincan
+        this.focus = p.pawn.group;
+        this.ui.toast(`🐸 ¡Todos a la casilla ${e.at}!`, 'Y desde ahí brinca cada quien');
+        this.ui.log(`🐸 ¡Ranita para todos! Todos van a la casilla <b>${e.at}</b> de ${this.name(e.p)} y brincan desde ahí`);
+        await this.applyMoves(e.moves);
+        await this.layoutCell(e.at);
+        await wait(0.4);
+        break;
+      case 'cannonAll':
+        await this.cannonAll(p, e);
+        break;
+      case 'hookAll':
+        await this.hookAll(p, e);
+        break;
+      case 'fxSkip':
+        this.ui.toast(`🏁 ${esc(p.name)} sigue en la salida`, 'Desde ahí no puede hacer eso: no pasa nada');
+        this.ui.log(`🏁 ${this.name(e.p)} sigue en la salida: desde ahí no puede hacer ${MYSTERY_EVENTS[e.key]?.icon ?? ''} ${esc(MYSTERY_EVENTS[e.key]?.title ?? '')}`);
+        await wait(1.2);
+        break;
+      case 'bowlStart':
+        this.focus = p.pawn.group;
+        this.board.flashTile(e.at, 0xe8b97a);
+        sfx.mystery();
+        this.ui.toast(e.mode === 'all' ? '🎳 ¡BOLERA PARA TODOS! 🎳' : '🎳 ¡CASA BOLERA! 🎳',
+          e.mode === 'all' ? `${esc(p.name)} acomoda a todos en fila y tira la bola` : `${esc(p.name)} va a tirar la bola`);
+        this.ui.log(`🎳 ${this.name(e.p)} ${e.mode === 'all' ? 'tiene la bola para todos' : 'cayó en la casa bolera'}${e.ask ? ': ¡elige hacia dónde tirar!' : ''}`);
+        await this.layoutCell(p.pos);
+        await wait(0.9);
+        break;
+      case 'bowl':
+        await this.bowlRoll(p, e);
+        break;
       case 'say':
         // un bot comenta la jugada (sale en el chat de la derecha, como los mensajes de los jugadores)
         this.onSay?.(e.p, e.text);
@@ -507,7 +560,14 @@ export class Presenter {
 
     const nm = i => this.players[i].name;
     let detail = '';
-    if (e.key === 'swapMe') {
+    if (e.who != null) {
+      // efecto de casilla: segunda ruleta "el efecto es para" (un jugador o 👥 todos)
+      const ALL = '👥 Todos';
+      await this.ui.mystery.pick([...this.players.map(o => o.name), ALL], e.who === 'all' ? ALL : nm(e.who));
+      detail = e.who === 'all' ? `${M.icon} ${M.title} · 👥 ¡para todos!` : `${nm(e.who)} hace: ${M.icon} ${M.title}`;
+    } else if (e.key === 'missiles') {
+      detail = `${nm(e.p)} tiene el botón rojo 🚀`;
+    } else if (e.key === 'swapMe') {
       const names = this.players.filter(o => o.index !== e.p).map(o => o.name);
       await this.ui.mystery.pick(names, nm(e.target));
       detail = `${nm(e.p)} ⇄ ${nm(e.target)}`;
@@ -540,7 +600,7 @@ export class Presenter {
     } else if (blocked.length) {
       const names = blocked.map(nm).join(', ');
       detail += ` · ${this.stuckWord(blocked[0]).icon} ${names} no se ${blocked.length === 1 ? 'puede' : 'pueden'} mover`;
-    } else if (!e.moves.length && !['frog', 'forward', 'back'].includes(e.key)) detail += ' (nadie se movió)';
+    } else if (!e.moves.length && e.who == null && !['frog', 'forward', 'back', 'missiles'].includes(e.key)) detail += ' (nadie se movió)';
     this.ui.mystery.result(detail);
     await wait(blocked.length ? 2.2 : 1.6);
     this.ui.mystery.hide();
@@ -567,6 +627,20 @@ export class Presenter {
 
     const target = B.cellPosition(e.to);
     this.layoutCell(e.at, false, p);
+    if (!B.spoons[e.at]) {
+      // la cuchara salió de la caja ❓ (no hay cuchara en esta casilla): sale volando directo
+      sfx.launch();
+      await p.pawn.launchTo(target);
+      sfx.land();
+      p.pos = e.to;
+      B.flashTile(e.to, 0xffd08a);
+      this.refresh();
+      this.ui.toast('🥄 ¡Cucharazo!', `${e.at} → ${e.to}`);
+      this.ui.log(`🥄 ${this.name(e.p)} salió volando de la ${e.at || 'salida'} a la <b>${e.to}</b> ${e.to > e.at ? '⬆️' : '⬇️'}`);
+      const special0 = next && next.p === e.p && CHAINED.includes(next.t);
+      if (!special0) await this.layoutCell(p.pos);
+      return;
+    }
     await B.spoonAim(e.at, target);
     await p.pawn.hopTo(B.spoonBowlPosition(e.at), 0.3, 0.45);
     const ride = () => p.pawn.position.copy(B.spoonBowlPosition(e.at));
@@ -1335,6 +1409,7 @@ export class Presenter {
     sfx.land();
     B.flashTile(p.pos, 0xffb347);
     const stunNow = (q, turns) => {
+      if (!(turns > 0)) return q.pawn.knock?.();   // salió volando pero no quedó aturdido
       q.frozen = Math.max(q.frozen || 0, turns);
       q.frozenKind = 'stun';
       q.pawn.setFrozen(false);
@@ -1343,19 +1418,190 @@ export class Presenter {
     };
     await Promise.all([stunNow(p, e.turns), ...also.map(a => stunNow(this.players[a.p], a.turns))]);
     if (also.length) {
-      const list = also.map(a => `${esc(this.players[a.p].name)}: ${a.turns} turnos`).join(' · ');
+      const list = also.map(a => `${esc(this.players[a.p].name)}: ${a.turns ? `${a.turns} turnos` : 'se salvó'}`).join(' · ');
       this.ui.toast('💥 ¡La explosión también los alcanzó!', list);
       this.ui.log(`💥 La bomba también lanzó a ${also.map(a => `${this.name(a.p)} (a la ${a.to}, aturdido ${a.turns})`).join(', ')}`);
       new Set(also.map(a => a.to)).forEach(c => { if (c !== p.pos) this.layoutCell(c); });
       await wait(1.2);
     }
-    const msg = `💫 ¡${p.name} está aturdido y no se podrá mover por ${e.turns} turnos!`;
+    const msg = e.turns ? `💫 ¡${p.name} está aturdido y no se podrá mover por ${e.turns} turnos!` : `😅 ${p.name} salió volando… ¡pero no quedó aturdido!`;
     this.ui.toast(esc(msg), `${FROG_DIRS[e.dir].arrow} ${e.jumps} · cae en la ${p.pos}`);
     this.ui.log(`💥 La bomba lanzó a ${this.name(e.p)} hasta la casilla <b>${p.pos}</b>: <b>${esc(msg)}</b>`);
     this.refresh();
     await wait(0.8);
     const special = next && next.p === e.p && CHAINED.includes(next.t);
     if (!special) await this.layoutCell(p.pos);
+  }
+
+  /* ---------- Efectos para 👥 todos (desde la caja ❓) ---------- */
+  /** Cañonazo para todos: una bala a cada quien; 50% de quedar aturdido 1 turno. */
+  async cannonAll(p, e) {
+    this.focus = p.pawn.group;
+    sfx.mystery();
+    this.ui.toast('💣 ¡CAÑONAZO PARA TODOS! 💣', `${esc(p.name)} le dispara a todos`);
+    await wait(1);
+    const stunned = [], safe = [];
+    for (const s of e.shots) {
+      const v = this.players[s.target];
+      const from = p.pawn.position.clone().add(new THREE.Vector3(0, p.pawn.worldHeight * 0.8, 0));
+      const target = v.pawn.position.clone().add(new THREE.Vector3(0, v.pawn.worldHeight * 0.5, 0));
+      const ball = makeBall();
+      ball.position.copy(from);
+      this.scene.add(ball);
+      sfx.boom();
+      this.focus = ball;
+      const dist = from.distanceTo(target);
+      await tweenArc(0.45 + dist * 0.04, ball, from, target, 0.6 + dist * 0.08);
+      this.scene.remove(ball);
+      ball.geometry.dispose();
+      this.burst(target, 0xffb347, 0.6);
+      sfx.thud();
+      if (s.turns) {
+        v.frozen = Math.max(v.frozen || 0, s.turns);
+        v.frozenKind = 'stun';
+        v.pawn.setFrozen(false);
+        v.pawn.setStunned(true);
+        stunned.push(v.name);
+      } else safe.push(v.name);
+      v.pawn.knock?.();
+      await wait(0.25);
+    }
+    this.refresh();
+    const sub = [stunned.length ? `💫 Aturdidos 1 turno: ${stunned.join(', ')}` : '', safe.length ? `😅 Se salvaron: ${safe.join(', ')}` : ''].filter(Boolean).join(' · ');
+    this.ui.toast('💣 ¡PUM PUM PUM!', esc(sub || 'No había nadie'));
+    this.ui.log(`💣 ${this.name(e.p)} le disparó a todos con el cañón: ${esc(sub || 'no había nadie')}`);
+    this.focus = p.pawn.group;
+    await wait(1.4);
+  }
+
+  /** ¡Ven aquí! para todos: se los trae uno por uno y a todos les da un batazo. */
+  async hookAll(p, e) {
+    this.focus = p.pawn.group;
+    sfx.mystery();
+    this.ui.toast('⛓️ ¡VEN AQUÍ TODOS! 🏏', `${esc(p.name)} se los trae a todos… y los batea`);
+    this.ui.log(`⛓️ ${this.name(e.p)}: ¡Ven aquí todos! A todos les toca batazo`);
+    await wait(1.1);
+    if (!e.hits.length) {
+      this.ui.toast('⛓️ No hay a quién traerse', 'Todos siguen en la salida');
+      await wait(1);
+      return;
+    }
+    for (const h of e.hits) {
+      await this.hook(p, { p: e.p, target: h.target, from: h.from, to: e.at, effect: 'bat', batTo: h.batTo, back: h.back, turns: h.turns, resisted: false });
+      if (!h.turns) {
+        this.ui.toast(`😅 ${esc(this.players[h.target].name)} no quedó aturdido`);
+        await wait(0.6);
+      }
+    }
+  }
+
+  /* ---------- Casa bolera 🎳 ---------- */
+  /** Panel para elegir hacia dónde tirar la bola (o al azar), con la línea iluminada en el tablero. */
+  bowlAwait(p, e) {
+    const canChoose = this.canAct(e.p);
+    this.ui.setTurn(p, false);
+    this.focus = p.pawn.group;
+    const all = e.mode === 'all';
+    this.ui.robot.open(p, {
+      bowl: true, all, canChoose, isCpu: p.cpu,
+      onPreview: dir => {
+        const line = bowlLine(this.board.layout, e.at, dir);
+        this.board.showPreview(line);
+        const arrow = FROG_DIRS[dir].arrow;
+        if (!line.length) return { text: `${arrow} Ahí está la orilla: elige otra dirección` };
+        if (all) return { text: `${arrow} ${line.length} casilla${line.length === 1 ? '' : 's'} · caben ${Math.min(line.length, this.players.length - 1)} en fila` };
+        const hit = this.players.filter(o => o.index !== e.p && line.includes(o.pos)).map(o => o.name);
+        return { text: `${arrow} ${line.length} casilla${line.length === 1 ? '' : 's'} · ${hit.length ? `pasa por ${hit.join(', ')}` : 'no hay nadie en esa línea'}` };
+      },
+      onChoose: c => this.onRobotChoose?.(c.rand ? { rand: true } : { dir: c.dir }),
+    });
+  }
+
+  /** La bola rueda en línea recta: el que la esquiva se hace a un lado; al que le pega… ¡CHUSA! */
+  async bowlRoll(p, e) {
+    const B = this.board;
+    this.ui.robot.hide();
+    B.clearPreview();
+    this.focus = p.pawn.group;
+    const arrow = FROG_DIRS[e.dir].arrow;
+    if (!e.line.length) {
+      this.ui.toast('🎳 La bola no tiene por dónde ir');
+      await wait(1);
+      return;
+    }
+    if (e.lineup?.length) {
+      this.ui.toast('🎳 ¡Todos a la fila!', `${esc(p.name)} los acomoda ${arrow}`);
+      this.ui.log(`🎳 ${this.name(e.p)} acomoda a todos en fila ${arrow}`);
+      await this.applyMoves(e.lineup);
+      await wait(0.4);
+    }
+    this.ui.toast(`🎳 ${arrow} ¡Allá va la bola!`, e.auto ? `${esc(p.name)} la tira` : `${esc(p.name)} eligió ${arrow}`);
+    const ball = makeBowlingBall();
+    const start = B.cellPosition(e.at).add(new THREE.Vector3(0, 0.2, 0));
+    ball.position.copy(start);
+    this.scene.add(ball);
+    sfx.launch();
+    this.focus = ball;
+    const dirV = B.cellPosition(e.line[0]).sub(B.cellPosition(e.at)).setY(0).normalize();
+    const axis = new THREE.Vector3(dirV.z, 0, -dirV.x);   // eje sobre el que rueda
+    const flights = [];
+    let from = start.clone();
+    for (const c of e.line) {
+      const to = B.cellPosition(c).add(new THREE.Vector3(0, 0.2, 0));
+      const a = from.clone();
+      await tween(0.13, (k, t) => { ball.position.lerpVectors(a, to, t); ball.rotateOnWorldAxis(axis, 0.32); });
+      sfx.tick();
+      from = to;
+      for (const r of e.results.filter(x => x.at === c)) {
+        const v = this.players[r.p];
+        if (r.dodged) {
+          sfx.hop();
+          const side = r.to !== c ? B.cellPosition(r.to) : v.pawn.position.clone().addScaledVector(axis, 0.45);
+          flights.push(v.pawn.hopTo(side, 0.3, 0.4));
+          this.ui.toast(`🤸 ¡${esc(v.name)} la esquivó!`, 'Se hizo a un lado');
+        } else {
+          sfx.bat();
+          this.burst(to.clone(), 0xffffff, 0.8);
+          B.flashTile(c, 0xff8080);
+          this.ui.toast('🎳 ¡CHUSA! 🎳', `🎳💥 ${esc(v.name)} sale volando ${r.path.length} casillas`, { big: true, ms: 1800 });
+          flights.push(v.pawn.launchTo(B.cellPosition(r.to)));
+        }
+      }
+    }
+    // la bola se va por la canaleta
+    const end = from.clone().addScaledVector(dirV, 0.8);
+    const last = from.clone();
+    await tween(0.3, (k, t) => { ball.position.lerpVectors(last, end, t); ball.scale.setScalar(Math.max(0.01, 1 - t)); });
+    this.scene.remove(ball);
+    disposeTree(ball);
+    await Promise.all(flights);
+
+    const cells = new Set([e.at, ...e.line]);
+    (e.lineup || []).forEach(m => cells.add(m.from));
+    const hits = [], dodged = [];
+    for (const r of e.results) {
+      const v = this.players[r.p];
+      v.pos = r.to;
+      cells.add(r.to);
+      if (r.dodged) { dodged.push(v.name); continue; }
+      hits.push(`${esc(v.name)} (a la ${r.to}${r.turns ? `, 💫 ${r.turns} turno${r.turns === 1 ? '' : 's'}` : ', sin aturdir'})`);
+      if (r.turns) {
+        v.frozen = Math.max(v.frozen || 0, r.turns);
+        v.frozenKind = 'stun';
+        v.pawn.setFrozen(false);
+        v.pawn.setStunned(true);
+        v.pawn.knock?.();
+      }
+    }
+    sfx.land();
+    this.refresh();
+    const sub = [hits.length ? `¡CHUSA! a ${hits.join(', ')}` : '', dodged.length ? `🤸 La esquivó: ${esc(dodged.join(', '))}` : ''].filter(Boolean).join(' · ');
+    if (!e.results.length) this.ui.toast('🎳 La bola no le pegó a nadie', 'Nadie estaba en esa línea');
+    else if (!hits.length) this.ui.toast(dodged.length === 1 ? `🤸 ¡${esc(dodged[0])} la esquivó!` : '🤸 ¡La esquivaron todos!');
+    this.ui.log(`🎳 ${this.name(e.p)} tiró la bola ${arrow}: ${sub || 'no le pegó a nadie'}`);
+    await wait(hits.length ? 1 : 0.6);
+    await Promise.all([...cells].map(c => this.layoutCell(c)));
+    this.focus = p.pawn.group;
   }
 
   /** Mueve volando a varias fichas a la vez (eventos misteriosos). */

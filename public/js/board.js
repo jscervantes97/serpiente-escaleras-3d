@@ -71,6 +71,7 @@ export class Board {
     this.cannons = {};      // casilla -> { group (gira), barrel (se inclina), muzzle }
     this.rocketSet = new Set(layout.rockets || []);
     this.hookSet = new Set(layout.hooks || []);
+    this.bowlSet = new Set(layout.bowls || []);
     this.rockets = {};      // casilla -> grupo del cohete (se esconde mientras vuela)
     this.previewCells = []; // casillas iluminadas por la vista previa de la ranita robot
     this.spoons = {};       // casilla -> { group (gira para apuntar), arm (pivote), bowl }
@@ -89,6 +90,7 @@ export class Board {
     (layout.cannons || []).forEach(n => this.buildCannon(n));
     (layout.rockets || []).forEach(n => this.buildRocket(n));
     (layout.hooks || []).forEach(n => this.buildHook(n));
+    (layout.bowls || []).forEach(n => this.buildBowl(n));
   }
 
   /* ---------------- Coordenadas ---------------- */
@@ -289,6 +291,25 @@ export class Board {
       g.fillStyle = '#2b2b35';
       g.font = 'bold 30px Fredoka, sans-serif';
       g.fillText(String(n), 64, 66);
+    } else if (this.bowlSet.has(n)) {
+      // casa bolera: duela de madera de pista con flechitas y canaletas
+      const grad = g.createLinearGradient(0, 0, 128, 0);
+      grad.addColorStop(0, '#c98d4e');
+      grad.addColorStop(0.5, '#e8b97a');
+      grad.addColorStop(1, '#c98d4e');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = 'rgba(120, 70, 30, 0.35)';
+      g.lineWidth = 2;
+      for (let x = 16; x < 128; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 128); g.stroke(); }
+      g.fillStyle = '#3a2a4a';
+      g.fillRect(0, 0, 9, 128);
+      g.fillRect(119, 0, 9, 128);   // canaletas
+      g.fillStyle = '#b3261e';
+      [[40, 80], [64, 70], [88, 80]].forEach(([x, y]) => { g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 6, y + 4); g.lineTo(x - 6, y + 4); g.closePath(); g.fill(); });
+      g.fillStyle = '#2b1a0e';
+      g.font = 'bold 30px Fredoka, sans-serif';
+      g.fillText(String(n), 64, 104);
     } else if (this.hookSet.has(n)) {
       // casilla de "¡Ven aquí!": fondo de fuego con eslabones
       const grad = g.createRadialGradient(64, 64, 8, 64, 64, 80);
@@ -1228,6 +1249,49 @@ export class Board {
     this.group.add(g);
   }
 
+  /** Casa bolera 🎳: una bola de boliche y tres bolos sobre la casilla. */
+  buildBowl(n) {
+    const p = this.tilePosition(n);
+    if (!this.bowlMats) {
+      this.bowlMats = {
+        ball: new THREE.MeshStandardMaterial({ color: 0x2742a8, metalness: 0.25, roughness: 0.18 }),
+        hole: new THREE.MeshStandardMaterial({ color: 0x0b0e1a, roughness: 0.9 }),
+        pin: new THREE.MeshStandardMaterial({ color: 0xf6f3ea, roughness: 0.35 }),
+        band: new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.4 }),
+      };
+      // bolo: perfil torneado
+      const pts = [[0, 0], [0.035, 0], [0.05, 0.05], [0.045, 0.1], [0.025, 0.15], [0.022, 0.18], [0.032, 0.22], [0.028, 0.25], [0, 0.27]]
+        .map(([x, y]) => new THREE.Vector2(x, y));
+      this.pinGeo = new THREE.LatheGeometry(pts, 14);
+      this.ballGeo = new THREE.SphereGeometry(0.15, 22, 16);
+      this.holeGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.05, 8);
+      this.bandGeo = new THREE.CylinderGeometry(0.026, 0.026, 0.02, 12);
+    }
+    const M = this.bowlMats;
+    const g = new THREE.Group();
+    const ball = new THREE.Mesh(this.ballGeo, M.ball);
+    ball.position.set(-0.14, 0.15, 0.1);
+    [[0, 0.07, 0.13], [-0.045, 0.12, 0.08], [0.045, 0.12, 0.08]].forEach(([x, y, z]) => {   // los tres hoyos
+      const h = new THREE.Mesh(this.holeGeo, M.hole);
+      h.position.set(x, y, z);
+      h.lookAt(0, 0, 0);
+      h.rotateX(Math.PI / 2);
+      ball.add(h);
+    });
+    g.add(ball);
+    [[0.12, -0.16], [0.2, -0.06], [0.04, -0.06]].forEach(([x, z]) => {
+      const pin = new THREE.Mesh(this.pinGeo, M.pin);
+      pin.position.set(x, 0, z);
+      const band = new THREE.Mesh(this.bandGeo, M.band);
+      band.position.y = 0.2;
+      pin.add(band);
+      g.add(pin);
+    });
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    g.position.set(p.x, TILE_TOP, p.z);
+    this.group.add(g);
+  }
+
   /** El cohete de la casilla n despega (se esconde) o vuelve a aparecer. */
   rocketVisible(n, v) { if (this.rockets[n]) this.rockets[n].visible = v; }
   rocketBase(n) { return this.rockets[n]?.position.clone() ?? this.tilePosition(n); }
@@ -1240,6 +1304,7 @@ export class Board {
   /** Punto (en el mundo) de la boca del cañón. */
   cannonMuzzle(n) {
     const c = this.cannons[n];
+    if (!c) return this.cellPosition(n).add(new THREE.Vector3(0, 0.55, 0));   // disparo desde otra casilla (❓)
     c.group.updateMatrixWorld(true);
     return c.muzzle.getWorldPosition(new THREE.Vector3());
   }
@@ -1307,6 +1372,7 @@ export class Board {
     if (this.cannonSet.has(n)) return '💣 cañón';
     if (this.rocketSet.has(n)) return '🚀 cohete';
     if (this.hookSet.has(n)) return '⛓️ ¡ven aquí!';
+    if (this.bowlSet.has(n)) return '🎳 casa bolera';
     if (this.mysterySet?.has(n)) return '❓ misteriosa';
     return '';
   }

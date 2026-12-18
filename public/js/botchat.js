@@ -97,6 +97,22 @@ export function addBotChat(events, players, rng = Math.random) {
       case 'bombDefused':
         someBot(MAMASTE, 0.4, e.p);
         break;
+      case 'gather':
+        someBot(NOMBRE, 0.6, e.p);
+        break;
+      case 'cannonAll':
+        e.shots.filter(s => s.turns).forEach(s => say(s.target, pick([APOCO, CALAJO]), 0.6));
+        e.shots.filter(s => !s.turns).forEach(s => say(s.target, SPTM, 0.4));
+        break;
+      case 'hookAll':
+        e.hits.forEach(h => say(h.target, pick([CHINGA, APOCO, NOMBRE]), 0.6));
+        break;
+      case 'bowl':
+        // ¡chusa!: el bot al que le pegan se enoja, otro se ríe; el que la esquiva presume
+        e.results.filter(r => !r.dodged).forEach(r => say(r.p, pick([CALAJO, APOCO, CHINGA]), 0.85));
+        e.results.filter(r => r.dodged).forEach(r => say(r.p, SPTM, 0.6));
+        if (e.results.some(r => !r.dodged)) someBot(JIJI, 0.6, ...e.results.map(r => r.p));
+        break;
       case 'lucky':
         someBot(MAMASTE, 0.8, e.p);
         say(e.p, SPTM, 0.6);

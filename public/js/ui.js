@@ -477,11 +477,26 @@ export function createUI({ onTurnColor }) {
         this.opts = opts;
         this.dir = 1;      // ⬆ por defecto
         this.jumps = 3;
+        // el mismo panel sirve para la casa bolera 🎳 (sólo se elige la dirección de la bola)
+        const bowl = !!opts.bowl;
+        box.classList.toggle('bowl', bowl);
+        box.querySelector('.robot-title').textContent = bowl ? (opts.all ? '🎳 ¡BOLERA PARA TODOS! 🎳' : '🎳 ¡CASA BOLERA! 🎳') : '🤖 ¡RANITA ROBOT! 🤖';
+        box.querySelector('.robot-jumps').classList.toggle('hidden', bowl);
+        box.querySelector('.robot-go').textContent = bowl ? '🎳 ¡Tirar la bola!' : '🚀 ¡Brincar!';
+        if (!box.querySelector('.robot-rand')) {
+          const rb = document.createElement('button');
+          rb.className = 'btn robot-rand';
+          rb.textContent = '🎲 Al azar';
+          box.querySelector('.robot-go').after(rb);
+        }
+        box.querySelector('.robot-rand').classList.toggle('hidden', !(bowl && opts.canChoose));
+        box.querySelector('.robot-rand').disabled = false;
+        const verb = bowl ? (opts.all ? 'hacia dónde acomodar a todos y tirar la bola' : 'hacia dónde tirar la bola') : 'a dónde brincar';
         box.querySelector('.robot-who').innerHTML = opts.canChoose
-          ? `<span style="color:${p.color.css}">●</span> ${esc(p.name)}, elige a dónde brincar`
-          : `<span style="color:${p.color.css}">●</span> ${esc(p.name)} ${opts.isCpu ? 'está calculando su brinco…' : 'está eligiendo a dónde brincar…'}`;
+          ? `<span style="color:${p.color.css}">●</span> ${esc(p.name)}, elige ${verb}`
+          : `<span style="color:${p.color.css}">●</span> ${esc(p.name)} ${opts.isCpu ? (bowl ? 'está apuntando la bola…' : 'está calculando su brinco…') : `está eligiendo ${verb}…`}`;
         box.querySelector('.robot-grid').innerHTML = Array.from({ length: 9 }, (_, g) => {
-          if (g === 4) return '<div class="fc center">🤖</div>';
+          if (g === 4) return `<div class="fc center">${bowl ? '🎳' : '🤖'}</div>`;
           const i = FROG_DIRS.findIndex(x => x.grid === g);
           return `<button class="fc" data-d="${i}" ${opts.canChoose ? '' : 'disabled'} aria-label="Dirección ${FROG_DIRS[i].arrow}">${FROG_DIRS[i].arrow}</button>`;
         }).join('');
@@ -501,6 +516,7 @@ export function createUI({ onTurnColor }) {
             if (d) { ui.robot.dir = +d.dataset.d; sfx.tick(); ui.robot.refresh(); }
             if (j) { ui.robot.jumps = +j.dataset.j; sfx.tick(); ui.robot.refresh(); }
             if (e.target.closest('.robot-go')) ui.robot.choose();
+            if (e.target.closest('.robot-rand')) ui.robot.chooseRandom();
           });
         }
         if (opts.canChoose) this.refresh();
@@ -510,13 +526,21 @@ export function createUI({ onTurnColor }) {
         box.querySelectorAll('[data-d]').forEach(b => b.classList.toggle('on', +b.dataset.d === this.dir));
         box.querySelectorAll('[data-j]').forEach(b => b.classList.toggle('active', +b.dataset.j === this.jumps));
         const r = this.opts.onPreview?.(this.dir, this.jumps);
-        if (r) box.querySelector('.robot-preview').textContent = `${FROG_DIRS[this.dir].arrow} ${this.jumps} → casilla ${r.cell}${r.desc ? ` · ${r.desc}` : ''}`;
+        if (r) box.querySelector('.robot-preview').textContent = r.text ?? `${FROG_DIRS[this.dir].arrow} ${this.jumps} → casilla ${r.cell}${r.desc ? ` · ${r.desc}` : ''}`;
       },
       choose() {
         const box = $('#robot');
         box.querySelector('.robot-go').disabled = true;
         sfx.stake();
         this.opts.onChoose?.({ dir: this.dir, jumps: this.jumps });
+      },
+      /** Bolera: que la dirección la decida la suerte. */
+      chooseRandom() {
+        const box = $('#robot');
+        box.querySelector('.robot-go').disabled = true;
+        box.querySelector('.robot-rand').disabled = true;
+        sfx.stake();
+        this.opts.onChoose?.({ rand: true });
       },
       isChoosing() { return !$('#robot').classList.contains('hidden') && !!this.opts?.canChoose; },
       hide() { $('#robot').classList.add('hidden'); this.opts = null; },
