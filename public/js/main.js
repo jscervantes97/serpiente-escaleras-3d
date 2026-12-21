@@ -202,11 +202,11 @@ let boardPath = validPath(saved?.path, saved?.shape);   // zigzag o caracol (tab
 function renderShape() {
   renderShapePicker($('#board-shape'), {
     shape: boardShape, editable: true,
-    onChange: s => { boardShape = s; renderShape(); buildBoard(generateLayout(boardSize, boardCounts, boardShape, boardPath)); },
+    onChange: s => { boardShape = s; renderShape(); },   // el tablero se genera al pulsar ¡Jugar!
   });
   renderPathPicker($('#board-path-wrap'), $('#board-path'), {
     shape: boardShape, path: boardPath, editable: true,
-    onChange: v => { boardPath = v; renderShape(); buildBoard(generateLayout(boardSize, boardCounts, boardShape, boardPath)); },
+    onChange: v => { boardPath = v; renderShape(); },
   });
 }
 renderShape();
@@ -349,7 +349,6 @@ $('#board-size').addEventListener('click', e => {
   boardCounts = countsBySize[boardSize] || null;
   renderBoardContent();
   renderSetupRows();
-  buildBoard(generateLayout(boardSize, boardCounts, boardShape, boardPath));   // vista previa detrás del menú
   renderDice();
 });
 
@@ -406,9 +405,46 @@ function startLocal() {
   launchLocal();
 }
 
-function launchLocal() {
-  mode = 'local';
-  buildBoard(generateLayout(boardSize, boardCounts, boardShape, boardPath));   // reparto nuevo al azar en cada partida
+/* ---------- Pantalla de carga mientras se genera el tablero ---------- */
+// espera a que el navegador pinte (con un respaldo por si la pestaña está en segundo plano)
+const nextFrame = () => new Promise(r => {
+  const t = setTimeout(r, 60);
+  requestAnimationFrame(() => { clearTimeout(t); r(); });
+});
+const LOADING_MIN_MS = 450;   // que se alcance a ver aunque el tablero salga rapidísimo
+async function withLoading(text, fn) {
+  const el = $('#loading');
+  el.querySelector('p').textContent = text;
+  el.classList.remove('hidden');
+  const t0 = performance.now();
+  await nextFrame();
+  await nextFrame();   // ya se ve la pantalla de carga: ahora sí, a trabajar
+  try {
+    return fn();
+  } finally {
+    await nextFrame();   // el tablero nuevo ya se dibujó
+    const left = LOADING_MIN_MS - (performance.now() - t0);
+    if (left > 0) await new Promise(r => setTimeout(r, left));
+    el.classList.add('hidden');
+  }
+}
+
+let launching = false;
+async function launchLocal() {
+  if (launching) return;   // evita generar dos tableros si se pulsa dos veces
+  launching = true;
+  try {
+    mode = 'local';
+    stopLocal();
+    // el tablero se genera aquí (no mientras se eligen las opciones), con la pantalla de carga visible
+    await withLoading('Generando tablero…', () => buildBoard(generateLayout(boardSize, boardCounts, boardShape, boardPath)));
+    startLocalMatch();   // la partida empieza ya con el tablero listo y la carga quitada
+  } finally {
+    launching = false;
+  }
+}
+
+function startLocalMatch() {
   local = new LocalMatch(presenter);
   local.start(board, lastLocal.configs, lastLocal.options);
   $('#btn-again').disabled = false;
