@@ -185,7 +185,7 @@ Variables de entorno: `MONGO_URL` (MongoDB; también se acepta `MONGODB_URI`), `
   - ❄️ **Congelado**: el ganador avanza la diferencia y el perdedor queda congelado **de 2 a 6 turnos**.
   - 🏏 **Batazo**: el ganador le da un batazo al perdedor (sale volando de 10 a 20 casillas para atrás y queda aturdido de 1 a 3 turnos; 10% lo resiste).
   - 🎰 **Ruleta** (por defecto): elige una de las cuatro al azar en cada duelo.
-- **Sin duelo… pero con batazo** 🏏: si caes en la casilla de alguien aturdido o congelado no hay duelo, pero hay **70%** de que *«decidas pasarte de Brga»* y le des un batazo (sólo si tú no estás aturdido).
+- **Sin duelo… pero con batazo** 🏏: si caes en la casilla de alguien aturdido o congelado no hay duelo, pero hay **70%** de que *«decidas pasarte de Brga»* y le des un batazo (sólo si tú no estás aturdido). Si te lo trajiste con **¡Ven aquí!** y estaba aturdido, igual: 70% de que *«decidas pasarte de lanza y le des un batazo alv»*.
 
 ## Estructura
 

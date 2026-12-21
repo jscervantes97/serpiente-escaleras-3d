@@ -170,8 +170,8 @@ export class MatchHistory {
         break;
       }
       case 'bat':
-        if (e.reason === 'noDuel') this.own(p, e.target);
-        this.add(p, '🏏', e.reason === 'noDuel' ? `${N(e.target)} no podía tener duelo… y le dio un batazo de todos modos` : `Le dio un batazo a ${N(e.target)} (duelo)`, 'good');
+        if (e.reason !== 'duel') this.own(p, e.target);
+        this.add(p, '🏏', e.reason !== 'duel' ? `${N(e.target)} no podía tener duelo… y le dio un batazo de todos modos` : `Le dio un batazo a ${N(e.target)} (duelo)`, 'good');
         this.add(e.target, '🏏', `Batazo de ${N(p)}: de la ${e.at} a ${cell(e.batTo)}${e.iceBreak ? ' (se le rompió el hielo)' : ''}${e.resisted ? ' (lo resistió)' : e.turns ? ` (aturdido ${e.turns})` : ''}`, 'bad');
         this.pos[e.target] = e.batTo;
         break;

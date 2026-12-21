@@ -97,7 +97,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'cannonAll', p, at, shots:[{target, to, turns}] } cañón para todos (turns 0 = se salvó)
   { t:'hookAll', p, at, hits:[{target, from, batTo, back, turns}] }   ¡ven aquí! + batazo a todos
   { t:'fxSkip', p, key, reason:'start' }                el efecto no se puede hacer desde la salida
-  { t:'bat', p, target, at, from, to, batTo, back, turns, resisted, reason:'noDuel'|'duel', iceBreak }  batazo sin cadena
+  { t:'bat', p, target, at, from, to, batTo, back, turns, resisted, reason:'noDuel'|'hook'|'duel', iceBreak }  batazo sin cadena
   { t:'bowlStart', p, at, mode:'tile'|'all', ask }      casa bolera 🎳 (ask: espera await ctx:'bowl')
   { t:'bowl', p, at, dir, mode, line:[casillas], lineup:[{p, from, to}], results:[{p, at, dodged, to, path, turns}], auto }
 */
@@ -218,6 +218,7 @@ export class Engine {
     this.mysteryHit = false;
     this.forceDuel = false;
     this.lucky = false;
+    this.pulled = null;   // a quién se trajo con la cadena en este turno
     ev.push({ t: 'dice', p: pi, values, ctx: 'move' });
     this.canPause = true;
     const moved = this.move(p, sum(values), ev);
@@ -249,7 +250,7 @@ export class Engine {
         ev.push({ t: 'noDuel', p: pi, frozen: who.index, kind: who.frozenKind || 'stun', cell: p.pos });
         // …pero el que llegó (si él no está aturdido) puede pasarse de Brga y darle un batazo
         if (!(p.frozen > 0) && this.rng() < NO_DUEL_BAT) {
-          this.batHit(p, who, ev, 'noDuel');
+          this.batHit(p, who, ev, this.pulled === who.index ? 'hook' : 'noDuel');   // 'hook': se lo trajo con la cadena
           if (this.checkWin(ev)) return ev;
         }
       }
@@ -748,6 +749,7 @@ export class Engine {
       return;
     }
     ev.push({ t: 'hook', effect: 'pull', p: p.index, at: p.pos, target: ti, from, to: p.pos, auto });
+    this.pulled = ti;
     // al quedar juntos: duelo (si alguno está aturdido, afterMove avisa que no hay)
     this.mysteryHit = false;
     this.forceDuel = true;

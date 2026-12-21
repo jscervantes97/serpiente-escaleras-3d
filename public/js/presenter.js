@@ -1174,7 +1174,12 @@ export class Presenter {
   async batNoChain(p, e) {
     const victim = this.players[e.target];
     this.focus = p.pawn.group;
-    if (e.reason === 'noDuel') {
+    if (e.reason === 'hook') {
+      // se lo trajo con la cadena, pero estaba aturdido: no hay duelo… y le toca batazo
+      this.ui.toast(`💫 ${esc(victim.name)} está aturdido…`, `…pero ${esc(p.name)} decide pasarse de lanza y le da un batazo alv 🏏`, { ms: 3200 });
+      this.ui.log(`🏏 ${this.name(e.target)} está aturdido, pero ${this.name(e.p)} decide pasarse de lanza y le da un batazo alv`);
+      await wait(2.2);
+    } else if (e.reason === 'noDuel') {
       const state = e.iceBreak ? 'congelado' : 'aturdido';
       this.ui.toast(`${e.iceBreak ? '❄️' : '💫'} ${esc(victim.name)} está ${state}, por lo que no puede haber duelo…`,
         `…pero ${esc(p.name)} decide pasarse de Brga y le da un batazo 🏏`, { ms: 3200 });
