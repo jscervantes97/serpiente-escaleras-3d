@@ -369,13 +369,12 @@ export class Engine {
     const snake = L.snakes[p.pos];
     // aturdido (o congelado) = quieto: sólo le afectan la serpiente, la tubería y la ranita normal;
     // lo demás (escalera, ❓, cohete, cadena, ranita robot, cuchara, cañón, bomba escondida) no hace nada
-    // (¡ven aquí! sí funciona aturdido: si sale duelo no hay, pero si sale batazo, batea)
-    if (p.frozen > 0 && snake == null && !this.pipeSet.has(p.pos) && !(chain && this.frogSet.has(p.pos)) && !(chain && this.hookSet.has(p.pos))) {
+    if (p.frozen > 0 && snake == null && !this.pipeSet.has(p.pos) && !(chain && this.frogSet.has(p.pos))) {
       const kind = ladder != null ? 'ladder'
         : !chain ? null
         : this.spoonSet.has(p.pos) ? 'spoon' : this.robotSet.has(p.pos) ? 'robot'
         : this.cannonSet.has(p.pos) ? 'cannon' : this.rocketSet.has(p.pos) ? 'rocket'
-        : this.bowlSet.has(p.pos) ? 'bowl'
+        : this.hookSet.has(p.pos) ? 'hook' : this.bowlSet.has(p.pos) ? 'bowl'
         : this.mysterySet.has(p.pos) ? 'mystery' : null;
       if (kind) ev.push({ t: 'stunnedSkip', p: p.index, cell: p.pos, kind, frozenKind: p.frozenKind || 'stun' });
       return;
