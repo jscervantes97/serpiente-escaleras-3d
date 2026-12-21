@@ -83,8 +83,9 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'extra', p, multi, lucky? }              lucky: el tiro extra es por el día de suerte
   { t:'lucky', p, cell }                       🍀 día de suerte (0.01%): tira un dado más al terminar el turno
   { t:'win', p, stats }
-  { t:'mystery', p, cell, key, moves:[{p, from, to}], blocked:[p], target?, pair?, zone?, cell?, roll? }
-                                               blocked: aturdidos/congelados a los que no se pudo mover
+  { t:'mystery', p, cell, key, moves:[{p, from, to}], forced:[p], target?, pair?, zone?, cell?, roll?, pick?, who? }
+                                               forced: aturdidos/congelados que se movieron por la "fuerza sobrenatural"
+                                               pick: 'me' | 'all' | 'random' (ruleta de para quién es el efecto)
   { t:'frog', p, at, dir, jumps, path:[...], bounces:[índices de path donde rebotó], special }
   { t:'spoon', p, at, to }                     la cuchara-catapulta lanza a p a una casilla al azar
   { t:'robotStart', p, at }                    cayó en ranita robot: espera a que elija (await ctx:'robot')
@@ -340,7 +341,8 @@ export class Engine {
 
     ev.push({ t: 'move', p: p.index, from: start, path, bounced: forward && target > total });
     p.pos = path[path.length - 1];
-    if (p.pos === 0 || !special) return true;
+    // al retroceder (p. ej. el que pierde el duelo de avance y retroceso) sólo se mueve: no se activa nada
+    if (p.pos === 0 || !special || !forward) return true;
     this.land(p, ev, true);
     return true;
   }
@@ -839,12 +841,15 @@ export class Engine {
     const players = this.players;
     const e = { t: 'mystery', p: p.index, at: p.pos, key, moves: [], blocked: [] };
     const target = new Map();   // índice -> nueva casilla
-    const stuck = x => x.frozen > 0;   // aturdido o congelado: no se le puede mover
+    // aturdido o congelado: en estos eventos SÍ se mueve (una fuerza sobrenatural lo lleva): forced
+    const stuck = x => x.frozen > 0;
 
-    // efectos de casilla: segunda ruleta "el efecto es para" (un jugador o 👥 todos)
+    // efectos de casilla: segunda ruleta "el efecto es para": 🙋 yo | 👥 todos | 🎲 al azar
+    // (al azar: otra ruleta con todos los jugadores elige a uno)
     if (MYSTERY_FX.includes(key)) {
-      const all = this.rint(0, players.length) === players.length;
-      e.who = all ? 'all' : this.rint(0, players.length - 1);
+      e.pick = ['me', 'all', 'random'][this.rint(0, 2)];
+      const all = e.pick === 'all';
+      e.who = all ? 'all' : e.pick === 'me' ? p.index : this.rint(0, players.length - 1);
       p.stats.mysteries = (p.stats.mysteries || 0) + 1;
       ev.push(e);
       if (all) this.effectAll(key, p, ev);
@@ -861,8 +866,8 @@ export class Engine {
     }
 
     if (key === 'shuffle') {
-      // sólo se revuelven los que se pueden mover
-      const free = players.filter(x => !stuck(x));
+      // se revuelven todos (a los aturdidos los mueve la fuerza sobrenatural)
+      const free = players;
       const pos = free.map(x => x.pos);
       let perm = pos, tries = 0;
       do {
@@ -873,7 +878,6 @@ export class Engine {
         }
       } while (perm.length > 1 && perm.every((v, i) => v === pos[i]) && tries++ < 20);
       free.forEach((x, k) => target.set(x.index, perm[k]));
-      e.blocked = players.filter(stuck).map(x => x.index);
     } else if (key === 'swap') {
       let a, b, tries = 0;
       do {
@@ -900,8 +904,9 @@ export class Engine {
       e.roll = this.rint(1, 6);
       p.stats.mysteries = (p.stats.mysteries || 0) + 1;
       ev.push(e);
-      if (stuck(t)) { e.blocked = [t.index]; return; }   // aturdido: no se mueve
+      const from = t.pos;
       this.move(t, key === 'forward' ? e.roll : -e.roll, ev, false);
+      e.forced = stuck(t) && t.pos !== from ? [t.index] : [];   // aunque esté aturdido, se mueve
       return;
     } else {
       // rocket: justo detrás del líder (o +10 si ya eres el líder)
@@ -910,16 +915,10 @@ export class Engine {
       target.set(p.index, to);
     }
 
-    if (key !== 'shuffle') {
-      // si alguno de los que se moverían está aturdido, no se mueve (y en un intercambio, ninguno de los dos)
-      const blocked = [...target.keys()].filter(i => stuck(players[i]) && players[i].pos !== target.get(i));
-      e.blocked = blocked;
-      if (blocked.length && (key === 'swap' || key === 'swapMe')) target.clear();
-      blocked.forEach(i => target.delete(i));
-    }
     for (const [i, to] of target) {
       if (players[i].pos !== to) e.moves.push({ p: i, from: players[i].pos, to });
     }
+    e.forced = e.moves.filter(m => stuck(players[m.p])).map(m => m.p);
     e.moves.forEach(m => { players[m.p].pos = m.to; });
     p.stats.mysteries = (p.stats.mysteries || 0) + 1;
     ev.push(e);

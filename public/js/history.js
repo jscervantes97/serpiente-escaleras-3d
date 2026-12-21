@@ -163,7 +163,8 @@ export class MatchHistory {
         this.add(p, '❓', `Casilla misteriosa: ${M?.icon ?? ''} ${M?.title ?? e.key}${forWho}`);
         if (e.who != null && e.who !== 'all' && e.who !== p) this.add(e.who, '❓', `La casilla misteriosa de ${N(p)} le tocó: ${M?.icon ?? ''} ${M?.title ?? e.key}`);
         (e.moves || []).forEach(m => {
-          this.add(m.p, '🔀', `${M?.title ?? 'Casilla misteriosa'}: de ${cell(m.from)} a ${cell(m.to)}${m.p !== p ? ` (por ${N(p)})` : ''}`);
+          const ghost = e.forced?.includes(m.p) ? ' ✋ (estaba aturdido: lo movió una fuerza sobrenatural)' : '';
+          this.add(m.p, '🔀', `${M?.title ?? 'Casilla misteriosa'}: de ${cell(m.from)} a ${cell(m.to)}${m.p !== p ? ` (por ${N(p)})` : ''}${ghost}`);
           this.pos[m.p] = m.to;
         });
         break;

@@ -91,6 +91,7 @@ export class Presenter {
     this.ui.history?.hide();
     this.ui.clearToasts?.();
     this.setReticle(null);
+    this.hands?.forEach((_, i) => this.releaseHand(i, true));
     this.board?.clearPreview();
     this.focus = null;
   }
@@ -563,7 +564,14 @@ export class Presenter {
     if (e.who != null) {
       // efecto de casilla: segunda ruleta "el efecto es para" (un jugador o 👥 todos)
       const ALL = '👥 Todos';
-      await this.ui.mystery.pick([...this.players.map(o => o.name), ALL], e.who === 'all' ? ALL : nm(e.who));
+      if (e.pick) {
+        // primero: 🙋 yo | 👥 todos | 🎲 al azar; con "al azar", otra ruleta con todos los jugadores
+        const OPTS = { me: `🙋 ${nm(e.p)}`, all: ALL, random: '🎲 Al azar' };
+        await this.ui.mystery.pick(Object.values(OPTS), OPTS[e.pick]);
+        if (e.pick === 'random') await this.ui.mystery.pick(this.players.map(o => o.name), nm(e.who));
+      } else {
+        await this.ui.mystery.pick([...this.players.map(o => o.name), ALL], e.who === 'all' ? ALL : nm(e.who));
+      }
       detail = e.who === 'all' ? `${M.icon} ${M.title} · 👥 ¡para todos!` : `${nm(e.who)} hace: ${M.icon} ${M.title}`;
     } else if (e.key === 'missiles') {
       detail = `${nm(e.p)} tiene el botón rojo 🚀`;
@@ -614,7 +622,94 @@ export class Presenter {
       this.ui.toast(`${why.icon} ¡${one ? 'No se puede' : 'No se pueden'} mover!`,
         `${esc(blocked.map(nm).join(', '))} ${one ? why.text : why.textMany}`);
     }
+    if (e.forced?.length) await this.supernatural(e.forced);
     await this.applyMoves(e.moves);
+    e.moves.forEach(m => this.releaseHand(m.p));
+  }
+
+  /* ---------- ✋ Fuerza sobrenatural: mueve a un aturdido ---------- */
+  /** Una mano blanca baja sobre cada ficha aturdida que se va a mover, con un letrero. */
+  async supernatural(indices) {
+    const names = indices.map(i => this.players[i].name);
+    const one = names.length === 1;
+    const who = one ? names[0] : names.join(', ');
+    this.ui.toast(`✋ Pese a que ${esc(who)} ${one ? 'está aturdido' : 'están aturdidos'}…`,
+      `…una fuerza sobrenatural ${one ? 'lo' : 'los'} mueve hacia su nuevo destino`, { ms: 3200 });
+    this.ui.log(`✋ Pese a que ${esc(who)} ${one ? 'está aturdido' : 'están aturdidos'}, una fuerza sobrenatural ${one ? 'lo' : 'los'} mueve hacia su nuevo destino`);
+    sfx.mystery();
+    await Promise.all(indices.map(i => this.attachHand(i)));
+    await wait(0.6);
+  }
+
+  /** Textura de la mano: una mano blanca dibujada (dedos hacia abajo, como si fuera a agarrar la ficha) con brillo azulado. */
+  handTexture() {
+    if (this.handTex) return this.handTex;
+    const S = 160;
+    const a = document.createElement('canvas');
+    a.width = a.height = S;
+    const ga = a.getContext('2d');
+    const pill = (x, y, w, h) => {   // rectángulo con puntas redondas
+      const r = w / 2;
+      ga.beginPath();
+      ga.moveTo(x, y + r);
+      ga.arc(x + r, y + r, r, Math.PI, 0);
+      ga.lineTo(x + w, y + h - r);
+      ga.arc(x + r, y + h - r, r, 0, Math.PI);
+      ga.closePath();
+      ga.fill();
+    };
+    ga.fillStyle = '#ffffff';
+    // palma arriba y los dedos colgando hacia la ficha
+    pill(44, 16, 72, 70);
+    [[46, 58, 15, 66], [64, 60, 15, 80], [82, 60, 15, 76], [100, 58, 14, 60]].forEach(([x, y, w, h]) => pill(x, y, w, h));
+    ga.save();
+    ga.translate(46, 54);
+    ga.rotate(0.75);
+    pill(-8, -4, 16, 46);   // pulgar
+    ga.restore();
+    ga.strokeStyle = 'rgba(160, 185, 220, 0.9)';
+    ga.lineWidth = 2;
+    [[61, 70], [79, 72], [97, 70]].forEach(([x, y]) => { ga.beginPath(); ga.moveTo(x, y); ga.lineTo(x, y + 40); ga.stroke(); });   // separación de dedos
+    const b = document.createElement('canvas');
+    b.width = b.height = S;
+    const gb = b.getContext('2d');
+    gb.shadowColor = 'rgba(150, 200, 255, 0.95)';
+    gb.shadowBlur = 22;
+    gb.drawImage(a, 0, 0);
+    gb.drawImage(a, 0, 0);
+    this.handTex = new THREE.CanvasTexture(b);
+    this.handTex.colorSpace = THREE.SRGBColorSpace;
+    return this.handTex;
+  }
+
+  /** La mano baja sobre la ficha i y la sigue a donde vaya (hasta releaseHand). */
+  attachHand(i) {
+    const pl = this.players[i];
+    this.releaseHand(i, true);
+    const hand = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.handTexture(), transparent: true, depthWrite: false, opacity: 0 }));
+    hand.scale.set(0.9, 0.9, 1);
+    hand.renderOrder = 20;
+    hand.frustumCulled = false;   // si no, nunca se dibuja (y nunca se actualiza su posición) mientras siga en el origen
+    hand.position.copy(pl.pawn.position).add(new THREE.Vector3(0, pl.pawn.worldHeight + 2, 0));
+    this.scene.add(hand);
+    const state = { hand, drop: 1.6 };
+    (this.hands ||= new Map()).set(i, state);
+    hand.onBeforeRender = () => {
+      const t = performance.now() / 1000;
+      hand.position.copy(pl.pawn.position).add(new THREE.Vector3(0, pl.pawn.worldHeight + 0.35 + state.drop + Math.sin(t * 5) * 0.04, 0));
+    };
+    this.burst(pl.pawn.position.clone().add(new THREE.Vector3(0, pl.pawn.worldHeight * 0.5, 0)), 0xdfefff, 0.5);
+    return tween(0.55, k => { state.drop = 1.6 * (1 - k); hand.material.opacity = k; }, ease.outCubic);
+  }
+
+  /** La mano suelta la ficha y se desvanece. */
+  releaseHand(i, instant = false) {
+    const s = this.hands?.get(i);
+    if (!s) return;
+    this.hands.delete(i);
+    const done = () => { this.scene.remove(s.hand); s.hand.material.dispose(); };
+    if (instant) return done();
+    tween(0.4, k => { s.drop = k * 1.2; s.hand.material.opacity = 1 - k; }).then(done);
   }
 
   /** Cuchara-catapulta: letrero, apunta, carga, lanza y la ficha vuela al destino. */
@@ -1234,12 +1329,98 @@ export class Presenter {
     if (follow) this.focus = zone;
     zone.material.opacity = 0.55;
     z.cells.forEach(n => B.flashTile(n, 0xff3b1f));
-    const bursts = [this.burst(center.clone().setY(center.y + 0.3), 0xff6a1f, 1 + z.size * 0.45, true)];
+    const bursts = [this.burst(center.clone().setY(center.y + 0.3), 0xff6a1f, 1 + z.size * 0.45, true), this.mushroom(center, z.size)];
     for (let k = 0; k < Math.min(4, z.cells.length); k++) {
       const n = z.cells[Math.floor(Math.random() * z.cells.length)];
       bursts.push(wait(0.12 * (k + 1)).then(() => this.burst(B.cellPosition(n).add(new THREE.Vector3(0, 0.3, 0)), 0xffb347, 0.8)));
     }
     await Promise.all(bursts);
+  }
+
+  /**
+   * 🍄 Hongo atómico de un misil: bola de fuego, columna que sube, la nube en forma de hongo
+   * (con su anillo) que pasa de fuego a humo, y una onda expansiva en el piso.
+   */
+  mushroom(center, size) {
+    const s = 0.3 + size * 0.18;   // tamaño según la zona (2×2 a 5×5)
+    const parts = [];
+    // con luz y sombra para que se vea el volumen; el brillo (emissive) es el fuego y se apaga al volverse humo
+    const mat = (color, opacity) => new THREE.MeshStandardMaterial({
+      color, emissive: 0xff7a1a, emissiveIntensity: 1, roughness: 1, metalness: 0, transparent: true, opacity, depthWrite: false,
+    });
+    const add = (geo, m, parent = this.scene) => {
+      const o = new THREE.Mesh(geo, m);
+      o.renderOrder = 6;
+      o.frustumCulled = false;
+      parent.add(o);
+      parts.push(o);
+      return o;
+    };
+    const sphere = new THREE.SphereGeometry(1, 20, 14);
+    const base = center.clone();
+    const smoke = new THREE.Color(0x8a7d72), dark = new THREE.Color(0x4a403a), orange = new THREE.Color(0xff9a3c);
+    // bola de fuego y onda expansiva en el piso
+    const ball = add(sphere, mat(0xffd27a, 1));
+    ball.position.copy(base);
+    const wave = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48),
+      new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+    wave.rotation.x = -Math.PI / 2;
+    wave.position.copy(base).setY(base.y + 0.04);
+    wave.frustumCulled = false;
+    this.scene.add(wave);
+    parts.push(wave);
+    // columna
+    const stemMat = mat(0xff8a1f, 0.95);
+    const stem = add(new THREE.CylinderGeometry(0.45, 0.8, 1, 16, 1, true), stemMat);
+    // la nube: varias bolas (una al centro y seis alrededor) para que se vea esponjada
+    const capMat = mat(0xffb347, 0.95);
+    const cap = new THREE.Group();
+    this.scene.add(cap);
+    add(sphere, capMat, cap).scale.set(1, 0.7, 1);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const puff = add(sphere, capMat, cap);
+      puff.position.set(Math.cos(a) * 0.75, (k % 2 ? 0.1 : -0.12), Math.sin(a) * 0.75);
+      puff.scale.setScalar(0.62);
+    }
+    const ringMat = mat(0xff6a1f, 0.9);
+    const ring = add(new THREE.TorusGeometry(1.05, 0.3, 10, 28), ringMat);
+    ring.rotation.x = Math.PI / 2;
+    const H = 1.7 * s;   // altura de la columna
+    return tween(2.6, (e, t) => {
+      const w = Math.min(1, t / 0.45);
+      wave.scale.setScalar(0.2 + w * 3 * s);
+      wave.material.opacity = 0.8 * (1 - w);
+      const f = Math.min(1, t / 0.25);
+      ball.scale.setScalar(0.2 * s + f * 0.6 * s);
+      ball.position.copy(base).setY(base.y + 0.25 * s + t * 0.5 * s);
+      ball.material.opacity = Math.max(0, 1 - t * 2.4);
+      // la columna sube y el hongo crece arriba
+      const rise = 1 - Math.pow(1 - Math.min(1, t / 0.6), 3);
+      const top = H * rise;
+      stem.scale.set(0.38 * s, Math.max(0.01, top), 0.38 * s);
+      stem.position.copy(base).setY(base.y + top / 2);
+      const grow = 0.3 + 0.7 * Math.min(1, t / 0.7);
+      cap.scale.set(0.95 * s * grow, 0.8 * s * grow, 0.95 * s * grow);
+      cap.position.copy(base).setY(base.y + top + 0.25 * s);
+      cap.rotation.y = t * 0.8;
+      ring.scale.setScalar(0.9 * s * grow);
+      ring.position.copy(base).setY(base.y + top - 0.1 * s);
+      // de fuego a humo, y al final se desvanece
+      const c = Math.min(1, Math.max(0, (t - 0.2) / 0.5));
+      const fade = t < 0.75 ? 1 : 1 - (t - 0.75) / 0.25;
+      stemMat.color.copy(orange).lerp(dark, c);
+      capMat.color.copy(orange).lerp(smoke, c);
+      ringMat.color.copy(orange).lerp(dark, c);
+      [stemMat, capMat, ringMat].forEach(m => { m.emissiveIntensity = 1.1 * (1 - c); m.opacity = 0.95 * fade; });
+    }).then(() => {
+      this.scene.remove(cap, wave);
+      parts.forEach(o => { o.parent?.remove(o); o.material.dispose(); });
+      sphere.dispose();
+      stem.geometry.dispose();
+      ring.geometry.dispose();
+      wave.geometry.dispose();
+    });
   }
 
   /** Cañón: ruleta de disparo y luego la animación del que salió. */
@@ -1656,6 +1837,7 @@ export class Presenter {
       this.refresh();
     }
     p.pawn.setCounter(null);
+    this.releaseHand(p.index);
     sfx.land();
     if (p.pos > 0) this.board.flashTile(p.pos);
     if (e.bounced) this.ui.log(`↩️ ${this.name(p.index)} rebotó hasta la casilla ${p.pos}`);

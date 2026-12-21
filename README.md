@@ -123,7 +123,7 @@ Variables de entorno: `MONGO_URL` (MongoDB; también se acepta `MONGODB_URI`), `
   - Las ranitas, la ranita robot y la bomba brincan por la figura y rebotan en sus orillas.
 - **La meta es pared para los brincos**: ranitas, ranita robot y bomba nunca te dejan en la meta ni la cruzan; si la tocan, rebotan como en la orilla. A la meta sólo se llega con el dado.
 - **Escaleras y serpientes ligeras**: en reposo sólo se ven sus puntas (la cabeza y la cola de la serpiente, los extremos de la escalera); el cuerpo aparece cuando alguien la usa o cuando pasas el mouse por su casilla, y se vuelve a esconder. Así el juego corre más ligero.
-- **Aturdido = quieto** 💫: con un jugador aturdido (o congelado) no hay duelo en esa casilla, y los castigos que lo moverían (casilla misteriosa: intercambios, revolución, todos a…, avanzar o retroceder) no lo mueven; sale un mensaje avisando que no se puede mover. Y si lo mandan a otra casilla (la bomba, el batazo…), ahí **sólo le afectan la serpiente, la ranita normal y la tubería**: escalera, ❓, cohete, ¡Ven aquí!, ranita robot, cuchara, cañón y bomba escondida no hacen nada (sale un aviso). Esas cosas las hace alguien que no esté aturdido.
+- **Aturdido = quieto** 💫: con un jugador aturdido (o congelado) no hay duelo en esa casilla. Los eventos de la casilla misteriosa que mueven gente (intercambios, revolución, ¡todos a…!, ¡adelante!, ¡para atrás!) **sí lo mueven**: baja una ✋ mano blanca y sale el letrero *«Pese a que está aturdido, una fuerza sobrenatural lo mueve hacia su nuevo destino»*. Y si lo mandan a otra casilla (la bomba, el batazo…), ahí **sólo le afectan la serpiente, la ranita normal y la tubería**: escalera, ❓, cohete, ¡Ven aquí!, ranita robot, cuchara, cañón y bomba escondida no hacen nada (sale un aviso). Esas cosas las hace alguien que no esté aturdido.
 - **Flechitas de dirección**: cada casilla tiene en su orilla una flechita que apunta hacia la siguiente; en las vueltas (donde cambia la dirección) la flecha es amarilla y más grande.
 - **Contador de casillas**: mientras tu ficha avanza, un globito encima de ella muestra cuántas casillas le faltan.
 - **Contenido del tablero**: en *Predeterminado* se muestra lo que trae cada tamaño (siempre en proporción: por cada 100 casillas, 10 serpientes, 10 escaleras, 3 ¡Ven aquí!, 3 boleras y 5 de todo lo demás; en el de 150 son 15 serpientes, 15 escaleras y 8 de casi todo lo demás). En *Personalizado* aparecen esos mismos valores para cambiarlos: mínimo 1 de cada uno, con un tope por tipo y por el espacio del tablero. La zona final siempre agrega 1 serpiente, 1 escalera y 1 tubería más, así que con el mínimo habrá 2 de esas. En línea sólo el anfitrión lo cambia.
@@ -143,7 +143,7 @@ Variables de entorno: `MONGO_URL` (MongoDB; también se acepta `MONGODB_URI`), `
   - 🎲 **Al azar** (45%): otra ruleta de países decide cuántos misiles salen a cualquier parte del tablero: 🇰🇵 Corea del Norte 1, 🇷🇺 Rusia 2 o 🇺🇸 Estados Unidos 3.
   - 🎯 **Dirigidos** (35%): *"Muy bien todos.... vámonos a la chingada"*: de 1 a 3 misiles, cada uno a la casilla de un jugador distinto (le puede tocar al que lo lanzó).
   - 😬 **¡UPS!** (20%): se le va la mano y salen de 4 a 6 misiles al azar.
-  - Cada misil cae en una zona de **2×2 a 5×5** casillas (se marca en rojo mientras vuela); cada jugador que esté en alguna —incluso quien lo lanzó— queda **aturdido de 1 a 5 turnos**.
+  - Cada misil cae en una zona de **2×2 a 5×5** casillas (se marca en rojo mientras vuela); cada jugador que esté en alguna —incluso quien lo lanzó— queda **aturdido de 1 a 5 turnos**. Cada explosión levanta un 🍄 **hongo atómico** (bola de fuego, columna, nube y onda expansiva) del tamaño de su zona.
 - **¡Ven aquí!** ⛓️ (3 por cada 100, y también puede salir en la casilla ❓): lanzas una cadena con gancho y te traes a otro jugador. Una ruleta decide si **tú eliges** a quién (aparece la mira sobre su ficha) o si es **al azar**; la CPU se trae al que va más adelante. Antes, otra ruleta 50/50 decide qué le toca:
   - ⛓️ **¡Ven aquí!**: se queda en tu casilla y, si ninguno está aturdido, **hay duelo** (aunque los duelos estén apagados). Se lo puede traer aunque esté aturdido.
   - 🏏 **¡Batazo!**: llega a tu casilla y le das un batazo que lo manda volando **de 10 a 20 casillas para atrás** de tu casilla (si estás en la 100, cae en la 90 o antes; si él ya iba más atrás, cuenta desde la suya, así el batazo nunca le ayuda). Sin duelo; si no alcanza, cae en la salida. Queda **aturdido de 1 a 3 turnos**, salvo un 10% de las veces: *"voló n casillas, pero lo resistió como todo un campeón"* 💪. Donde cae se activa la casilla (si quedó aturdido, sólo serpiente, ranita o tubería).
@@ -159,7 +159,7 @@ Variables de entorno: `MONGO_URL` (MongoDB; también se acepta `MONGODB_URI`), `
   - ⏩ **¡Adelante!**: una ruleta elige a un jugador (puedes ser tú) y avanza lo que salga en el dado.
   - ⏪ **¡Para atrás!**: una ruleta elige a un jugador y retrocede lo que salga en el dado.
   - 🎆 **Misiles**: igual que en la casilla de cohete.
-  - **Efectos de las casillas**: 🐸 ranita, ⛓️ ¡ven aquí!, 💣 cañón, 🥄 cuchara, 🤖 ranita robot, 🧨 bomba, 🧪 tubería y 🎳 bolera. Una segunda ruleta dice **para quién es**: un jugador (lo hace él, como si hubiera caído en esa casilla) o **👥 Todos**:
+  - **Efectos de las casillas**: 🐸 ranita, ⛓️ ¡ven aquí!, 💣 cañón, 🥄 cuchara, 🤖 ranita robot, 🧨 bomba, 🧪 tubería y 🎳 bolera. Una segunda ruleta dice **para quién es**: **🙋 Yo** (el que cayó), **👥 Todos** o **🎲 Al azar** (gira otra ruleta con los nombres de todos para elegir a uno). Un jugador lo hace como si hubiera caído en esa casilla; con Todos:
     - 🐸 Todos van a la casilla ❓ y desde ahí brinca cada uno.
     - ⛓️ El que cayó se trae a todos y **a todos les da un batazo**.
     - 💣 Le dispara a todos.
@@ -180,6 +180,7 @@ Variables de entorno: `MONGO_URL` (MongoDB; también se acepta `MONGODB_URI`), `
 - **Duelos** (opcional): si caes en la casilla de otro jugador, ambos tiran; gana el total más alto (empate = tiran otra vez). Antes se anuncia lo que está en juego:
   - 🏠 **Regreso a casa**: el ganador se queda y el perdedor vuelve a la salida.
   - ↕️ **Avance y retroceso**: el ganador avanza el total de sus dados y el perdedor retrocede el de los suyos.
+- **Al retroceder caminando** (el que pierde el duelo de avance y retroceso, ¡para atrás!…) **sólo te mueves**: la casilla donde quedas no hace nada.
   - ❄️ **Congelado**: el ganador avanza la diferencia y el perdedor pierde su siguiente turno.
   - 🎰 **Ruleta** (por defecto): elige una de las tres al azar en cada duelo.
 
