@@ -6,7 +6,7 @@ import {
   CANNON_BOUNCES, CANNON_FREEZE, CANNON_AIM, BOMB_CHANCE, BOMB_MAX_JUMPS, BOMB_STUN,
   BOMB_WIRES, CANNON_CHOOSE, CANNON_DODGE, ROCKET_AREA, ROCKET_STUN, BAT_BACK, BAT_STUN, BAT_RESIST,
   ROCKET_MODES, ROCKET_COUNTRIES, ROCKET_GUIDED, ROCKET_OOPS, LUCKY_CHANCE,
-  MYSTERY_FX, ALL_STUN_CHANCE, ALL_STUN_TURNS, BOWL_DODGE, BOWL_DODGE_ALL, BOWL_JUMPS, BOWL_STUN, BOWL_STUN_ALL,
+  FREEZE_TURNS, NO_DUEL_BAT, MYSTERY_FX, ALL_STUN_CHANCE, ALL_STUN_TURNS, BOWL_DODGE, BOWL_DODGE_ALL, BOWL_JUMPS, BOWL_STUN, BOWL_STUN_ALL,
   boardGrid,
 } from './config.js';
 
@@ -97,6 +97,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'cannonAll', p, at, shots:[{target, to, turns}] } cañón para todos (turns 0 = se salvó)
   { t:'hookAll', p, at, hits:[{target, from, batTo, back, turns}] }   ¡ven aquí! + batazo a todos
   { t:'fxSkip', p, key, reason:'start' }                el efecto no se puede hacer desde la salida
+  { t:'bat', p, target, at, from, to, batTo, back, turns, resisted, reason:'noDuel'|'duel', iceBreak }  batazo sin cadena
   { t:'bowlStart', p, at, mode:'tile'|'all', ask }      casa bolera 🎳 (ask: espera await ctx:'bowl')
   { t:'bowl', p, at, dir, mode, line:[casillas], lineup:[{p, from, to}], results:[{p, at, dodged, to, path, turns}], auto }
 */
@@ -246,6 +247,11 @@ export class Engine {
       if (here.length && !rivals.length) {
         const who = p.frozen > 0 ? p : here[0];
         ev.push({ t: 'noDuel', p: pi, frozen: who.index, kind: who.frozenKind || 'stun', cell: p.pos });
+        // …pero el que llegó (si él no está aturdido) puede pasarse de Brga y darle un batazo
+        if (!(p.frozen > 0) && this.rng() < NO_DUEL_BAT) {
+          this.batHit(p, who, ev, 'noDuel');
+          if (this.checkWin(ev)) return ev;
+        }
       }
       if (rivals.length) {
         const rival = rivals[this.rint(0, rivals.length - 1)];
@@ -301,10 +307,13 @@ export class Engine {
       this.move(w, wSum, ev);
       if (this.checkWin(ev)) return ev;
       this.move(l, -lSum, ev);
+    } else if (d.mode === 'bat') {
+      this.batHit(w, l, ev, 'duel');
     } else {
-      l.frozen = Math.max(l.frozen, 1);
+      const turns = this.rint(FREEZE_TURNS[0], FREEZE_TURNS[1]);
+      l.frozen = Math.max(l.frozen, turns);
       l.frozenKind = l.frozenKind === 'stun' ? 'stun' : 'ice';
-      ev.push({ t: 'freeze', p: li });
+      ev.push({ t: 'freeze', p: li, turns: l.frozen });
       this.move(w, wSum - lSum, ev);
     }
     if (this.checkWin(ev)) return ev;
@@ -360,12 +369,13 @@ export class Engine {
     const snake = L.snakes[p.pos];
     // aturdido (o congelado) = quieto: sólo le afectan la serpiente, la tubería y la ranita normal;
     // lo demás (escalera, ❓, cohete, cadena, ranita robot, cuchara, cañón, bomba escondida) no hace nada
-    if (p.frozen > 0 && snake == null && !this.pipeSet.has(p.pos) && !(chain && this.frogSet.has(p.pos))) {
+    // (¡ven aquí! sí funciona aturdido: si sale duelo no hay, pero si sale batazo, batea)
+    if (p.frozen > 0 && snake == null && !this.pipeSet.has(p.pos) && !(chain && this.frogSet.has(p.pos)) && !(chain && this.hookSet.has(p.pos))) {
       const kind = ladder != null ? 'ladder'
         : !chain ? null
         : this.spoonSet.has(p.pos) ? 'spoon' : this.robotSet.has(p.pos) ? 'robot'
         : this.cannonSet.has(p.pos) ? 'cannon' : this.rocketSet.has(p.pos) ? 'rocket'
-        : this.hookSet.has(p.pos) ? 'hook' : this.bowlSet.has(p.pos) ? 'bowl'
+        : this.bowlSet.has(p.pos) ? 'bowl'
         : this.mysterySet.has(p.pos) ? 'mystery' : null;
       if (kind) ev.push({ t: 'stunnedSkip', p: p.index, cell: p.pos, kind, frozenKind: p.frozenKind || 'stun' });
       return;
@@ -718,6 +728,9 @@ export class Engine {
   hookPull(p, ti, ev, auto, effect = 'pull') {
     const t = this.players[ti];
     const from = t.pos;
+    // ¿estaba congelado? ¡se rompe el hielo y se lleva un batazo! (queda con el aturdido del batazo)
+    const iceBreak = t.frozen > 0 && t.frozenKind === 'ice';
+    if (iceBreak) { effect = 'bat'; t.frozen = 0; t.frozenKind = null; }
     t.pos = p.pos;
     if (effect === 'bat') {
       const back = this.rint(BAT_BACK[0], BAT_BACK[1]);
@@ -728,7 +741,7 @@ export class Engine {
       const resisted = this.rng() < BAT_RESIST;
       const turns = resisted ? 0 : this.stun(t, this.rint(BAT_STUN[0], BAT_STUN[1]));
       ev.push({ t: 'hook', effect: 'bat', p: p.index, at: p.pos, target: ti, from, to: p.pos, batTo: to,
-        back: Math.min(p.pos, from) - to, turns, resisted, auto });
+        back: Math.min(p.pos, from) - to, turns, resisted, auto, iceBreak });
       // donde cae se activa la casilla (aturdido: sólo serpiente, tubería o ranita)
       this.land(t, ev, true);
       this.mysteryHit = true;   // salió volando: no hay duelo
@@ -739,6 +752,27 @@ export class Engine {
     // al quedar juntos: duelo (si alguno está aturdido, afterMove avisa que no hay)
     this.mysteryHit = false;
     this.forceDuel = true;
+  }
+
+  /**
+   * Batazo sin cadena 🏏 (perdió el duelo de Batazo, o no hubo duelo porque estaba aturdido o congelado).
+   * Sale volando de 10 a 20 casillas para atrás y queda aturdido de 1 a 3 turnos (10%: lo resiste).
+   * Si estaba congelado, se rompe el hielo y se queda con el aturdido del batazo.
+   */
+  batHit(p, t, ev, reason) {
+    const at = t.pos;
+    const iceBreak = t.frozen > 0 && t.frozenKind === 'ice';
+    if (iceBreak) { t.frozen = 0; t.frozenKind = null; }
+    const back = this.rint(BAT_BACK[0], BAT_BACK[1]);
+    const batTo = Math.max(0, at - back);
+    const resisted = this.rng() < BAT_RESIST;
+    const turns = resisted ? 0 : this.stun(t, this.rint(BAT_STUN[0], BAT_STUN[1]));
+    t.pos = batTo;
+    p.stats.bats++;
+    ev.push({ t: 'bat', p: p.index, target: t.index, at, from: at, to: at, batTo, back: at - batTo, turns, resisted, reason, iceBreak });
+    this.chain = 0;
+    this.land(t, ev, true);   // donde cae se activa la casilla (aturdido: sólo serpiente, tubería o ranita)
+    this.mysteryHit = true;
   }
 
   /** El jugador eligió a quién traerse (sin elección válida, al que va más adelante). */
@@ -991,11 +1025,13 @@ export class Engine {
         p.stats.hooks++;
         const hits = others.filter(o => o.pos > 0).map(o => {   // a los que siguen en la salida no los alcanza
           const from = o.pos;
+          const iceBreak = o.frozen > 0 && o.frozenKind === 'ice';
+          if (iceBreak) { o.frozen = 0; o.frozenKind = null; }
           const back = this.rint(BAT_BACK[0], BAT_BACK[1]);
           const batTo = Math.max(0, Math.min(p.pos, from) - back);
           o.pos = batTo;
           p.stats.bats++;
-          return { target: o.index, from, batTo, back: Math.min(p.pos, from) - batTo, turns: this.stun(o, ALL_STUN_TURNS) };
+          return { target: o.index, from, batTo, back: Math.min(p.pos, from) - batTo, turns: this.stun(o, ALL_STUN_TURNS), iceBreak };
         });
         ev.push({ t: 'hookAll', p: p.index, at: p.pos, hits });
         hits.forEach(h => { this.chain = 0; this.land(P[h.target], ev, true); });

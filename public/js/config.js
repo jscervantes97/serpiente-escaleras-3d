@@ -469,9 +469,17 @@ export const DUEL_MODES = {
   },
   freeze: {
     icon: '❄️', title: 'Congelado',
-    desc: 'El ganador avanza la diferencia entre los dados y el perdedor queda congelado: pierde su siguiente turno.',
+    desc: 'El ganador avanza la diferencia entre los dados y el perdedor queda congelado de 2 a 6 turnos.',
+  },
+  bat: {
+    icon: '🏏', title: 'Batazo',
+    desc: 'El ganador le da un batazo al perdedor: sale volando de 10 a 20 casillas para atrás y queda aturdido.',
   },
 };
+/** Congelado ❄️ (perder el duelo de Congelado): turnos sin jugar. */
+export const FREEZE_TURNS = [2, 6];
+/** Sin duelo porque uno está aturdido o congelado: 70% de que el que llegó "se pase de Brga" y le dé un batazo. */
+export const NO_DUEL_BAT = 0.7;
 
 /** Máximo de dados según el tamaño del tablero: 150 → 1, 250 → 2, 350 → 3. */
 export const maxDiceFor = total => Math.max(1, Math.floor(total / 100));

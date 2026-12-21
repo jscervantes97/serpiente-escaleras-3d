@@ -370,7 +370,7 @@ export class Presenter {
         this.ui.toast(`${why.icon} ¡No hay duelo!`, `${esc(f.name)} ${why.text}`);
         this.ui.log(`${why.icon} No hubo duelo en la casilla ${e.cell}: ${this.name(e.frozen)} ${why.text}`);
         f.pawn.knock?.();
-        await wait(1.4);
+        await wait(next?.t === 'bat' ? 0.8 : 1.4);
         break;
       }
       case 'stunnedSkip': {
@@ -419,6 +419,7 @@ export class Presenter {
           home: `🏆 <b>${W}</b> se queda · 🏠 <b>${L}</b>: ¡${(this.lobbyMsg = palLobby(e.loser + e.wSum * 3 + e.lSum))}!`,
           swing: `🏆 <b>${W}</b> avanza ${e.wSum} · ⬇️ <b>${L}</b> retrocede ${e.lSum}`,
           freeze: `🏆 <b>${W}</b> avanza ${e.wSum - e.lSum} · ❄️ <b>${L}</b> queda congelado`,
+          bat: `🏆 <b>${W}</b> gana · 🏏 ¡batazo a <b>${L}</b>!`,
         }[e.mode];
         this.ui.duel.result(e.winSide, outcome);
         sfx.clash();
@@ -444,6 +445,7 @@ export class Presenter {
       }
       case 'freeze':
         p.frozen = e.turns || 1;
+        this.ui.log(`❄️ ${this.name(e.p)} queda congelado ${p.frozen} turno${p.frozen === 1 ? '' : 's'}`);
         p.frozenKind = 'ice';
         p.pawn.setFrozen(true);
         sfx.freeze();
@@ -459,8 +461,8 @@ export class Presenter {
           sfx.thud();
           p.pawn.knock();
         } else {
-          this.ui.log(`❄️ ${this.name(e.p)} está congelado y pierde su turno`);
-          this.ui.toast('❄️ ¡Congelado!', `${this.name(e.p)} pierde este turno`);
+          this.ui.log(`❄️ ${this.name(e.p)} está congelado y pierde su turno${left}`);
+          this.ui.toast('❄️ ¡Congelado!', `${this.name(e.p)} pierde este turno${left}`);
           sfx.freeze();
         }
         await wait(1.6);
@@ -480,6 +482,9 @@ export class Presenter {
       case 'extra':
         this.ui.log(`${e.lucky ? '🍀' : '✨'} ${this.name(e.p)} tira otra vez`);
         if (!e.lucky) this.ui.toast('¡Turno extra!', e.multi ? 'Todos los dados iguales' : 'Sacaste 6');
+        break;
+      case 'bat':
+        await this.batNoChain(p, e);
         break;
       case 'gather':
         // ranita para todos: todos vienen a la casilla ❓ y desde ahí brincan
@@ -1056,6 +1061,7 @@ export class Presenter {
     ring.geometry.dispose();
     steel.dispose();
     dark.dispose();
+    if (e.iceBreak) await this.breakIce(victim);
     if (e.effect === 'bat') { await this.batSwing(p, victim, e); return; }
     sfx.land();
     B.flashTile(e.to, 0x9aa3b5);
@@ -1149,6 +1155,37 @@ export class Presenter {
     await wait(0.3);
     await Promise.all([this.layoutCell(e.to), this.layoutCell(e.batTo)]);
     this.focus = p.pawn.group;
+  }
+
+  /** 🧊💥 El hielo de un congelado se rompe (ya no está congelado; enseguida viene el batazo). */
+  async breakIce(victim) {
+    victim.frozen = 0;
+    victim.frozenKind = null;
+    victim.pawn.setFrozen(false);
+    sfx.clash();
+    this.burst(victim.pawn.position.clone().add(new THREE.Vector3(0, victim.pawn.worldHeight * 0.5, 0)), 0xbfe9ff, 0.9);
+    this.ui.toast(`🧊💥 ¡Se rompe el hielo de ${esc(victim.name)}!`, 'Ya no está congelado… pero se lleva el batazo');
+    this.ui.log(`🧊💥 Se rompió el hielo de ${esc(victim.name)}: ya no está congelado, pero se lleva el batazo`);
+    this.refresh();
+    await wait(1);
+  }
+
+  /** 🏏 Batazo sin cadena: el duelo de Batazo, o "se pasa de Brga" cuando no pudo haber duelo. */
+  async batNoChain(p, e) {
+    const victim = this.players[e.target];
+    this.focus = p.pawn.group;
+    if (e.reason === 'noDuel') {
+      const state = e.iceBreak ? 'congelado' : 'aturdido';
+      this.ui.toast(`${e.iceBreak ? '❄️' : '💫'} ${esc(victim.name)} está ${state}, por lo que no puede haber duelo…`,
+        `…pero ${esc(p.name)} decide pasarse de Brga y le da un batazo 🏏`, { ms: 3200 });
+      this.ui.log(`🏏 ${this.name(e.target)} está ${state}, por lo que no puede haber duelo… pero ${this.name(e.p)} decide pasarse de Brga y le da un batazo`);
+      await wait(2.2);
+    } else {
+      this.ui.toast(`🏏 ¡${esc(p.name)} le da un batazo a ${esc(victim.name)}!`, 'Así se cobra el duelo');
+      await wait(1);
+    }
+    if (e.iceBreak) await this.breakIce(victim);
+    await this.batSwing(p, victim, e);
   }
 
   /** Se eligió a quién dispararle: la mira se fija en su ficha y ¡fuego! */
@@ -1668,7 +1705,7 @@ export class Presenter {
       return;
     }
     for (const h of e.hits) {
-      await this.hook(p, { p: e.p, target: h.target, from: h.from, to: e.at, effect: 'bat', batTo: h.batTo, back: h.back, turns: h.turns, resisted: false });
+      await this.hook(p, { p: e.p, target: h.target, from: h.from, to: e.at, effect: 'bat', batTo: h.batTo, back: h.back, turns: h.turns, resisted: false, iceBreak: h.iceBreak });
       if (!h.turns) {
         this.ui.toast(`😅 ${esc(this.players[h.target].name)} no quedó aturdido`);
         await wait(0.6);

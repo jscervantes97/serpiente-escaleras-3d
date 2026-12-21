@@ -90,7 +90,7 @@ export class MatchHistory {
         this.pos[p] = 0;
         break;
       case 'freeze':
-        this.add(p, '❄️', 'Quedó congelado: pierde su siguiente turno', 'bad');
+        this.add(p, '❄️', `Quedó congelado ${e.turns || 1} turno${(e.turns || 1) === 1 ? '' : 's'}`, 'bad');
         break;
       case 'frozenSkip':
         this.add(p, e.kind === 'stun' ? '💫' : '❄️', `Perdió el turno (${e.kind === 'stun' ? 'aturdido' : 'congelado'})`, 'bad');
@@ -169,6 +169,12 @@ export class MatchHistory {
         });
         break;
       }
+      case 'bat':
+        if (e.reason === 'noDuel') this.own(p, e.target);
+        this.add(p, '🏏', e.reason === 'noDuel' ? `${N(e.target)} no podía tener duelo… y le dio un batazo de todos modos` : `Le dio un batazo a ${N(e.target)} (duelo)`, 'good');
+        this.add(e.target, '🏏', `Batazo de ${N(p)}: de la ${e.at} a ${cell(e.batTo)}${e.iceBreak ? ' (se le rompió el hielo)' : ''}${e.resisted ? ' (lo resistió)' : e.turns ? ` (aturdido ${e.turns})` : ''}`, 'bad');
+        this.pos[e.target] = e.batTo;
+        break;
       case 'gather':
         (e.moves || []).forEach(m => {
           this.add(m.p, '🐸', `Ranita para todos: fue de ${cell(m.from)} a la ${m.to} (de ${N(p)}) para brincar desde ahí`);

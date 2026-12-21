@@ -97,6 +97,10 @@ export function addBotChat(events, players, rng = Math.random) {
       case 'bombDefused':
         someBot(MAMASTE, 0.4, e.p);
         break;
+      case 'bat':
+        say(e.target, e.resisted ? SPTM : pick([CHINGA, APOCO, CALAJO]), 0.85);
+        someBot(JIJI, 0.6, e.target, e.p);
+        break;
       case 'gather':
         someBot(NOMBRE, 0.6, e.p);
         break;

@@ -1094,6 +1094,7 @@ button.profile-chip.hidden { display: none; }
           <option value="home">🏠 Regreso a casa</option>
           <option value="swing">↕️ Avance y retroceso</option>
           <option value="freeze">❄️ Congelado</option>
+          <option value="bat">🏏 Batazo</option>
         </select>
       </div>
       <p class="note" id="duel-mode-desc"></p>
@@ -1215,6 +1216,7 @@ button.profile-chip.hidden { display: none; }
             <option value="home">🏠 Regreso a casa</option>
             <option value="swing">↕️ Avance y retroceso</option>
             <option value="freeze">❄️ Congelado</option>
+            <option value="bat">🏏 Batazo</option>
           </select>
         </div>
         <p class="note" id="r-duel-desc"></p>
@@ -1940,9 +1942,17 @@ const DUEL_MODES = {
   },
   freeze: {
     icon: '❄️', title: 'Congelado',
-    desc: 'El ganador avanza la diferencia entre los dados y el perdedor queda congelado: pierde su siguiente turno.',
+    desc: 'El ganador avanza la diferencia entre los dados y el perdedor queda congelado de 2 a 6 turnos.',
+  },
+  bat: {
+    icon: '🏏', title: 'Batazo',
+    desc: 'El ganador le da un batazo al perdedor: sale volando de 10 a 20 casillas para atrás y queda aturdido.',
   },
 };
+/** Congelado ❄️ (perder el duelo de Congelado): turnos sin jugar. */
+const FREEZE_TURNS = [2, 6];
+/** Sin duelo porque uno está aturdido o congelado: 70% de que el que llegó "se pase de Brga" y le dé un batazo. */
+const NO_DUEL_BAT = 0.7;
 
 /** Máximo de dados según el tamaño del tablero: 150 → 1, 250 → 2, 350 → 3. */
 const maxDiceFor = total => Math.max(1, Math.floor(total / 100));
@@ -2170,6 +2180,7 @@ const sum = a => a.reduce((x, y) => x + y, 0);
   { t:'cannonAll', p, at, shots:[{target, to, turns}] } cañón para todos (turns 0 = se salvó)
   { t:'hookAll', p, at, hits:[{target, from, batTo, back, turns}] }   ¡ven aquí! + batazo a todos
   { t:'fxSkip', p, key, reason:'start' }                el efecto no se puede hacer desde la salida
+  { t:'bat', p, target, at, from, to, batTo, back, turns, resisted, reason:'noDuel'|'duel', iceBreak }  batazo sin cadena
   { t:'bowlStart', p, at, mode:'tile'|'all', ask }      casa bolera 🎳 (ask: espera await ctx:'bowl')
   { t:'bowl', p, at, dir, mode, line:[casillas], lineup:[{p, from, to}], results:[{p, at, dodged, to, path, turns}], auto }
 */
@@ -2319,6 +2330,11 @@ class Engine {
       if (here.length && !rivals.length) {
         const who = p.frozen > 0 ? p : here[0];
         ev.push({ t: 'noDuel', p: pi, frozen: who.index, kind: who.frozenKind || 'stun', cell: p.pos });
+        // …pero el que llegó (si él no está aturdido) puede pasarse de Brga y darle un batazo
+        if (!(p.frozen > 0) && this.rng() < NO_DUEL_BAT) {
+          this.batHit(p, who, ev, 'noDuel');
+          if (this.checkWin(ev)) return ev;
+        }
       }
       if (rivals.length) {
         const rival = rivals[this.rint(0, rivals.length - 1)];
@@ -2374,10 +2390,13 @@ class Engine {
       this.move(w, wSum, ev);
       if (this.checkWin(ev)) return ev;
       this.move(l, -lSum, ev);
+    } else if (d.mode === 'bat') {
+      this.batHit(w, l, ev, 'duel');
     } else {
-      l.frozen = Math.max(l.frozen, 1);
+      const turns = this.rint(FREEZE_TURNS[0], FREEZE_TURNS[1]);
+      l.frozen = Math.max(l.frozen, turns);
       l.frozenKind = l.frozenKind === 'stun' ? 'stun' : 'ice';
-      ev.push({ t: 'freeze', p: li });
+      ev.push({ t: 'freeze', p: li, turns: l.frozen });
       this.move(w, wSum - lSum, ev);
     }
     if (this.checkWin(ev)) return ev;
@@ -2433,12 +2452,13 @@ class Engine {
     const snake = L.snakes[p.pos];
     // aturdido (o congelado) = quieto: sólo le afectan la serpiente, la tubería y la ranita normal;
     // lo demás (escalera, ❓, cohete, cadena, ranita robot, cuchara, cañón, bomba escondida) no hace nada
-    if (p.frozen > 0 && snake == null && !this.pipeSet.has(p.pos) && !(chain && this.frogSet.has(p.pos))) {
+    // (¡ven aquí! sí funciona aturdido: si sale duelo no hay, pero si sale batazo, batea)
+    if (p.frozen > 0 && snake == null && !this.pipeSet.has(p.pos) && !(chain && this.frogSet.has(p.pos)) && !(chain && this.hookSet.has(p.pos))) {
       const kind = ladder != null ? 'ladder'
         : !chain ? null
         : this.spoonSet.has(p.pos) ? 'spoon' : this.robotSet.has(p.pos) ? 'robot'
         : this.cannonSet.has(p.pos) ? 'cannon' : this.rocketSet.has(p.pos) ? 'rocket'
-        : this.hookSet.has(p.pos) ? 'hook' : this.bowlSet.has(p.pos) ? 'bowl'
+        : this.bowlSet.has(p.pos) ? 'bowl'
         : this.mysterySet.has(p.pos) ? 'mystery' : null;
       if (kind) ev.push({ t: 'stunnedSkip', p: p.index, cell: p.pos, kind, frozenKind: p.frozenKind || 'stun' });
       return;
@@ -2791,6 +2811,9 @@ class Engine {
   hookPull(p, ti, ev, auto, effect = 'pull') {
     const t = this.players[ti];
     const from = t.pos;
+    // ¿estaba congelado? ¡se rompe el hielo y se lleva un batazo! (queda con el aturdido del batazo)
+    const iceBreak = t.frozen > 0 && t.frozenKind === 'ice';
+    if (iceBreak) { effect = 'bat'; t.frozen = 0; t.frozenKind = null; }
     t.pos = p.pos;
     if (effect === 'bat') {
       const back = this.rint(BAT_BACK[0], BAT_BACK[1]);
@@ -2801,7 +2824,7 @@ class Engine {
       const resisted = this.rng() < BAT_RESIST;
       const turns = resisted ? 0 : this.stun(t, this.rint(BAT_STUN[0], BAT_STUN[1]));
       ev.push({ t: 'hook', effect: 'bat', p: p.index, at: p.pos, target: ti, from, to: p.pos, batTo: to,
-        back: Math.min(p.pos, from) - to, turns, resisted, auto });
+        back: Math.min(p.pos, from) - to, turns, resisted, auto, iceBreak });
       // donde cae se activa la casilla (aturdido: sólo serpiente, tubería o ranita)
       this.land(t, ev, true);
       this.mysteryHit = true;   // salió volando: no hay duelo
@@ -2812,6 +2835,27 @@ class Engine {
     // al quedar juntos: duelo (si alguno está aturdido, afterMove avisa que no hay)
     this.mysteryHit = false;
     this.forceDuel = true;
+  }
+
+  /**
+   * Batazo sin cadena 🏏 (perdió el duelo de Batazo, o no hubo duelo porque estaba aturdido o congelado).
+   * Sale volando de 10 a 20 casillas para atrás y queda aturdido de 1 a 3 turnos (10%: lo resiste).
+   * Si estaba congelado, se rompe el hielo y se queda con el aturdido del batazo.
+   */
+  batHit(p, t, ev, reason) {
+    const at = t.pos;
+    const iceBreak = t.frozen > 0 && t.frozenKind === 'ice';
+    if (iceBreak) { t.frozen = 0; t.frozenKind = null; }
+    const back = this.rint(BAT_BACK[0], BAT_BACK[1]);
+    const batTo = Math.max(0, at - back);
+    const resisted = this.rng() < BAT_RESIST;
+    const turns = resisted ? 0 : this.stun(t, this.rint(BAT_STUN[0], BAT_STUN[1]));
+    t.pos = batTo;
+    p.stats.bats++;
+    ev.push({ t: 'bat', p: p.index, target: t.index, at, from: at, to: at, batTo, back: at - batTo, turns, resisted, reason, iceBreak });
+    this.chain = 0;
+    this.land(t, ev, true);   // donde cae se activa la casilla (aturdido: sólo serpiente, tubería o ranita)
+    this.mysteryHit = true;
   }
 
   /** El jugador eligió a quién traerse (sin elección válida, al que va más adelante). */
@@ -3064,11 +3108,13 @@ class Engine {
         p.stats.hooks++;
         const hits = others.filter(o => o.pos > 0).map(o => {   // a los que siguen en la salida no los alcanza
           const from = o.pos;
+          const iceBreak = o.frozen > 0 && o.frozenKind === 'ice';
+          if (iceBreak) { o.frozen = 0; o.frozenKind = null; }
           const back = this.rint(BAT_BACK[0], BAT_BACK[1]);
           const batTo = Math.max(0, Math.min(p.pos, from) - back);
           o.pos = batTo;
           p.stats.bats++;
-          return { target: o.index, from, batTo, back: Math.min(p.pos, from) - batTo, turns: this.stun(o, ALL_STUN_TURNS) };
+          return { target: o.index, from, batTo, back: Math.min(p.pos, from) - batTo, turns: this.stun(o, ALL_STUN_TURNS), iceBreak };
         });
         ev.push({ t: 'hookAll', p: p.index, at: p.pos, hits });
         hits.forEach(h => { this.chain = 0; this.land(P[h.target], ev, true); });
@@ -3312,6 +3358,10 @@ function addBotChat(events, players, rng = Math.random) {
         break;
       case 'bombDefused':
         someBot(MAMASTE, 0.4, e.p);
+        break;
+      case 'bat':
+        say(e.target, e.resisted ? SPTM : pick([CHINGA, APOCO, CALAJO]), 0.85);
+        someBot(JIJI, 0.6, e.target, e.p);
         break;
       case 'gather':
         someBot(NOMBRE, 0.6, e.p);
@@ -6618,7 +6668,7 @@ class MatchHistory {
         this.pos[p] = 0;
         break;
       case 'freeze':
-        this.add(p, '❄️', 'Quedó congelado: pierde su siguiente turno', 'bad');
+        this.add(p, '❄️', `Quedó congelado ${e.turns || 1} turno${(e.turns || 1) === 1 ? '' : 's'}`, 'bad');
         break;
       case 'frozenSkip':
         this.add(p, e.kind === 'stun' ? '💫' : '❄️', `Perdió el turno (${e.kind === 'stun' ? 'aturdido' : 'congelado'})`, 'bad');
@@ -6697,6 +6747,12 @@ class MatchHistory {
         });
         break;
       }
+      case 'bat':
+        if (e.reason === 'noDuel') this.own(p, e.target);
+        this.add(p, '🏏', e.reason === 'noDuel' ? `${N(e.target)} no podía tener duelo… y le dio un batazo de todos modos` : `Le dio un batazo a ${N(e.target)} (duelo)`, 'good');
+        this.add(e.target, '🏏', `Batazo de ${N(p)}: de la ${e.at} a ${cell(e.batTo)}${e.iceBreak ? ' (se le rompió el hielo)' : ''}${e.resisted ? ' (lo resistió)' : e.turns ? ` (aturdido ${e.turns})` : ''}`, 'bad');
+        this.pos[e.target] = e.batTo;
+        break;
       case 'gather':
         (e.moves || []).forEach(m => {
           this.add(m.p, '🐸', `Ranita para todos: fue de ${cell(m.from)} a la ${m.to} (de ${N(p)}) para brincar desde ahí`);
@@ -7169,7 +7225,7 @@ class Presenter {
         this.ui.toast(`${why.icon} ¡No hay duelo!`, `${esc(f.name)} ${why.text}`);
         this.ui.log(`${why.icon} No hubo duelo en la casilla ${e.cell}: ${this.name(e.frozen)} ${why.text}`);
         f.pawn.knock?.();
-        await wait(1.4);
+        await wait(next?.t === 'bat' ? 0.8 : 1.4);
         break;
       }
       case 'stunnedSkip': {
@@ -7218,6 +7274,7 @@ class Presenter {
           home: `🏆 <b>${W}</b> se queda · 🏠 <b>${L}</b>: ¡${(this.lobbyMsg = palLobby(e.loser + e.wSum * 3 + e.lSum))}!`,
           swing: `🏆 <b>${W}</b> avanza ${e.wSum} · ⬇️ <b>${L}</b> retrocede ${e.lSum}`,
           freeze: `🏆 <b>${W}</b> avanza ${e.wSum - e.lSum} · ❄️ <b>${L}</b> queda congelado`,
+          bat: `🏆 <b>${W}</b> gana · 🏏 ¡batazo a <b>${L}</b>!`,
         }[e.mode];
         this.ui.duel.result(e.winSide, outcome);
         sfx.clash();
@@ -7243,6 +7300,7 @@ class Presenter {
       }
       case 'freeze':
         p.frozen = e.turns || 1;
+        this.ui.log(`❄️ ${this.name(e.p)} queda congelado ${p.frozen} turno${p.frozen === 1 ? '' : 's'}`);
         p.frozenKind = 'ice';
         p.pawn.setFrozen(true);
         sfx.freeze();
@@ -7258,8 +7316,8 @@ class Presenter {
           sfx.thud();
           p.pawn.knock();
         } else {
-          this.ui.log(`❄️ ${this.name(e.p)} está congelado y pierde su turno`);
-          this.ui.toast('❄️ ¡Congelado!', `${this.name(e.p)} pierde este turno`);
+          this.ui.log(`❄️ ${this.name(e.p)} está congelado y pierde su turno${left}`);
+          this.ui.toast('❄️ ¡Congelado!', `${this.name(e.p)} pierde este turno${left}`);
           sfx.freeze();
         }
         await wait(1.6);
@@ -7279,6 +7337,9 @@ class Presenter {
       case 'extra':
         this.ui.log(`${e.lucky ? '🍀' : '✨'} ${this.name(e.p)} tira otra vez`);
         if (!e.lucky) this.ui.toast('¡Turno extra!', e.multi ? 'Todos los dados iguales' : 'Sacaste 6');
+        break;
+      case 'bat':
+        await this.batNoChain(p, e);
         break;
       case 'gather':
         // ranita para todos: todos vienen a la casilla ❓ y desde ahí brincan
@@ -7855,6 +7916,7 @@ class Presenter {
     ring.geometry.dispose();
     steel.dispose();
     dark.dispose();
+    if (e.iceBreak) await this.breakIce(victim);
     if (e.effect === 'bat') { await this.batSwing(p, victim, e); return; }
     sfx.land();
     B.flashTile(e.to, 0x9aa3b5);
@@ -7948,6 +8010,37 @@ class Presenter {
     await wait(0.3);
     await Promise.all([this.layoutCell(e.to), this.layoutCell(e.batTo)]);
     this.focus = p.pawn.group;
+  }
+
+  /** 🧊💥 El hielo de un congelado se rompe (ya no está congelado; enseguida viene el batazo). */
+  async breakIce(victim) {
+    victim.frozen = 0;
+    victim.frozenKind = null;
+    victim.pawn.setFrozen(false);
+    sfx.clash();
+    this.burst(victim.pawn.position.clone().add(new THREE.Vector3(0, victim.pawn.worldHeight * 0.5, 0)), 0xbfe9ff, 0.9);
+    this.ui.toast(`🧊💥 ¡Se rompe el hielo de ${esc(victim.name)}!`, 'Ya no está congelado… pero se lleva el batazo');
+    this.ui.log(`🧊💥 Se rompió el hielo de ${esc(victim.name)}: ya no está congelado, pero se lleva el batazo`);
+    this.refresh();
+    await wait(1);
+  }
+
+  /** 🏏 Batazo sin cadena: el duelo de Batazo, o "se pasa de Brga" cuando no pudo haber duelo. */
+  async batNoChain(p, e) {
+    const victim = this.players[e.target];
+    this.focus = p.pawn.group;
+    if (e.reason === 'noDuel') {
+      const state = e.iceBreak ? 'congelado' : 'aturdido';
+      this.ui.toast(`${e.iceBreak ? '❄️' : '💫'} ${esc(victim.name)} está ${state}, por lo que no puede haber duelo…`,
+        `…pero ${esc(p.name)} decide pasarse de Brga y le da un batazo 🏏`, { ms: 3200 });
+      this.ui.log(`🏏 ${this.name(e.target)} está ${state}, por lo que no puede haber duelo… pero ${this.name(e.p)} decide pasarse de Brga y le da un batazo`);
+      await wait(2.2);
+    } else {
+      this.ui.toast(`🏏 ¡${esc(p.name)} le da un batazo a ${esc(victim.name)}!`, 'Así se cobra el duelo');
+      await wait(1);
+    }
+    if (e.iceBreak) await this.breakIce(victim);
+    await this.batSwing(p, victim, e);
   }
 
   /** Se eligió a quién dispararle: la mira se fija en su ficha y ¡fuego! */
@@ -8467,7 +8560,7 @@ class Presenter {
       return;
     }
     for (const h of e.hits) {
-      await this.hook(p, { p: e.p, target: h.target, from: h.from, to: e.at, effect: 'bat', batTo: h.batTo, back: h.back, turns: h.turns, resisted: false });
+      await this.hook(p, { p: e.p, target: h.target, from: h.from, to: e.at, effect: 'bat', batTo: h.batTo, back: h.back, turns: h.turns, resisted: false, iceBreak: h.iceBreak });
       if (!h.turns) {
         this.ui.toast(`😅 ${esc(this.players[h.target].name)} no quedó aturdido`);
         await wait(0.6);
