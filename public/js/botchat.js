@@ -18,6 +18,7 @@ export function addBotChat(events, players, rng = Math.random) {
   if (!bots.length) return events;
   const out = [];
   const spoke = new Set();
+  const cool = new Set();   // bots que ya mandaron 😎 en esta jugada
   let said = 0;
   const pick = arr => arr[Math.floor(rng() * arr.length)];
   const isBot = i => i != null && players[i]?.cpu;
@@ -117,6 +118,10 @@ export function addBotChat(events, players, rng = Math.random) {
         e.results.filter(r => r.dodged).forEach(r => say(r.p, SPTM, 0.6));
         if (e.results.some(r => !r.dodged)) someBot(JIJI, 0.6, ...e.results.map(r => r.p));
         break;
+      case 'spoon':
+        // ¿cuchara? 😎: TODOS los bots mandan la carita (una vez por jugada; no cuenta para el límite)
+        bots.forEach(i => { if (!cool.has(i)) { cool.add(i); out.push({ t: 'say', p: i, text: '😎', bot: true }); } });
+        break;
       case 'lucky':
         someBot(MAMASTE, 0.8, e.p);
         say(e.p, SPTM, 0.6);
@@ -127,5 +132,5 @@ export function addBotChat(events, players, rng = Math.random) {
         break;
     }
   }
-  return said ? out : events;
+  return said || cool.size ? out : events;
 }
